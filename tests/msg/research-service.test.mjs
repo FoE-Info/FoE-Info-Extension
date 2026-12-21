@@ -15,7 +15,7 @@ import panel from '../../src/js/ui/gbDonationPanel.js';
 import overview from '../../src/js/ui/greatBuildingsPanel.js';
 import { calculateLiveCityStats } from '../../src/js/ui/liveCityStatsCalculator.js';
 
-const { ResearchService } = researchPkg;
+const { ResearchService, researchService } = researchPkg;
 const { metadataStore } = metadataPkg;
 const { MessageDispatcher } = dispatcherPkg;
 
@@ -38,9 +38,7 @@ test('research rewards follow unlocked technologies and refresh gold calculation
   });
   const dispatcher = new MessageDispatcher();
   service.register(dispatcher);
-  await dispatcher.dispatchSingle({
-    requestClass: 'StartupService',
-    requestMethod: 'getData',
+  service.onStartup({
     responseData: { user_data: { player_id: 1 } },
   });
   await dispatcher.dispatchSingle({
@@ -140,9 +138,7 @@ test('research rewards follow unlocked technologies and refresh gold calculation
     },
   });
   assert.equal(city.ResearchGoldBonus, 10);
-  await dispatcher.dispatchSingle({
-    requestClass: 'StartupService',
-    requestMethod: 'getData',
+  service.onStartup({
     responseData: { user_data: { player_id: 3 } },
   });
   assert.equal(city.ResearchGoldBonus, 0);
@@ -204,10 +200,12 @@ test(
   async (t) => {
     const { City } = cityStatePkg;
     const previous = City.ResearchGoldBonus;
+    const previousPlayerId = researchService.playerId;
     metadataStore.reset();
     City.ResearchGoldBonus = 0;
     t.after(() => {
       City.ResearchGoldBonus = previous;
+      researchService.playerId = previousPlayerId;
     });
     let fetches = 0;
     t.mock.method(globalThis, 'fetch', async () => {
@@ -230,7 +228,24 @@ test(
       };
     });
     const dispatcher = new MessageDispatcher();
-    registryPkg.registerAllServices(dispatcher);
+    let startupRegistrations = 0;
+    const register = dispatcher.register.bind(dispatcher);
+    dispatcher.register = (requestClass, requestMethod, handler) => {
+      if (requestClass === 'StartupService' && requestMethod === 'getData') {
+        startupRegistrations++;
+      }
+      return register(requestClass, requestMethod, handler);
+    };
+    registryPkg.registerAllServices(dispatcher, {
+      startupService: () => undefined,
+    });
+    assert.equal(startupRegistrations, 1);
+    await dispatcher.dispatchSingle({
+      requestClass: 'StartupService',
+      requestMethod: 'getData',
+      responseData: { user_data: { player_id: 'research-test-player' } },
+    });
+    assert.equal(researchService.playerId, 'research-test-player');
     const updated = new Promise((resolve) => {
       const unsubscribe = metadataService.onMetadataUpdated(() => {
         if (City.ResearchGoldBonus === 3) {

@@ -46,7 +46,6 @@ class ResearchService {
 
   register(dispatcher) {
     dispatcher.register('ResearchService', 'getProgress', this.getProgress);
-    dispatcher.register('StartupService', 'getData', this.onStartup);
     if (!this.subscribed) {
       onMetadataUpdated(this.onMetadata);
       this.subscribed = true;

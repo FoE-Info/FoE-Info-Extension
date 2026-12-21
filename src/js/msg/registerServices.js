@@ -70,7 +70,16 @@ function registerAllServices(dispatcher = messageDispatcher, options = {}) {
     greatBuildingsService.register(dispatcher, options);
   if (cityProductionService?.register)
     cityProductionService.register(dispatcher, options);
-  if (cityMapService?.register) cityMapService.register(dispatcher, options);
+  if (cityMapService?.register) {
+    const onStartupMsg = options.onStartupMsg;
+    cityMapService.register(dispatcher, {
+      ...options,
+      onStartupMsg(msg) {
+        onStartupMsg?.(msg);
+        researchService?.onStartup(msg);
+      },
+    });
+  }
   if (metadataService?.register) metadataService.register(dispatcher, options);
   if (researchService?.register) researchService.register(dispatcher, options);
   if (otherPlayerService?.register)

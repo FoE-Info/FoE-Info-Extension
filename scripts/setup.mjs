@@ -9,7 +9,26 @@ import { applyGitWorkflow } from './git-workflow.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 function run(cmd, args, options = {}) {
-  execFileSync(cmd, args, { cwd: ROOT, stdio: 'inherit', ...options });
+  const npmCli =
+    cmd === 'npm' && process.platform === 'win32' ?
+      process.env.npm_execpath
+    : null;
+  if (npmCli) {
+    execFileSync(process.execPath, [npmCli, ...args], {
+      cwd: ROOT,
+      stdio: 'inherit',
+      ...options,
+    });
+    return;
+  }
+  const executable =
+    cmd === 'npm' && process.platform === 'win32' ? 'npm.cmd' : cmd;
+  execFileSync(executable, args, {
+    cwd: ROOT,
+    stdio: 'inherit',
+    shell: executable === 'npm.cmd',
+    ...options,
+  });
 }
 
 function checkNodeEngine() {

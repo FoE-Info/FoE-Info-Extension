@@ -4,14 +4,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..',
 );
 const SCRIPT = path.join(root, 'scripts', 'git-workflow.mjs');
-const { applyGitWorkflow, WORKFLOW_SETTINGS } = await import(SCRIPT);
+const { applyGitWorkflow, WORKFLOW_SETTINGS } = await import(
+  pathToFileURL(SCRIPT)
+);
 
 /**
  * A git invocation that cannot see the developer's own `~/.gitconfig`.
@@ -142,7 +144,9 @@ test('an explicit rebase survives an uncommitted change', () => {
   git(local, 'rebase', 'origin/main');
 
   assert.equal(
-    fs.readFileSync(path.join(local, 'base.txt'), 'utf8'),
+    fs
+      .readFileSync(path.join(local, 'base.txt'), 'utf8')
+      .replace(/\r\n/g, '\n'),
     'work in progress\n',
   );
   assert.equal(gitColumns(local, 'status', '--porcelain'), ' M base.txt');
