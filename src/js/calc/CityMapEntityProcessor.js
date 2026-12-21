@@ -193,11 +193,25 @@ function processCityMapEntities(mapEntities, options = {}) {
     if (debugEnabled) entityAbilityMs += performance.now() - entityAbilityStart;
 
     // 7. Great Building bonuses
-    if (mapID.bonus) {
-      const bType = mapID.bonus.type;
-      const bVal = mapID.bonus.value || 0;
+    const bonuses = Array.isArray(mapID.bonuses) ? mapID.bonuses : [];
+    const legacyBonus = mapID.bonus;
+    let includeLegacyBonus = !!legacyBonus;
+    for (const bonus of bonuses) {
+      if (bonus?.type === legacyBonus?.type) {
+        includeLegacyBonus = false;
+        break;
+      }
+    }
+    const entityBonuses =
+      includeLegacyBonus ? [legacyBonus, ...bonuses] : bonuses;
+    for (const bonus of entityBonuses) {
+      if (!bonus) continue;
+      const bType = bonus.type;
+      const bVal = bonus.value || 0;
       if (bType === 'contribution_boost') {
         City.ArcBonus = bVal;
+      } else if (bType === 'contribution_boost_gold') {
+        City.ArcBonusGold = bVal;
       } else if (bType === 'money_boost') {
         City.CoinBoost = (City.CoinBoost || 0) + bVal;
       } else if (bType === 'military_boost') {

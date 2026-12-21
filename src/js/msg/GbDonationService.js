@@ -176,6 +176,18 @@ function getSelfContribution(rankings = [], viewerId) {
 
 function syncGbSelected(gbSelected, data) {
   if (!gbSelected || !data || typeof data !== 'object') return;
+  const incomingId = data.id ?? data.entity_id;
+  const selectedId = gbSelected.id ?? gbSelected.entity_id;
+  const incomingPlayer = data.player_id ?? data.player;
+  if (
+    (incomingId != null && selectedId && incomingId != selectedId) ||
+    (incomingPlayer != null &&
+      gbSelected.player &&
+      incomingPlayer != gbSelected.player)
+  ) {
+    gbSelected.currentTier = undefined;
+  }
+  if (data.currentTier !== undefined) gbSelected.currentTier = data.currentTier;
   if (data.id !== undefined) gbSelected.id = data.id;
   if (data.entity_id !== undefined) gbSelected.entity_id = data.entity_id;
   if (data.cityentity_id !== undefined)

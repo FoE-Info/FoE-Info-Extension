@@ -5,7 +5,10 @@ try {
   logger = createLogger('GreatBuildingsService');
 } catch {}
 
-const { calculateArcReward } = require('../calc/GreatBuildingCalculator.js');
+const {
+  calculateArcReward,
+  getGreatBuildingTier,
+} = require('../calc/GreatBuildingCalculator.js');
 const GreatBuildingRegistry = require('../state/GreatBuildingRegistry.js');
 const { inventoryService } = require('./InventoryService.js');
 const {
@@ -122,6 +125,7 @@ let Top = [0, 0, 0, 0, 0, 0];
 let GBrewards = [0, 0, 0, 0, 0];
 let Reward = [0, 0, 0, 0, 0];
 let currentPercent = state?.donationPercent ? state.donationPercent : 190;
+let conversationRates = null;
 let rankings;
 let availablePackageForgePoints = 0;
 
@@ -182,6 +186,14 @@ function syncRankingPayload(
     cached = registry.getGreatBuilding(pId, null);
   }
 
+  if (
+    cached &&
+    ((eId && cached.id != eId && cached.entity_id != eId) ||
+      (pId && cached.player_id && cached.player_id != pId))
+  ) {
+    cached = null;
+  }
+
   if (cached) {
     if (pId === 0) {
       if (!cached.player && myId) cached.player = myId;
@@ -196,7 +208,11 @@ function syncRankingPayload(
     if (resolvedName || resolvedId) {
       setPlayer(resolvedName, resolvedId);
     }
-  } else if (eId && eId !== target.id) {
+  } else if (
+    eId &&
+    (eId != target.id || (pId && target.player && pId != target.player))
+  ) {
+    target.currentTier = undefined;
     target.id = eId;
     target.entity_id = eId;
     if (extractedLevel !== undefined && !Number.isNaN(extractedLevel)) {
@@ -258,9 +274,14 @@ function fCheckOutput() {
 }
 
 function setCurrentPercent(percent) {
+  conversationRates = null;
   if (percent) currentPercent = percent;
   else currentPercent = state?.donationPercent || 190;
   logger?.debug('Donation percentage requested:', percent);
+}
+
+function setConversationRates(rates) {
+  conversationRates = rates;
 }
 
 function extractRankingData(msg, context) {
@@ -316,6 +337,7 @@ function createGreatBuildingsService({
       GBrewards,
       Reward,
       City,
+      MyInfo,
       PlayerID: pId,
       playerName: pName,
       setPlayerName,
@@ -339,7 +361,10 @@ function createGreatBuildingsService({
       donation2DIV: activeState?.donation2DIV || null,
       Top,
       GBrewards,
-      currentPercent,
+      currentPercent:
+        getGreatBuildingTier(GBselected) === 'gold' ?
+          (conversationRates?.gold ?? 120)
+        : (conversationRates?.copper ?? currentPercent),
       City,
       PlayerID: pId,
       PlayerName: pName,
@@ -518,6 +543,7 @@ function createGreatBuildingsService({
     showGreatBuldingDonation: localShowGreatBuldingDonation,
     getConstructionRanking: localGetConstructionRanking,
     setCurrentPercent,
+    setConversationRates,
     getContributions,
     fCheckOutput,
     getAvailablePackageForgePoints,
@@ -545,6 +571,7 @@ exports.showGreatBuldingDonation =
 exports.getConstructionRanking =
   defaultGreatBuildingsService.getConstructionRanking;
 exports.setCurrentPercent = setCurrentPercent;
+exports.setConversationRates = setConversationRates;
 exports.getContributions = getContributions;
 exports.fCheckOutput = fCheckOutput;
 exports.getAvailablePackageForgePoints = getAvailablePackageForgePoints;

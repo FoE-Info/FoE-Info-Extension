@@ -8,6 +8,11 @@
  */
 
 const BigNumber = require('bignumber.js');
+const {
+  getGreatBuildingTier,
+  hasKnownGreatBuildingTier,
+  getGreatBuildingArcBonus,
+} = require('./GreatBuildingCalculator.js');
 
 let logger = null;
 try {
@@ -94,9 +99,13 @@ function calculateInvestments(
     typeof arcBonusPercent === 'number' && !isNaN(arcBonusPercent) ?
       arcBonusPercent
     : 90;
-  const arcMultiplier = new BigNumber(1).plus(
-    new BigNumber(validBonus).dividedBy(100),
-  );
+  const goldBonus =
+    (
+      typeof options.arcBonusGold === 'number' &&
+      Number.isFinite(options.arcBonusGold)
+    ) ?
+      options.arcBonusGold
+    : 0;
 
   logger?.debug('Calculating GB investments', {
     entryCount: list.length,
@@ -127,6 +136,14 @@ function calculateInvestments(
     const invested = new BigNumber(entry.forge_points || 0);
     const baseReward = new BigNumber(
       entry.reward?.strategy_points ?? entry.reward?.strategy_point_amount ?? 0,
+    );
+    const tier = getGreatBuildingTier(entry);
+    const bonus = getGreatBuildingArcBonus(entry, {
+      ArcBonus: validBonus,
+      ArcBonusGold: goldBonus,
+    });
+    const arcMultiplier = new BigNumber(1).plus(
+      new BigNumber(bonus).dividedBy(100),
     );
     const returnFP = baseReward
       .multipliedBy(arcMultiplier)
@@ -176,6 +193,9 @@ function calculateInvestments(
       city_entity_id: entry.city_entity_id || entry.entity_id || '',
       entity_id: entry.entity_id || null,
       level: entry.level ?? null,
+      tier,
+      tierAssumed: !hasKnownGreatBuildingTier(entry),
+      arcBonusPercent: bonus,
       rank: entry.rank !== undefined ? entry.rank : null,
       forge_points: invested.toNumber(),
       invested,
@@ -218,6 +238,7 @@ function calculateInvestments(
     totalReturnBN: totalReturn,
     netProfitLossBN: netProfitLoss,
     arcBonusPercent: validBonus,
+    arcBonusGoldPercent: goldBonus,
     hiddenCount,
     safeCount,
     totalCount: list.length,

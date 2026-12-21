@@ -47,6 +47,48 @@ test('InvestedCalculator Test Suite', async (t) => {
   ];
 
   await t.test(
+    'calculates mixed copper and gold returns with separate boosts',
+    () => {
+      const entries = [
+        {
+          ...sampleData[0],
+          forge_points: 100,
+          reward: { strategy_points: 100 },
+          currentTier: { value: 'copper' },
+        },
+        {
+          ...sampleData[1],
+          forge_points: 100,
+          reward: { strategy_points: 100 },
+          currentTier: { value: 'gold' },
+        },
+        {
+          ...sampleData[2],
+          forge_points: 100,
+          reward: { strategy_points: 100 },
+        },
+      ];
+      const result = calculateInvestments(entries, 98, [], {
+        arcBonusGold: 18,
+      });
+      assert.deepEqual(
+        result.results.map((entry) => entry.returnFP.toNumber()),
+        [198, 118, 198],
+      );
+      assert.deepEqual(
+        result.results.map((entry) => entry.tier),
+        ['copper', 'gold', 'copper'],
+      );
+      assert.deepEqual(
+        result.results.map((entry) => entry.tierAssumed),
+        [false, false, true],
+      );
+      assert.equal(result.totalReturn, 514);
+      assert.equal(result.netProfitLoss, 214);
+    },
+  );
+
+  await t.test(
     'calculates standard totals with 100% Arc bonus (no hidden, all profit)',
     () => {
       // Arc 100% -> Multiplier = 2.0

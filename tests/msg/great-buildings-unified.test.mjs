@@ -28,6 +28,60 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
   });
 
   await t.test(
+    'loads the selected tier from the city registry into ranking data',
+    () => {
+      registerGreatBuilding(
+        {
+          id: 777,
+          player_id: 1001,
+          cityentity_id: 'X_FutureEra_Landmark1',
+          type: 'greatbuilding',
+          currentTier: { value: 'gold' },
+          level: 181,
+        },
+        1001,
+      );
+      const selected = { id: 0 };
+      greatBuildingsService.syncRankingPayload(
+        { responseData: { rankings: [] } },
+        { entityId: 777, playerId: 1001 },
+        undefined,
+        selected,
+      );
+      assert.equal(selected.currentTier.value, 'gold');
+    },
+  );
+
+  await t.test(
+    'does not reuse another owner’s tier for an uncached building',
+    () => {
+      registerGreatBuilding(
+        {
+          id: 777,
+          player_id: 1001,
+          cityentity_id: 'X_FutureEra_Landmark1',
+          type: 'greatbuilding',
+          currentTier: { value: 'gold' },
+        },
+        1001,
+      );
+      const selected = {
+        id: 777,
+        player: 1001,
+        currentTier: { value: 'gold' },
+      };
+      greatBuildingsService.syncRankingPayload(
+        { responseData: { rankings: [] } },
+        { entityId: 777, playerId: 2002 },
+        undefined,
+        selected,
+      );
+      assert.equal(selected.currentTier, undefined);
+      assert.equal(selected.player, 2002);
+    },
+  );
+
+  await t.test(
     'registerGreatBuilding caches buildings and retrieves by player and entity id',
     () => {
       const entity = {

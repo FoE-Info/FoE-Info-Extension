@@ -88,9 +88,14 @@ function buildOwnCityCard({
         </span></span>`;
   const headerTitleHTML = `<span class="foe-title-expanded"><span data-i18n="city_overview">City Overview</span></span><span class="foe-title-collapsed">${originPrefix}${safePlayerName}</span>`;
 
+  const hasGoldArcBonus = spec.arcGoldPercent && !spec.arcGoldPercent.isZero();
   const arcBonusHTML =
     spec.arcPercent && !spec.arcPercent.isZero() ?
-      `<div>Arc <span data-i18n="bonus">Bonus</span>: ${formatPercent(spec.arcPercent)}</div>`
+      `<div>Arc <span data-i18n="bonus">Bonus</span>${hasGoldArcBonus ? ' (<span data-i18n="gb_tier_copper">Copper</span>)' : ''}: ${formatPercent(spec.arcPercent)}</div>`
+    : '';
+  const goldArcBonusHTML =
+    hasGoldArcBonus ?
+      `<div>Arc <span data-i18n="bonus">Bonus</span> (<span data-i18n="gb_tier_gold">Gold</span>): ${formatPercent(spec.arcGoldPercent)}</div>`
     : '';
   const cfBonusHTML =
     spec.chatBonus && !spec.chatBonus.isZero() ?
@@ -126,7 +131,7 @@ function buildOwnCityCard({
     showDailySupplies ?
       `<div><span data-i18n="stat_supplies">Supplies</span>: ${formatStatNumber(supplies?.total ?? 0, { exact, comma: true })}${showSupplyBoost && supplyBoostVal > 0 ? ` (+${supplies.boostPercent}%)` : ''}${supplyUnaidedHTML}</div>`
     : '';
-  const specBonusesHTML = `${arcBonusHTML}${cfBonusHTML}${critStrikeHTML}`;
+  const specBonusesHTML = `${arcBonusHTML}${goldArcBonusHTML}${cfBonusHTML}${critStrikeHTML}`;
   const unitsHTML = formatUnitsHTML(
     { ...stats, units },
     playerInfo,

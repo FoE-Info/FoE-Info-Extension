@@ -49,6 +49,7 @@ test('liveCityStatsCalculator Unit Suite', async (t) => {
   await t.test('computes special stats and critical strikes', () => {
     const city = {
       ArcBonus: 90.6,
+      ArcBonusGold: 18,
       ChatBonus: 40,
       AOCriticalStrike: 65.5,
       CCCriticalStrike: 20.25,
@@ -57,6 +58,7 @@ test('liveCityStatsCalculator Unit Suite', async (t) => {
     const stats = calculateLiveCityStats({ city });
 
     assert.equal(stats.special.arcPercent.toNumber(), 90.6);
+    assert.equal(stats.special.arcGoldPercent.toNumber(), 18);
     assert.equal(stats.special.chatBonus.toNumber(), 40);
     assert.equal(stats.special.goodsPerQuest.toNumber(), 7); // floor(40/20 + 5) = 7
     assert.equal(stats.special.aoCriticalStrike.toNumber(), 65.5);

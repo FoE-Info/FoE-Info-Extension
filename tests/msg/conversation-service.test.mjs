@@ -1,6 +1,7 @@
 import '../helpers/service-presentation.mjs';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import { extractRatesFromTitle } from '../../src/js/fn/rateParser.js';
 import {
   conversationService,
   extractRateFromTitle,
@@ -43,6 +44,31 @@ describe('ConversationService Suite', () => {
     assert.equal(extractRateFromTitle('1.9 Arc boost'), 190);
     assert.equal(extractRateFromTitle('1.95 Leveling'), 195);
     assert.equal(extractRateFromTitle('No rate here'), 0);
+  });
+
+  it('extracts copper and gold rates from slash-separated titles', () => {
+    assert.deepEqual(extractRatesFromTitle('GB 1.92 / 1.2'), {
+      copper: 192,
+      gold: 120,
+    });
+    assert.deepEqual(extractRatesFromTitle('GB 1,94/1,25'), {
+      copper: 194,
+      gold: 125,
+    });
+    assert.deepEqual(extractRatesFromTitle('GB 190% / 120%'), {
+      copper: 190,
+      gold: 120,
+    });
+    assert.deepEqual(extractRatesFromTitle('GB 1.92 / 120%'), {
+      copper: 192,
+      gold: 120,
+    });
+    assert.equal(extractRatesFromTitle('GB 1.92 / 90%'), null);
+    assert.deepEqual(extractRatesFromTitle('GB 1.95'), {
+      copper: 195,
+      gold: 195,
+    });
+    assert.equal(extractRatesFromTitle('No rate here'), null);
   });
 
   it('detects target thread message from teasers in getOverview categories', () => {

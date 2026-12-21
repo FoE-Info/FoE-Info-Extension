@@ -1,9 +1,11 @@
 /** Messages and teasers RPC service for player conversation threads. */
 
 let extractRateFromTitle = () => 0;
+let extractRatesFromTitle = () => null;
 try {
   const rp = require('../fn/rateParser.js');
   extractRateFromTitle = rp.extractRateFromTitle;
+  extractRatesFromTitle = rp.extractRatesFromTitle;
 } catch {}
 let targetsTopic = 'Targets';
 if (typeof __webpack_require__ !== 'undefined') {
@@ -36,9 +38,11 @@ function isTargetsTopic(title) {
   return title.toLowerCase().includes(activeTopic.toLowerCase());
 }
 let setCurrentPercent = () => {};
+let setConversationRates = () => {};
 try {
   const gb = require('./GreatBuildingsService.js');
   setCurrentPercent = gb.setCurrentPercent;
+  setConversationRates = gb.setConversationRates;
 } catch {}
 let logger = null;
 try {
@@ -127,7 +131,6 @@ function getConversation(msg) {
   const resp = msg?.responseData || msg;
   if (!resp) return;
 
-  // if title includes donation %, setCurrentPercent for donation helper
   getPercent(resp.title);
 
   if (isTargetsTopic(resp.title)) {
@@ -166,8 +169,7 @@ function getNewMessage(msg) {
 function getPercent(title) {
   try {
     if (!title || title === '') return;
-    const rate = extractRateFromTitle(title);
-    setCurrentPercent(rate);
+    setConversationRates(extractRatesFromTitle(title));
   } catch (error) {
     logger?.error?.('Failed to parse trade percentage from title', error);
   }

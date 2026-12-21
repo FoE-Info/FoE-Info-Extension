@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import BigNumber from 'bignumber.js';
-import { evaluateGbDonationPlaces } from '../../src/js/ui/gbDonationPanel.js';
+import {
+  evaluateGbDonationPlaces,
+  getDonations,
+  getDonations_new,
+  getSafe,
+} from '../../src/js/ui/gbDonationPanel.js';
 
 test('gbDonationPlaceEvaluator Suite', async (t) => {
   const dummyTables = {
@@ -90,5 +95,84 @@ test('gbDonationPlaceEvaluator Suite', async (t) => {
     assert.equal(result.foundPlace, false);
     assert.equal(result.copyText, '');
     assert.ok(result.newdonationHTML.includes('tab-empty'));
+  });
+
+  await t.test('uses the gold boost for reward calculations', () => {
+    let captured;
+    evaluateGbDonationPlaces({
+      GBselected: { currentTier: { value: 'gold' } },
+      City: { ArcBonus: 98, ArcBonusGold: 18 },
+      currentPercent: 120,
+      evaluatePlaces: (options) => {
+        captured = options;
+        return { foundPlace: false, safe: [], donateSuggest: [] };
+      },
+      depTables: dummyTables,
+    });
+    assert.equal(captured.arcBonus, 18);
+    assert.equal(captured.currentPercent, 120);
+  });
+
+  await t.test('evaluates and displays the seventh gold reward place', () => {
+    const result = evaluateGbDonationPlaces({
+      GBselected: { currentTier: { value: 'gold' }, total: 80, current: 0 },
+      Top: [100, 100, 100, 100, 100, 100, 0, 0],
+      GBrewards: [100, 90, 80, 70, 60, 50, 40],
+      currentPercent: 120,
+      City: { ArcBonusGold: 18 },
+      isPlacePassableFn: (remaining, invested) => invested < remaining,
+    });
+    assert.equal(result.foundPlace, true);
+    assert.match(result.olddonationHTML, /7th.*Place/);
+    assert.match(result.olddonationHTML, /1\.2: 48FP/);
+    assert.match(result.olddonationHTML, /47FP/);
+    assert.match(result.copyText, /P7\(48\)/);
+    assert.match(result.newdonationHTML, /7th/);
+  });
+
+  await t.test('evaluates the sixth gold reward place', () => {
+    const result = evaluateGbDonationPlaces({
+      GBselected: { currentTier: { value: 'gold' }, total: 80, current: 0 },
+      Top: [100, 100, 100, 100, 100, 0, 0, 0],
+      GBrewards: [100, 90, 80, 70, 60, 50, 40],
+      currentPercent: 120,
+      City: { ArcBonusGold: 18 },
+      isPlacePassableFn: (remaining, invested) => invested < remaining,
+    });
+    assert.match(result.olddonationHTML, /6th.*Place/);
+    assert.match(result.olddonationHTML, /1\.2: 60FP/);
+    assert.match(result.olddonationHTML, /59FP/);
+    assert.match(result.copyText, /P6\(60\)/);
+    assert.match(result.copyText, /P7\(48\)/);
+  });
+
+  await t.test(
+    'checks eighth-place competition when evaluating gold P7',
+    () => {
+      const params = {
+        GBselected: { currentTier: { value: 'gold' } },
+        place: 7,
+        GBrewards: [100, 90, 80, 70, 60, 50, 40],
+        currentPercent: 120,
+        remaining: 80,
+        Top: [100, 100, 100, 100, 100, 100, 0, 30],
+      };
+      const blocked = getSafe(params);
+      assert.equal(blocked.donateSuggest[6].toNumber(), 48);
+      assert.equal(blocked.safe[6], false);
+      params.Top[7] = 10;
+      assert.equal(getSafe(params).safe[6], true);
+    },
+  );
+
+  await t.test('includes gold P6 and P7 in both copy formats', () => {
+    const safe = [false, false, false, false, false, true, true];
+    const donateSuggest = [120, 108, 96, 84, 72, 60, 48];
+    const classic = getDonations({ place: 6, safe, donateSuggest });
+    const table = getDonations_new(6, safe, donateSuggest);
+    for (const text of [classic, table]) {
+      assert.match(text, /P6\(60\)/);
+      assert.match(text, /P7\(48\)/);
+    }
   });
 });
