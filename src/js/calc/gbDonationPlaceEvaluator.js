@@ -24,6 +24,7 @@ const {
   calculateDonorOutcome,
   calculateOwnerSafeAdd,
   calculateSuggestedDonation,
+  getGreatBuildingRewardCount,
 } = GreatBuildingCalculator;
 
 const BN = BigNumber;
@@ -46,6 +47,7 @@ function fDonationSuggest(reward, currentPercent = 190) {
 function getSafe(params = {}) {
   const {
     place = 1,
+    GBselected = {},
     GBrewards = [0, 0, 0, 0, 0],
     currentPercent = 190,
     remaining = 0,
@@ -56,9 +58,10 @@ function getSafe(params = {}) {
   const safe = [];
   const donateSuggest = [];
   const index = place - 1;
+  const rewardCount = getGreatBuildingRewardCount(GBselected);
   let rem = new BN(remaining);
 
-  for (let i = index; i < 5; i++) {
+  for (let i = index; i < rewardCount; i++) {
     const suggested =
       typeof depCalcSuggested === 'function' ?
         depCalcSuggested(GBrewards[i] || 0, currentPercent)
@@ -143,7 +146,7 @@ function getPlaceValues(
 }
 
 /**
- * Walks places 1-5 and returns the first passable place's economics together
+ * Walks reward places and returns the first passable place's economics together
  * with a flag telling the caller whether any place was passable at all. The
  * panel uses the flag to decide between the safe/unsafe/empty tab views, so it
  * is part of the result rather than a separate query.
@@ -170,8 +173,9 @@ function evaluatePlaces(options = {}) {
   let safeArr = [];
   let donateSuggestArr = [];
   let remaining = 0;
+  const rewardCount = getGreatBuildingRewardCount(GBselected);
 
-  for (let p = 1; p <= 5; p++) {
+  for (let p = 1; p <= rewardCount; p++) {
     remaining = BN.maximum(
       0,
       new BN(GBselected.total || 0).minus(GBselected.current || 0),
@@ -194,6 +198,7 @@ function evaluatePlaces(options = {}) {
 
     const safeRes = depGetSafe({
       place: p,
+      GBselected,
       GBrewards,
       currentPercent,
       remaining,

@@ -44,6 +44,7 @@ const cityinvested = state.cityinvested;
 
 let cachedContributions = [];
 let cachedArcBonus = 90;
+let cachedArcBonusGold = 0;
 
 function getStoredHiddenKeys() {
   const sync = storage.getSync ? storage.getSync('hiddenInvestments') : null;
@@ -88,7 +89,11 @@ function getStoredInvestSettings() {
  * @param {Array<Object>} [rawContributions] Optional new contributions payload to cache
  * @param {number} [arcBonusPercent] Optional Arc bonus percentage
  */
-function renderInvestedPanel(rawContributions, arcBonusPercent) {
+function renderInvestedPanel(
+  rawContributions,
+  arcBonusPercent,
+  arcBonusGoldPercent,
+) {
   if (typeof document === 'undefined') return;
 
   if (rawContributions !== undefined) {
@@ -99,6 +104,9 @@ function renderInvestedPanel(rawContributions, arcBonusPercent) {
   }
   if (arcBonusPercent !== undefined && typeof arcBonusPercent === 'number') {
     cachedArcBonus = arcBonusPercent;
+  }
+  if (typeof arcBonusGoldPercent === 'number') {
+    cachedArcBonusGold = arcBonusGoldPercent;
   }
 
   const targetEl =
@@ -118,7 +126,7 @@ function renderInvestedPanel(rawContributions, arcBonusPercent) {
     cachedContributions,
     cachedArcBonus,
     hiddenKeys,
-    settings,
+    { ...settings, arcBonusGold: cachedArcBonusGold },
   );
 
   const isCollapsed = Boolean(collapse?.collapseInvested);
@@ -147,7 +155,11 @@ function renderInvestedPanel(rawContributions, arcBonusPercent) {
   html += `<div id="investedSummaryStats">`;
   html += `<span data-i18n="available">Available FP</span>: <strong id="availableFPID">${availableFP.toLocaleString()} FP</strong><br>`;
   html += `<span data-i18n="fp_invested">FP Invested</span>: <strong id="onHandFP2">${data.totalInvested} FP</strong> (${data.results.length} <span data-i18n="gb">GB</span>)<br>`;
-  html += `<span data-i18n="gb">GB</span> <span data-i18n="reward">Rewards</span>: <strong>${data.totalReturn} FP</strong> (+${data.arcBonusPercent}%)<br>`;
+  html += `<span data-i18n="gb">GB</span> <span data-i18n="reward">Rewards</span>: <strong>${data.totalReturn} FP</strong> (<span data-i18n="gb_tier_copper">Copper</span> +${data.arcBonusPercent}%, <span data-i18n="gb_tier_gold">Gold</span> +${data.arcBonusGoldPercent}%)`;
+  if (data.results.some((entry) => entry.tierAssumed)) {
+    html += ` <span data-i18n="gb_tier_copper_assumed">Copper (assumed)</span>`;
+  }
+  html += '<br>';
   html += `<span data-i18n="total">Total</span> <span data-i18n="profit">Profit</span>/<span data-i18n="loss">Loss</span>: <strong class="${profitClass}">${profitSign}${data.netProfitLoss} FP</strong>`;
   html += `</div>`;
   html += `</div></div>`;
@@ -190,7 +202,11 @@ function bindInvestedPanel(
     if (channel !== 'contributions' && channel !== 'all') return;
     const payload = snapshot.getContributions();
     if (!payload || typeof renderInvested !== 'function') return;
-    renderInvested(payload.list, payload.arcBonusPercent);
+    renderInvested(
+      payload.list,
+      payload.arcBonusPercent,
+      payload.arcBonusGoldPercent,
+    );
   });
 }
 

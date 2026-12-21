@@ -165,6 +165,21 @@ const { mountPanels } = containerPkg.default || containerPkg;
 
 test('Great Buildings Options & Donation Helper Suite', async (t) => {
   await t.test(
+    'tracks the selected building tier without leaking across buildings',
+    () => {
+      const selected = {};
+      syncGbSelected(selected, {
+        id: 1,
+        player_id: 1,
+        currentTier: { value: 'gold' },
+      });
+      syncGbSelected(selected, { id: 1, current_progress: 10 });
+      assert.equal(selected.currentTier.value, 'gold');
+      syncGbSelected(selected, { id: 2, player_id: 1 });
+      assert.equal(selected.currentTier, undefined);
+    },
+  );
+  await t.test(
     'syncGbSelected updates GBselected metadata from responseData',
     () => {
       const GBselected = {
@@ -344,6 +359,88 @@ test('Great Buildings Options & Donation Helper Suite', async (t) => {
         assert.equal(payload.onRerender, showGreatBuldingDonation);
       } finally {
         greatBuildingsState.setDonation(null);
+      }
+    },
+  );
+
+  await t.test(
+    'uses 1.2 for gold unless a conversation specifies a rate',
+    () => {
+      showGreatBuldingDonation();
+      const selected = greatBuildingsState.getDonation().GBselected;
+      const previousTier = selected.currentTier;
+      try {
+        selected.currentTier = { value: 'gold' };
+        greatBuildingsService.setCurrentPercent(0);
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 120);
+        greatBuildingsService.setConversationRates({ copper: 192, gold: 125 });
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 125);
+        selected.currentTier = { value: 'copper' };
+        greatBuildingsService.setCurrentPercent(0);
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 190);
+      } finally {
+        selected.currentTier = previousTier;
+        greatBuildingsService.setCurrentPercent(0);
+      }
+    },
+  );
+
+  await t.test(
+    'uses each rate from a conversation title for its tier',
+    async () => {
+      const { getConversation } =
+        await import('../../src/js/msg/ConversationService.js');
+      showGreatBuldingDonation();
+      const selected = greatBuildingsState.getDonation().GBselected;
+      const previousTier = selected.currentTier;
+      try {
+        greatBuildingsService.setCurrentPercent(195);
+        selected.currentTier = { value: 'gold' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 120);
+
+        getConversation({ responseData: { title: 'GB 1.92 / 1.2' } });
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 120);
+        const { evaluateGbDonationPlaces } =
+          await import('../../src/js/ui/gbDonationPanel.js');
+        const donation = evaluateGbDonationPlaces({
+          GBselected: {
+            currentTier: { value: 'gold' },
+            total: 32002,
+            current: 0,
+          },
+          GBrewards: [7272, 0, 0, 0, 0],
+          Top: [0, 0, 0, 0, 0, 0],
+          currentPercent: greatBuildingsState.getDonation().currentPercent,
+          City: { ArcBonus: 98, ArcBonusGold: 18 },
+          isPlacePassableFn: () => true,
+        });
+        assert.match(donation.olddonationHTML, /1\.2: 8726FP/);
+        assert.match(donation.olddonationHTML, /8581FP/);
+        selected.currentTier = { value: 'copper' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 192);
+
+        getConversation({ responseData: { title: 'GB 1.94 / 1.25' } });
+        selected.currentTier = { value: 'gold' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 125);
+        getConversation({ responseData: { title: 'GB 1.23' } });
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 123);
+        getConversation({ responseData: { title: 'No rate here' } });
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 120);
+        selected.currentTier = { value: 'copper' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 195);
+      } finally {
+        selected.currentTier = previousTier;
+        greatBuildingsService.setCurrentPercent(0);
       }
     },
   );

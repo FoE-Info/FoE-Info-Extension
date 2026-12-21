@@ -2,15 +2,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { stages } from '../../scripts/verify.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '../..');
 
 test('webpack.config.js - generates 3 distinct target configurations', async () => {
-  const configFn = (await import(path.resolve(root, 'webpack.config.js')))
-    .default;
+  const configFn = (
+    await import(pathToFileURL(path.resolve(root, 'webpack.config.js')))
+  ).default;
 
   const devConfig = configFn({ target: 'dev' });
   assert.equal(devConfig.mode, 'development');
@@ -32,8 +33,9 @@ test('webpack.config.js - generates 3 distinct target configurations', async () 
 });
 
 test('webpack.config.js - manifestTransform injects correct target environment naming', async () => {
-  const configFn = (await import(path.resolve(root, 'webpack.config.js')))
-    .default;
+  const configFn = (
+    await import(pathToFileURL(path.resolve(root, 'webpack.config.js')))
+  ).default;
 
   const baseManifest = JSON.stringify({
     name: 'FoE-Info',

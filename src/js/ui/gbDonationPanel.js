@@ -48,6 +48,10 @@ try {
 } catch {}
 
 const { escapeHTML } = require('../utils/escape.js');
+const { gbTierBadge } = require('./gbTierBadge.js');
+const {
+  getGreatBuildingArcBonus,
+} = require('../calc/GreatBuildingCalculator.js');
 
 let helper = {};
 try {
@@ -148,7 +152,7 @@ function getDonations(params = {}) {
   const { place = 1, safe = [], donateSuggest = [], showOptions = {} } = params;
 
   let footer = '';
-  for (let i = 5; i > 0; i--) {
+  for (let i = Math.max(safe.length, donateSuggest.length); i > 0; i--) {
     const suggestVal =
       typeof donateSuggest[i - 1]?.toNumber === 'function' ?
         donateSuggest[i - 1].toNumber()
@@ -169,7 +173,7 @@ function getDonations(params = {}) {
 
 function getDonations_new(place, safe = [], donateSuggest = []) {
   let footer = '';
-  for (let i = 4; i >= 0; i--) {
+  for (let i = Math.max(safe.length, donateSuggest.length) - 1; i >= 0; i--) {
     if (place <= i + 1 && safe[i]) {
       footer += `P${i + 1}(${donateSuggest[i] ?? 0}) `;
     }
@@ -299,7 +303,7 @@ function resolveCardParams(arg0, ...rest) {
         (defaultGBselected.total || 0) - (defaultGBselected.current || 0),
       ),
     myInfo: options?.myInfo ?? defaultMyInfo,
-    options: options ?? defaultOptions,
+    options: options?.options ?? options ?? defaultOptions,
     darkMode: options?.darkMode ?? false,
   };
 }
@@ -402,7 +406,7 @@ function gbTabSafe(...args) {
     </div>
     <div id="donationText" class="collapse ${isDonationCollapsed ? '' : 'show'}">
       <div class="card-body alert-success p-2">
-        <h6 class="card-title mb-0"> <span id="GBselected">${escapeHTML(cfg.gbData?.name)} [${cfg.gbData?.level}/${cfg.gbData?.max_level}] (${cfg.gbData?.current}/${cfg.gbData?.total} FPs)</span></h6>
+        <h6 class="card-title mb-0"> <span id="GBselected">${escapeHTML(cfg.gbData?.name)} [${cfg.gbData?.level}/${cfg.gbData?.max_level}] (${cfg.gbData?.current}/${cfg.gbData?.total} FPs)</span> ${gbTierBadge(cfg.gbData)}</h6>
         <table class="table mb-1">
         <caption class="visually-hidden"><span data-i18n="donation">GB Donation</span></caption>
         <thead><tr>
@@ -465,7 +469,7 @@ function gbTabNotSafe(...args) {
     </div>
     <div id="donationText" class="collapse ${isDonationCollapsed ? '' : 'show'}">
       <div class="card-body ${alertClass} p-2">
-        <h6 class="card-title mb-0"> <span id="GBselected">${escapeHTML(cfg.gbData?.name)} [${cfg.gbData?.level}/${cfg.gbData?.max_level}] (${cfg.gbData?.current}/${cfg.gbData?.total})</span></h6>
+        <h6 class="card-title mb-0"> <span id="GBselected">${escapeHTML(cfg.gbData?.name)} [${cfg.gbData?.level}/${cfg.gbData?.max_level}] (${cfg.gbData?.current}/${cfg.gbData?.total})</span> ${gbTierBadge(cfg.gbData)}</h6>
         <table class="table mb-1">
         <caption class="visually-hidden"><span data-i18n="donation">GB Donation</span></caption>
         <thead><tr>
@@ -509,7 +513,7 @@ function gbTabEmpty(...args) {
     </div>
     <div id="donationText" class="collapse ${isDonationCollapsed ? '' : 'show'}">
       <div class="card-body alert-danger p-2">
-        <h6 class="card-title mb-0"> <span id="GBselected">${escapeHTML(cfg.gbData?.name)} [${nextLevel}]</span></h6>
+        <h6 class="card-title mb-0"> <span id="GBselected">${escapeHTML(cfg.gbData?.name)} [${nextLevel}]</span> ${gbTierBadge(cfg.gbData)}</h6>
         <table class="table mb-1">
         <caption class="visually-hidden"><span data-i18n="donation">GB Donation</span></caption>
         <thead><tr>
@@ -575,7 +579,7 @@ function evaluateGbDonationPlaces(options = {}) {
     Top,
     GBrewards,
     currentPercent,
-    arcBonus: City?.ArcBonus ?? 90,
+    arcBonus: getGreatBuildingArcBonus(GBselected, City, MyInfo?.id),
     calcPlaceValues,
     isPlacePassableFn,
     getSafe: depGetSafe,
@@ -589,6 +593,13 @@ function evaluateGbDonationPlaces(options = {}) {
   const donateCustom = place.donateCustom;
   const safeArr = place.safe;
   const donateSuggestArr = place.donateSuggest;
+  const tabOptions = {
+    gbData: GBselected,
+    playerName: PlayerName,
+    myInfo: MyInfo,
+    topInvestors: Top,
+    options: showOptions,
+  };
 
   let olddonationHTML = '';
   let newdonationHTML = '';
@@ -614,6 +625,7 @@ function evaluateGbDonationPlaces(options = {}) {
         GBselected.connected,
         isGbLocked,
         safeArr,
+        tabOptions,
       );
     } else {
       const outcomeLine =
@@ -632,6 +644,7 @@ function evaluateGbDonationPlaces(options = {}) {
         GBselected.connected,
         isGbLocked,
         safeArr,
+        tabOptions,
       );
     }
 
@@ -682,6 +695,7 @@ function evaluateGbDonationPlaces(options = {}) {
       GBselected.connected,
       isGbLocked,
       safeArr,
+      tabOptions,
     );
   }
 
@@ -721,7 +735,7 @@ function buildClassicDonationHeader(options = {}) {
   html += `<div id="donationText3" class="collapse ${
     isCollapsed ? '' : 'show'
   }"><p>${getPlayerLinkFn(escapeHTML(PlayerName || GBselected?.player_name), PlayerID || GBselected?.player)}<br>`;
-  html += `<span id="GBselected">${escapeFn(GBselected?.name)} ${(GBselected?.level || 0) + 1}</span></p>`;
+  html += `<span id="GBselected">${escapeFn(GBselected?.name)} ${(GBselected?.level || 0) + 1}</span> ${gbTierBadge(GBselected)}</p>`;
 
   if (GBselected?.connected === false) {
     html += '<p class="red">*** DISCONNECTED ***</p>';

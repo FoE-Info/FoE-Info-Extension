@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import BigNumber from 'bignumber.js';
+import { calculateLiveCityStats } from '../../src/js/ui/liveCityStatsCalculator.js';
 import { buildOwnCityCard } from '../../src/js/ui/templates/ownCityCard.js';
 import { buildVisitedCityCard } from '../../src/js/ui/templates/visitedCityCard.js';
 
@@ -62,6 +63,36 @@ test('City Card Bonus Lines Suite', async (t) => {
     units: { total: new BigNumber(0), daily: 0, traz: 0 },
     mil: createMockMilitary(),
   };
+
+  await t.test('buildOwnCityCard labels copper and gold Arc bonuses', () => {
+    const html = buildOwnCityCard({
+      ...baseOwnParams,
+      spec: { ...baseOwnParams.spec, arcGoldPercent: new BigNumber(18) },
+    });
+    assert.match(html, /data-i18n="gb_tier_copper">Copper<\/span>\): 90%/);
+    assert.match(html, /data-i18n="gb_tier_gold">Gold<\/span>\): 18%/);
+  });
+
+  await t.test('shows the combined Gold building and research boosts', () => {
+    for (const [arcBonusGold, expected] of [
+      [18, 21],
+      [0, 3],
+    ]) {
+      const { special } = calculateLiveCityStats({
+        city: {
+          ArcBonus: 90,
+          ArcBonusGold: arcBonusGold,
+          ResearchGoldBonus: 3,
+        },
+      });
+      const html = buildOwnCityCard({ ...baseOwnParams, spec: special });
+      assert.match(
+        html,
+        new RegExp(`data-i18n="gb_tier_gold">Gold<\\/span>\\): ${expected}%`),
+      );
+      assert.match(html, /data-i18n="gb_tier_copper">Copper<\/span>\): 90%/);
+    }
+  });
 
   await t.test('both city cards escape unrecognized era markup', () => {
     const era = '<img src=x onerror=evil>';

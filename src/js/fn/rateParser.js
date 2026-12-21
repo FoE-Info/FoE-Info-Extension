@@ -28,6 +28,23 @@ function extractRateFromTitle(title) {
   return 0;
 }
 
-module.exports = { extractRateFromTitle };
-module.exports.default = { extractRateFromTitle };
+function extractRatesFromTitle(title) {
+  if (!title || typeof title !== 'string') return null;
+
+  const pair = title.match(
+    /(?:^|[^\d.,])([12][.,]\d{1,2}|\d{2,3}%)\s*\/\s*([12][.,]\d{1,2}|\d{2,3}%)(?![\d.,])/,
+  );
+  if (pair) {
+    const copper = extractRateFromTitle(pair[1]);
+    const gold = extractRateFromTitle(pair[2]);
+    return copper && gold ? { copper, gold } : null;
+  }
+
+  const rate = extractRateFromTitle(title);
+  return rate ? { copper: rate, gold: rate } : null;
+}
+
+module.exports = { extractRateFromTitle, extractRatesFromTitle };
+module.exports.default = { extractRateFromTitle, extractRatesFromTitle };
 module.exports.extractRateFromTitle = extractRateFromTitle;
+module.exports.extractRatesFromTitle = extractRatesFromTitle;

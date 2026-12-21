@@ -195,6 +195,45 @@ describe('GreatBuildingCalculator Pure Math Engine', () => {
       rewards: [500, 250, 100, 30, 10],
     };
 
+    it('calculates seven gold rewards while copper remains at five', () => {
+      const gb = {
+        total: 1000,
+        current: 900,
+        currentTier: { value: 'gold' },
+        rewards: [100, 90, 80, 70, 60, 50, 40],
+      };
+      const rankings = Array.from({ length: 8 }, (_, index) => ({
+        rank: index + 1,
+        forge_points: 80 - index * 10,
+      }));
+      const gold = calculateSafeSpots(gb, rankings, 18, 120);
+      assert.equal(gold.length, 7);
+      assert.equal(gold[5].rewardFP, 59);
+      assert.equal(gold[6].rewardFP, 47);
+      assert.equal(gold[6].donateCustom, 48);
+      assert.equal(gold[6].currentInvested, 20);
+      const copper = calculateSafeSpots(
+        { ...gb, currentTier: { value: 'copper' } },
+        rankings,
+        90,
+        190,
+      );
+      assert.equal(copper.length, 5);
+    });
+
+    it('uses the eighth numeric investor to calculate the P7 lock', () => {
+      const gb = {
+        total: 1000,
+        current: 990,
+        currentTier: { value: 'gold' },
+        rewards: [100, 90, 80, 70, 60, 50, 40],
+      };
+      const investments = [200, 150, 100, 80, 60, 40, 20, 19];
+      assert.equal(calculateSafeSpots(gb, investments, 18, 120)[6].lockFP, 9);
+      investments[7] = 0;
+      assert.equal(calculateSafeSpots(gb, investments, 18, 120)[6].lockFP, 0);
+    });
+
     it('analyzes 5 spots with empty current investments', () => {
       const spots = calculateSafeSpots(sampleGb, [0, 0, 0, 0, 0], 90, 190);
 

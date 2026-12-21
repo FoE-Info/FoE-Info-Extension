@@ -162,6 +162,9 @@ function calculateLiveCityStats({
     },
     special: {
       arcPercent: new BigNumber(city?.ArcBonus || 0),
+      arcGoldPercent: new BigNumber(city?.ArcBonusGold || 0).plus(
+        city?.ResearchGoldBonus || 0,
+      ),
       chatBonus: new BigNumber(city?.ChatBonus || 0),
       goodsPerQuest: new BigNumber(city?.ChatBonus || 0)
         .dividedBy(20)
