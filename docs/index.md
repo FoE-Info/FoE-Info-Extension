@@ -1,5 +1,7 @@
 # Documentation
 
+Start with the [maintenance record](maintenance.md) for evidence and next steps. See [AGENTS.md](../AGENTS.md) for shared project instructions.
+
 | Guide                                             | Contents                                              |
 | ------------------------------------------------- | ----------------------------------------------------- |
 | [Application](application.md)                     | Features and panel usage                              |

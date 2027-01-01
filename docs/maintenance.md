@@ -1,0 +1,84 @@
+# FoE-Info maintenance record
+
+## 2027-01-01 · Phase 1 baseline
+
+Development at `8d7cb85` (0.0.835) includes the Great Building tier and research
+boost fixes. Check those tests before reopening older reports. The historical
+checkout was read only. No runtime changes or extension reloads were made.
+
+### Local verification
+
+Bluefin Dakota, Node 26.15.1, npm 11.21.3, Git and uvx were available.
+Use [Contributing](../CONTRIBUTING.md) in a clean Git clone under the home
+directory when the existing unpacked build may be in use. For CI-style setup
+run `HUSKY=0 npm ci` then `npm run verify`. A source archive lacks Git metadata
+needed by reference checks. In this run all nine focused modules reported
+missing coverage under a temporary directory in /tmp. Moving the same clone
+under home restored coverage. Investigate path handling before changing thresholds.
+
+- Clean dependency install, version, published references, formatting, lint,
+  types, contracts, RPC and locales passed on the baseline.
+- 2,053 passed, zero failed, one skipped (optional offline metadata corpus).
+  All nine focused coverage checks passed under home. Development and production
+  builds succeeded. Production excluding maps measured 1,791.6 KB within budget.
+  This establishes buildability, not byte-for-byte reproducibility.
+
+### Live observation
+
+Brave Origin Flatpak 1.101.68 already exposed loopback CDP. Chrome DevTools MCP
+and direct discovery each found two game pages. Direct CDP returned 36 performance
+metrics per page. In 18 seconds the pages received nine WebSocket frames in total
+and sent one. A separate 30-second check enabled Network, Runtime and Log on both
+games and two panel frames identified by their FoE-Info manifests. No error events
+or game JSON XHR/fetch responses were observed in that check. No payloads were
+saved. HTTP body availability, startup contents, worker attribution, installed
+build revision and panel pairing remain unverified. See [browser debugging](browser-debugging.md).
+
+### Historical evidence reconciled with development
+
+The old protocol reference, October debugging archive, RPC registration notes,
+decision log and runtime evidence proposal are leads. The following distinctions
+matter when interpreting future observations.
+
+| Historical lead                                                                                                                    | Current assessment                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A response batch contains a StartupService.getData result with city_map, user_data and goodsList                                   | Distinguish the outer batch from the startup object. StartupService consumes city data. Verify field presence and WebSocket framing independently before generalizing.                                                                                                                 |
+| StaticDataService.getMetadata lists identifiers including building_entity_lookup, building_upgrades, great_building_tiers and grid | MetadataService registers the method and handles identifier/URL lookups. Recheck category names, revisions and direct CDN variants. Historical counts of 40 records and 49 Great Buildings are snapshot details.                                                                       |
+| Incidents, dealer configuration and settlements                                                                                    | Current handlers register HiddenRewardService.getOverview, ItemExchangeService.getConfig and OutpostService.getAll/startEraOutpost. Registration proves local support only. Check actual traffic before adding aliases.                                                                |
+| Limited-use Great Building rewards                                                                                                 | Retain the distinction between remaining uses and continuous boosts. Verify counter resets and partial updates against streamed definitions. Discard fixed building lists as runtime rules.                                                                                            |
+| Old validation plans and architecture                                                                                              | Keep central service registration, isolated fixtures and separate evidence for receipt, dispatch, state and render. Retire old task IDs as priorities, provider-specific instructions, proposed trace infrastructure and assumptions that a successful build proves panel correctness. |
+
+The historical task archive describes stale startup completions, partial settings
+saves overwriting newer fields and stale Great Building progress. Existing
+regressions cover [startup identity](../tests/msg/startup-render-barrier.test.mjs),
+[partial saves](../tests/utils/worldStorage.test.mjs) and
+[ranking recalculation](../tests/msg/great-buildings-contributions.test.mjs).
+Use those as starting points. They do not establish cross-context atomicity or
+correct panel timing in a running browser.
+
+### Investigation order
+
+Before adding more fixtures, audit legacy visit samples for identifying player
+and guild fields. Some tracked samples contain these fields. Use synthetic
+replacements and check dependent assertions before retiring any sample.
+
+1. During a naturally occurring startup, follow the [passive procedure](browser-debugging.md).
+   Record transport, relative order, envelope shape, service/method and metadata
+   categories only. Compare later incremental updates. Distinguish missing events
+   from events that predate attachment. Build minimal synthetic fixtures.
+2. Extend [cache recovery tests](../tests/msg/metadata-recovery.test.mjs). In MetadataResolver, in-memory definitions and
+   then persistent entries keyed by entity ID can satisfy resolution before a
+   lookup URL is considered. The seven-day age limit and local schema version
+   do not establish upstream freshness. Test a changed URL for the same ID,
+   including startup before and after metadata. Confirm whether the client
+   actually changes revisions this way before changing invalidation policy.
+3. Keep both intake paths while measuring overlap. The MAIN observer wraps
+   WebSocket traffic. Frame counts alone cannot prove dispatch by either path.
+   Compare unique and repeated deliveries, reversed arrival and late completion
+   after a world change. Exercise equal-length bodies with different middles
+   against the sampled replay key and check final state, not only dispatch count.
+   See [ordering and startup](architecture.md#packet-ordering-and-replay-suppression).
+4. Prioritize reproduced data loss or wrong totals over cleanup. Require a failing
+   regression, a minimal fix and verification. Compare heap, task time and render
+   latency over equivalent sessions before optimizing. A metric sample cannot
+   establish a leak.
