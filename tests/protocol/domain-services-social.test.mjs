@@ -111,14 +111,116 @@ test('Domain Services Protocol & Parsing - Social & Economy Suite', async (t) =>
       assert.equal(statesRes.success, true);
       assert.equal(statesRes.total, statesFixture.length);
 
+      // Observed live & fixture protocol: absent `state` with free chairs is
+      // visitable; `isSitting`, `alreadyVisited`, `noChair`, `notFriend`, and
+      // full taverns are not visitable.
+      const expectedSitReady = statesFixture.filter(
+        (s) =>
+          (!s.state || s.state === 'canSit') &&
+          (s.sittingPlayerCount || 0) < (s.unlockedChairCount || 0),
+      ).length;
+      assert.equal(expectedSitReady, 25);
+      assert.equal(statesRes.sitReadyCount, expectedSitReady);
+      assert.equal(service.getSitReadyCount(), expectedSitReady);
+
+      // `isSitting` with free chairs must not be marked sit-ready
+      const isSittingWithFreeChair = statesFixture.find(
+        (s) =>
+          s.state === 'isSitting' &&
+          (s.sittingPlayerCount || 0) < (s.unlockedChairCount || 0),
+      );
+      assert.ok(isSittingWithFreeChair);
+      assert.equal(
+        service.getTavernState(isSittingWithFreeChair.ownerId).canSit(),
+        false,
+      );
+
+      // Empty tavern omits both `state` and `sittingPlayerCount` -> sit-ready
+      const emptyTavern = statesFixture.find(
+        (s) => !s.state && s.sittingPlayerCount === undefined,
+      );
+      assert.ok(emptyTavern);
+      assert.equal(service.getTavernState(emptyTavern.ownerId).canSit(), true);
+
+      // `notFriend` with free chairs (observed live on en16) and full tavern
+      // with omitted `state` must not be sit-ready
+      const edgeService = new FriendsTavernService();
+      edgeService.getOtherTavernStates({
+        responseData: [
+          {
+            ownerId: 1000999,
+            state: 'notFriend',
+            unlockedChairCount: 16,
+            sittingPlayerCount: 4,
+          },
+          {
+            ownerId: 1000998,
+            unlockedChairCount: 16,
+            sittingPlayerCount: 16,
+          },
+        ],
+      });
+      assert.equal(edgeService.getTavernState(1000999).canSit(), false);
+      assert.equal(edgeService.getTavernState(1000998).canSit(), false);
+      assert.equal(edgeService.getSitReadyCount(), 0);
+
       const breakdown = service.getStateBreakdown();
       assert.ok(Object.keys(breakdown).length > 0);
+      assert.equal(breakdown.canSit, expectedSitReady);
 
+      // Observed live WebSocket & fixture payload: [ownerId, unlockedChairCount, sittingPlayerCount]
       const countRes = service.getSittingPlayersCount(countMsg);
       assert.equal(countRes.success, true);
-      assert.equal(countRes.count, countFixture.length);
-      assert.equal(service.getSittingCount(), countFixture.length);
-      assert.deepEqual(service.getSittingPlayers(), countFixture);
+      assert.equal(countRes.ownerId, countFixture[0]);
+      assert.equal(countRes.unlockedChairCount, countFixture[1]);
+      assert.equal(countRes.count, countFixture[2]);
+      assert.equal(service.getSittingCount(), countFixture[2]);
+
+      // Live WebSocket update for a known friend updates their chair counts
+      const openFriend = statesFixture.find(
+        (s) => !s.state && s.sittingPlayerCount < s.unlockedChairCount,
+      );
+      assert.ok(openFriend);
+      assert.equal(service.getTavernState(openFriend.ownerId).canSit(), true);
+      const fillRes = service.getSittingPlayersCount({
+        responseData: [
+          openFriend.ownerId,
+          openFriend.unlockedChairCount,
+          openFriend.unlockedChairCount,
+        ],
+      });
+      assert.equal(fillRes.count, openFriend.unlockedChairCount);
+      assert.equal(
+        service.getTavernState(openFriend.ownerId).sittingPlayerCount,
+        openFriend.unlockedChairCount,
+      );
+      assert.equal(service.getTavernState(openFriend.ownerId).canSit(), false);
+      assert.equal(service.getSitReadyCount(), expectedSitReady - 1);
+
+      // Live WebSocket update for an `isSitting` friend updates counts without flipping canSit
+      service.getSittingPlayersCount({
+        responseData: [isSittingWithFreeChair.ownerId, 16, 1],
+      });
+      assert.equal(
+        service.getTavernState(isSittingWithFreeChair.ownerId)
+          .sittingPlayerCount,
+        1,
+      );
+      assert.equal(
+        service.getTavernState(isSittingWithFreeChair.ownerId).canSit(),
+        false,
+      );
+
+      // Defensive fallbacks: plain number and empty payload
+      assert.equal(
+        service.getSittingPlayersCount({ responseData: 5 }).count,
+        5,
+      );
+      assert.equal(
+        service.getSittingPlayersCount({ responseData: [] }).count,
+        0,
+      );
+      assert.equal(service.getSittingCount(), 0);
 
       // Dispatcher integration
       const dispatcher = new MessageDispatcher();

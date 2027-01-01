@@ -326,3 +326,66 @@ Remaining open: observe `wss:` entries populating `DedupCache` after reloading
 the dev build with the `/socket/` fix, measure live HTTP capture overlap with
 a panel focused, and check whether FoE ever sends partial
 `building_entity_lookup` payloads.
+
+### Live `37b5620` reload verification and FriendsTavernService protocol · 2027-01-01
+
+After reloading `FoE-Info (DEV)` `0.0.835` (`37b5620`) and both game tabs
+(`en7` and `en16`), passive CDP observation over a 20-second reload window plus
+read-only panel snapshots verified:
+
+- **Live WebSocket `/socket/` intake (`20d69a6`):** `wss:` entries populated
+  `DedupCache` on both panels (`11` WS keys on `en7`, actively growing during
+  observation; `7` on `en16`) and dispatched through `MessageDispatcher` into
+  `window.foeRpcLog` (`FriendsTavernService.getSittingPlayersCount`,
+  `SocketAuthenticationService.authWithToken`, `joinConnectionPool`,
+  `leaveConnectionPool`, `ChatService.joinChat`, `ChatService.messages`,
+  `ConversationService.getUpdatedMessage`,
+  `ConversationService.getConversationUpdate`).
+- **Direct CDN single-dispatch (`b2adc65`):** `138` direct CDN metadata
+  responses on `en7` and `171` on `en16` each produced `staticDataCount: 1` in
+  `window.foeRpcLog` (only the genuine startup RPC
+  `StaticDataService.getMetadata`).
+- **HTTP coverage, deduplication and versioned caches:** Every non-empty
+  `/game/json` response (`7/7` on `en7`, `6/6` on `en16`; HAR entry `0` on each
+  world was an empty `bodyLen: 0` POST) and every `/metadata` response reached
+  `DedupCache`, with `0` duplicate HTTP `requestId` dispatches, `0`
+  `{"text":null}` keys, `87/87` (`en7`) and `93/93` (`en16`) versioned
+  `metadata:cityEntities:<world>` entries, `5,829` entries in each
+  `BuildingEntityLookup:<world>`, and `2,894` entries in both retained
+  `building_entity_lookup` HAR payloads. Both panels, both `devtools.html`
+  frames and both game tabs recorded `0` console errors and `0` uncaught
+  exceptions.
+- **Verified `FriendsTavernService` wire shapes (live `en7` + `en16` + fixture):**
+  - `FriendsTavernService.getOtherTavernStates` (`112` entries on `en7`, `117`
+    on `en16`, `126` in fixture): `OtherTavernState.state` is **omitted** for
+    visitable taverns (and `sittingPlayerCount` is omitted when `0`, i.e., an
+    empty tavern). Observed explicit non-visitable states are `noChair`,
+    `isSitting`, `alreadyVisited`, and `notFriend` (live on `en7` and `en16`).
+    `OtherTavernState` now defaults omitted `state` to `'canSit'` only when
+    `sittingPlayerCount < unlockedChairCount` (otherwise `'noChair'`) and uses
+    an allowlist (`state === 'canSit' && sittingPlayerCount < unlockedChairCount`)
+    in `canSit()`.
+  - `FriendsTavernService.getSittingPlayersCount` (observed on `4+` live WS
+    frames across `en7`/`en16` and in the fixture): `responseData` is a
+    3-number tuple `[ownerId, unlockedChairCount, sittingPlayerCount]` emitted
+    for both the player's own tavern (not in `otherTavernStates`) and friends'
+    taverns (`6/7` live updates on `en7` matched an `otherTavernStates` owner).
+    `FriendsTavernService.getSittingPlayersCount` now extracts `ownerId`,
+    `unlockedChairCount` and `count` (`sittingPlayerCount`), and updates the
+    matching `otherTavernStates` entry's chair counts without mutating its
+    `state` (whether FoE transitions `noChair` back to visitable via
+    `getSittingPlayersCount` alone remains unverified).
+- **Memory baseline (shared extension renderer process):** `JSHeapUsedSize`
+  moved from `26.4 MB` (before game reload) to `~103.4 MB` steady-state across
+  two open panels (`~50 MB`/panel). In DEV debug mode, `window.foeRpcLog`
+  retained `3.25 MB` JSON chars on `en7` (`55` entries) and `3.03 MB` on `en16`
+  (`50` entries), led by `OutpostService.getAll` (`~1.49 MB`),
+  `InventoryService.getItems` (`407–529 KB`), `StartupService.getData`
+  (`373–385 KB`), `OtherPlayerService.getSocialList` (`245–333 KB`), and
+  `ResourceService.getResourceDefinitions` (`222 KB`). Production mode stores
+  only `"Class.method"` strings.
+
+Remaining open: measure live dual HTTP capture overlap (`devtools.mjs` vs
+MAIN-world `xhrInterceptor.js`), profile non-debug panel memory retention,
+verify whether `noChair` flips to visitable on `getSittingPlayersCount` alone,
+and check whether FoE ever sends partial `building_entity_lookup` payloads.

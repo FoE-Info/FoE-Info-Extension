@@ -1,5 +1,42 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 live verification of `37b5620` and `FriendsTavernService` fix
+
+[Live `37b5620` reload verification and FriendsTavernService protocol](game-data.md#live-37b5620-reload-verification-and-friendstavernservice-protocol--2027-01-01)
+confirms all recent protocol and metadata fixes live across both reloaded worlds
+(`en7` and `en16`) and both `FoE-Info (DEV)` `0.0.835` panels with `0` console
+errors and `0` uncaught exceptions: `wss://.../socket/` intake populated
+`DedupCache` (`11` WS keys on `en7`, `7` on `en16`) and dispatched live WS
+services; direct CDN single-dispatch produced `staticDataCount: 1` despite
+`138` (`en7`) and `171` (`en16`) direct CDN metadata responses; all non-empty
+`/game/json` responses (`7/7`, `6/6`) dispatched with `0` duplicate `requestId`
+entries; and `metadata:cityEntities:<world>` held `87/87` (`en7`) and `93/93`
+(`en16`) versioned entries alongside `2,894`-entry `building_entity_lookup`
+payloads.
+
+Live panel inspection also exposed four concrete bugs in
+`src/js/msg/FriendsTavernService.js`: `getSittingPlayersCount` treated the
+observed `[ownerId, unlockedChairCount, sittingPlayerCount]` tuple as a
+3-element player list (`count: 3`) without updating matching friend tavern
+counts; `OtherTavernState` defaulted omitted `state` (used for visitable
+taverns, including empty taverns with omitted `sittingPlayerCount`) to
+`'noChair'`; and `canSit()` checked `'satDown'` instead of `'isSitting'` while
+omitting `'notFriend'`, inverting sit-ready counts on live worlds (`3` false
+positives vs `35` real on `en7`; `16` false positives vs `0` real on `en16`).
+
+Fixed `OtherTavernState` and `FriendsTavernService.getSittingPlayersCount` with
+allowlist `canSit()` semantics, tuple parsing and matching `otherTavernStates`
+count updates (leaving `state` untouched on WS count updates because `noChair`
+recovery transitions are not yet observed live). Updated regression coverage in
+`tests/protocol/domain-services-social.test.mjs` (initially failing `2 !== 25`
+before the fix; 57/57 focused tests passing after). Also recorded the shared
+two-panel heap baseline (`~103.4 MB`, `~50 MB`/panel, including `3.03–3.25 MB`
+JSON chars per panel in DEV debug `window.foeRpcLog`).
+
+Remaining open: measure live dual HTTP capture overlap, profile non-debug panel
+heap retention, verify `noChair` recovery semantics live, and check whether
+partial `building_entity_lookup` payloads ever occur.
+
 ## 2027-01-01 · Phase 3 anonymize RPC test fixtures
 
 Audited all 135 tracked JSON fixtures under `tests/fixtures/rpc/` (including

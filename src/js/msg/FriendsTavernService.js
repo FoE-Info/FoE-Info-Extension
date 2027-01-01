@@ -11,19 +11,20 @@ const { messageDispatcher } = require('../protocol/MessageDispatcher.js');
 class OtherTavernState {
   constructor(raw = {}) {
     this.ownerId = raw.ownerId || 0;
-    this.state = raw.state || 'noChair';
     this.unlockedChairCount = raw.unlockedChairCount || 0;
     this.sittingPlayerCount = raw.sittingPlayerCount || 0;
+    this.state =
+      raw.state ||
+      (this.sittingPlayerCount < this.unlockedChairCount ?
+        'canSit'
+      : 'noChair');
     this.raw = raw;
   }
 
   canSit() {
     return (
-      this.state === 'canSit' ||
-      (this.state !== 'noChair' &&
-        this.state !== 'satDown' &&
-        this.state !== 'alreadyVisited' &&
-        this.sittingPlayerCount < this.unlockedChairCount)
+      this.state === 'canSit' &&
+      this.sittingPlayerCount < this.unlockedChairCount
     );
   }
 
@@ -36,6 +37,7 @@ class FriendsTavernService {
   constructor() {
     this.otherTavernStates = new Map();
     this.sittingPlayers = [];
+    this.sittingCount = 0;
     this.lastUpdated = null;
 
     this.getOtherTavernStates = this.getOtherTavernStates.bind(this);
@@ -43,7 +45,7 @@ class FriendsTavernService {
   }
 
   register(dispatcher = messageDispatcher) {
-    if (dispatcher && typeof dispatcher.register === 'function') {
+    if (typeof dispatcher?.register === 'function') {
       dispatcher.register(
         'FriendsTavernService',
         'getOtherTavernStates',
@@ -80,17 +82,30 @@ class FriendsTavernService {
   }
 
   getSittingPlayersCount(msg) {
-    const rawList =
-      Array.isArray(msg?.responseData) ? msg.responseData
-      : typeof msg?.responseData === 'number' ? [msg.responseData]
-      : [];
+    const rd = msg?.responseData;
+    let ownerId = null;
+    let unlockedChairCount = null;
+    let count = 0;
+    if (Array.isArray(rd) && rd.length === 3 && rd.every(Number.isFinite)) {
+      [ownerId, unlockedChairCount, count] = rd;
+      const existing = this.otherTavernStates.get(ownerId);
+      if (existing) {
+        existing.unlockedChairCount = unlockedChairCount;
+        existing.sittingPlayerCount = count;
+      }
+    } else if (Number.isFinite(rd)) {
+      count = rd;
+    }
 
-    this.sittingPlayers = rawList;
+    this.sittingPlayers = [];
+    this.sittingCount = count;
     this.lastUpdated = Date.now();
 
     return {
       success: true,
-      count: this.sittingPlayers.length,
+      ownerId,
+      unlockedChairCount,
+      count,
       players: this.sittingPlayers,
     };
   }
@@ -124,7 +139,7 @@ class FriendsTavernService {
   }
 
   getSittingCount() {
-    return this.sittingPlayers.length;
+    return this.sittingCount;
   }
 }
 
