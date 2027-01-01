@@ -36,11 +36,10 @@ const pendingMetadataUrls = new Map();
 const PERSISTENT_METADATA_KEY = 'metadata:cityEntities';
 const {
   PERSISTENT_METADATA_VERSION,
+  cityRevision,
   cacheEntries,
   cachedEntity,
 } = require('../state/cityMetadataCache.js');
-let persistentMetadataCache = null;
-let persistentMetadataStorage = null;
 
 function getMetadataStorage() {
   if (typeof chrome !== 'undefined' && chrome?.storage?.local)
@@ -50,69 +49,55 @@ function getMetadataStorage() {
   return null;
 }
 
-async function loadPersistentMetadata() {
-  const storage = getMetadataStorage();
-  if (!storage?.get) return {};
-  if (persistentMetadataCache && persistentMetadataStorage === storage)
-    return persistentMetadataCache;
-  try {
-    const result = await storage.get(PERSISTENT_METADATA_KEY);
-    const stored = result?.[PERSISTENT_METADATA_KEY];
-    persistentMetadataStorage = storage;
-    persistentMetadataCache = cacheEntries(stored);
-  } catch (error) {
-    logger?.warn('Failed to load persistent metadata cache:', error);
-    persistentMetadataStorage = storage;
-    persistentMetadataCache = {};
-  }
-  return persistentMetadataCache;
+async function readStorage(key) {
+  return (await getMetadataStorage()?.get(key))?.[key];
 }
 
-async function persistMetadataBatch(entries, stillCurrent = null) {
+// Each extension page has a separate JS heap. Hold the origin lock through set.
+async function mergeStorage(key, merge) {
   const storage = getMetadataStorage();
-  if (!storage?.set || !entries || Object.keys(entries).length === 0) return;
-  const cache = await loadPersistentMetadata();
-  // Other downloads in this batch may have delayed the storage write.
-  if (stillCurrent) {
-    for (const id of Object.keys(entries))
-      if (!stillCurrent(id)) delete entries[id];
-    if (!Object.keys(entries).length) return;
-  }
-  Object.assign(cache, entries);
-  const now = Date.now();
-  for (const id of Object.keys(cache)) {
-    if (!cachedEntity(cache[id], now)) delete cache[id];
-  }
-
+  if (!storage?.set || !storage.get) return;
   try {
-    await storage.set({
-      [PERSISTENT_METADATA_KEY]: {
-        version: PERSISTENT_METADATA_VERSION,
-        entries: cache,
-      },
+    await navigator.locks.request(key, async () => {
+      const value = merge(await readStorage(key));
+      if (value) await storage.set({ [key]: value });
     });
   } catch (error) {
-    logger?.warn('Failed to persist metadata cache:', error);
+    logger?.warn('Metadata storage merge failed', error);
   }
 }
 
-let lookupPersistTimer = null;
-function persistBuildingEntityLookupDebounced(lookup, delayMs = 2000) {
-  if (lookupPersistTimer) clearTimeout(lookupPersistTimer);
-  lookupPersistTimer = setTimeout(() => {
-    lookupPersistTimer = null;
-    const storage = getMetadataStorage();
-    if (
-      storage?.set &&
-      lookup &&
-      typeof lookup === 'object' &&
-      Object.keys(lookup).length > 0
-    ) {
-      storage.set({ BuildingEntityLookup: lookup }).catch((err) => {
-        logger?.warn('Failed to persist BuildingEntityLookup:', err);
-      });
+function persistMetadataBatch(entries, stillCurrent = null) {
+  if (!entries || !Object.keys(entries).length) return;
+  return mergeStorage(PERSISTENT_METADATA_KEY, (snapshot) => {
+    if (snapshot && snapshot.version !== PERSISTENT_METADATA_VERSION) return;
+    const cache = cacheEntries(snapshot);
+    const now = Date.now();
+    for (const id of Object.keys(cache)) {
+      if (!cachedEntity(cache[id], now)) delete cache[id];
     }
-  }, delayMs);
+    let changed = false;
+    for (const [id, entry] of Object.entries(entries)) {
+      if (stillCurrent && !stillCurrent(id)) continue;
+      if (cache[id]?.fetchedAt > entry.fetchedAt) continue;
+      cache[id] = entry;
+      changed = true;
+    }
+    if (changed)
+      return { version: PERSISTENT_METADATA_VERSION, entries: cache };
+  });
+}
+
+let lookupPersistTimer;
+let changes = {};
+function persistBuildingEntityLookupDebounced(id, url) {
+  changes[id] = url;
+  clearTimeout(lookupPersistTimer);
+  lookupPersistTimer = setTimeout(() => {
+    const patch = changes;
+    changes = {};
+    mergeStorage('BuildingEntityLookup', (stored) => ({ ...stored, ...patch }));
+  }, 2000);
 }
 
 function shareDownload(url, download) {
@@ -186,7 +171,9 @@ async function resolveMissingCityEntities(
   }
   const definition = (id) => CityEntityDefs[id] || metadataStore.getEntity(id);
 
-  const persistentCache = await loadPersistentMetadata();
+  const persistentCache = cacheEntries(
+    await readStorage(PERSISTENT_METADATA_KEY).catch(() => null),
+  );
   let cacheLoaded = false;
   let anyNewlyExisting = false;
 
@@ -198,14 +185,14 @@ async function resolveMissingCityEntities(
       continue;
     }
 
-    const cached = cachedEntity(persistentCache[rawId]);
+    const foundUrl = lookupUrl(rawId);
+    const cached = cachedEntity(persistentCache[rawId], Date.now(), foundUrl);
     if (cached) {
       processMetadataData(cached);
       cacheLoaded = true;
       continue;
     }
 
-    const foundUrl = lookupUrl(rawId);
     if (foundUrl && !fetchedMetadataUrls.has(foundUrl)) {
       toFetch.push({ id: String(rawId), url: foundUrl });
     }
@@ -218,7 +205,6 @@ async function resolveMissingCityEntities(
     return;
   }
 
-  const started = performance.now();
   const results = await Promise.allSettled(
     toFetch.map((item) =>
       shareDownload(item.url, async () => {
@@ -236,7 +222,11 @@ async function resolveMissingCityEntities(
                 url: item.url,
                 entity: definition(item.id),
               });
-              newlyFetched[item.id] = { fetchedAt: Date.now(), data: json };
+              newlyFetched[item.id] = {
+                fetchedAt: Date.now(),
+                revision: cityRevision(item.url)?.[2],
+                data: json,
+              };
               return true;
             }
           }
@@ -252,9 +242,6 @@ async function resolveMissingCityEntities(
   const resolvedCount = results.filter(
     (r) => r.status === 'fulfilled' && r.value === true,
   ).length;
-  logger?.info(
-    `[TIMING:P5] City metadata ${resolvedCount}/${toFetch.length} in ${Math.round(performance.now() - started)}ms`,
-  );
   await persistMetadataBatch(newlyFetched, (id) => {
     const source = sources.get(id);
     return source.url === lookupUrl(id) && source.entity === definition(id);

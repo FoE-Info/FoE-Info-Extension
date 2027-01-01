@@ -254,31 +254,32 @@ const METADATA_HANDLERS = {
 
 // Only live descriptors establish ordering. Storage may describe an older session.
 const handledLookups = new WeakSet();
-const liveRevisions = new Map();
 const earlyBodies = new Map();
 const earlyBodyLimit = 256;
 
-function cityRevision(url) {
-  return (
-    typeof url === 'string' &&
-    /[?&]id=(building_entity_[^&#]+)-([a-f\d]{40})(?:&|$)/i.exec(url)
-  );
-}
+const {
+  cityRevision,
+  liveRevisions,
+} = require('../state/cityMetadataCache.js');
+const lookupKey = 'building_entity_lookup';
+const earlyLists = new Map();
 
 function registerLookup(identifier, url) {
   const rawId = String(identifier).replace(/^building_entity_/, '');
   for (const key of new Set([identifier, rawId])) {
     BuildingEntityLookup[key] = url;
     metadataStore.registerLookupUrl(key, url);
+    resolver.persistBuildingEntityLookupDebounced(key, url);
   }
   const match = cityRevision(url);
   const key = 'building_entity_' + rawId;
   if (match && match[1] === key) {
     liveRevisions.set(key, match[2]);
     const token = key + '-' + match[2];
-    const body = earlyBodies.get(token);
+    const pending = key === lookupKey ? earlyLists : earlyBodies;
+    const body = pending.get(token);
     if (body) {
-      earlyBodies.delete(token);
+      pending.delete(token);
       processMetadataEntry(body);
     }
   } else {
@@ -289,14 +290,16 @@ function registerLookup(identifier, url) {
 // Both the direct callback and its synthetic RPC can run, with an await between them.
 function deferCityBody(data, url) {
   const match = cityRevision(url);
-  if (!match || !data || Array.isArray(data)) return false;
+  if (!match || !data) return false;
   const [, key, revision] = match;
-  if ('building_entity_' + getEntityId(data.id) !== key) return false;
+  const list = key === lookupKey && Array.isArray(data);
+  if (!list && 'building_entity_' + getEntityId(data.id) !== key) return false;
   const current = liveRevisions.get(key);
   if (current === revision) return false;
-  earlyBodies.set(key + '-' + revision, data);
-  if (earlyBodies.size > earlyBodyLimit)
-    earlyBodies.delete(earlyBodies.keys().next().value);
+  const pending = list ? earlyLists : earlyBodies;
+  pending.set(key + '-' + revision, data);
+  if (pending.size > (list ? 2 : earlyBodyLimit))
+    pending.delete(pending.keys().next().value);
   return !!current;
 }
 
@@ -336,7 +339,7 @@ function processMetadataEntry(msg) {
     const identifier = getEntityId(staticId) || staticId;
     registerLookup(identifier, msg.url);
     notifyMetadataUpdated();
-    resolver.persistBuildingEntityLookupDebounced?.(BuildingEntityLookup);
+
     return;
   }
 
@@ -450,7 +453,6 @@ function processMetadataData(data, options = {}) {
     if (!wasBatch) {
       isBatchProcessing = false;
       notifyMetadataUpdated(options);
-      resolver.persistBuildingEntityLookupDebounced?.(BuildingEntityLookup);
     }
   }
 }

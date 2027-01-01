@@ -7,7 +7,13 @@ const week = 7 * 24 * 60 * 60 * 1000;
 
 // Characterize today's policy. A URL change is a synthetic revision signal,
 // not evidence that the live CDN uses it as a version guarantee.
-for (const [scenario, age, expected, { late = false, schema = 1 } = {}] of [
+for (const [
+  scenario,
+  age,
+  expected,
+  { late = false, schema = 1, versioned = false } = {},
+] of [
+  ['changed recognized revision', 1, 'new', { versioned: true }],
   ['changed lookup before startup', 1, 'old'],
   ['changed lookup after startup', 1, 'old', { late: true }],
   ['exactly seven days', week, 'old'],
@@ -16,8 +22,12 @@ for (const [scenario, age, expected, { late = false, schema = 1 } = {}] of [
 ]) {
   test(`city metadata freshness: ${scenario}`, async (t) => {
     const id = 'synthetic_' + age + '_' + scenario.replaceAll(' ', '_');
-    const oldUrl = `https://example.invalid/${id}/old`;
-    const newUrl = `https://example.invalid/${id}/new`;
+    const base =
+      'https://example.invalid/metadata?id=building_entity_' + id + '-';
+    const oldUrl =
+      versioned ? base + 'a'.repeat(40) : `https://example.invalid/${id}/old`;
+    const newUrl =
+      versioned ? base + 'b'.repeat(40) : `https://example.invalid/${id}/new`;
     const key = 'metadata:cityEntities';
     let now = 2 * week;
     t.mock.method(Date, 'now', () => now);
@@ -57,7 +67,7 @@ for (const [scenario, age, expected, { late = false, schema = 1 } = {}] of [
     await resolve([id]);
     assert.equal(disk[key].entries[id].data.name, 'old');
 
-    // New storage handle forces a read from the persisted snapshot.
+    if (versioned) assert.equal(disk[key].entries[id].revision, 'a'.repeat(40));
     delete defs[id];
     globalThis.chrome.storage.local = storage();
     now += age;
@@ -87,7 +97,10 @@ for (const [scenario, age, expected, { late = false, schema = 1 } = {}] of [
       await resolve([id]);
     }
     assert.equal(defs[id].name, expected);
-    assert.equal(disk[key].entries[id].data.name, expected);
+    assert.equal(
+      disk[key].entries[id].data.name,
+      schema === 1 ? expected : 'old',
+    );
     assert.deepEqual(
       requests,
       expected === 'new' ? [oldUrl, newUrl] : [oldUrl],

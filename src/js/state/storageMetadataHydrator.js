@@ -1,4 +1,4 @@
-const { cachedEntities } = require('./cityMetadataCache.js');
+const { cachedEntities, liveRevisions } = require('./cityMetadataCache.js');
 /**
  * storageMetadataHydrator.js
  *
@@ -7,19 +7,18 @@ const { cachedEntities } = require('./cityMetadataCache.js');
  * Decoupled from storageListener.js.
  */
 
-let createLogger;
-try {
-  createLogger = require('../utils/logger.js').createLogger;
-} catch {
-  createLogger = () => ({
-    debug: () => {},
-    info: () => {},
-    warn: () => {},
-    error: () => {},
-  });
-}
+const { metadataStore: store } = require('./MetadataStore.js');
 
-const logger = createLogger('StorageMetadataHydrator');
+function missingDefs(defs) {
+  return Object.fromEntries(
+    Object.entries(defs).filter(([key, data]) => {
+      const id = data?.id || key;
+      return (
+        !store.peekEntity(id) && !liveRevisions.has('building_entity_' + id)
+      );
+    }),
+  );
+}
 
 /**
  * Hydrates definition lookups and auxiliary caches.
@@ -39,20 +38,14 @@ function hydrateLookupDefinitions(key, value, deps = {}, metadataStore = null) {
       return true;
 
     case 'BuildingEntityLookup':
-      if (deps.BuildingEntityLookup) {
-        Object.assign(deps.BuildingEntityLookup, value);
+      for (const [id, url] of Object.entries(value)) {
+        const current =
+          metadataStore?.getLookupUrl?.(id) ||
+          deps.BuildingEntityLookup?.[id] ||
+          url;
+        if (deps.BuildingEntityLookup) deps.BuildingEntityLookup[id] = current;
+        metadataStore?.registerLookupUrl?.(id, current);
       }
-      if (metadataStore?.registerLookupUrl) {
-        for (const [id, url] of Object.entries(value)) {
-          metadataStore.registerLookupUrl(id, url);
-        }
-      }
-      logger.debug(
-        'BuildingEntityLookup loaded from storage:',
-        deps.BuildingEntityLookup ?
-          Object.keys(deps.BuildingEntityLookup).length
-        : 0,
-      );
       return true;
 
     case 'AllyDefs':
@@ -105,7 +98,7 @@ function hydrateLookupDefinitions(key, value, deps = {}, metadataStore = null) {
 function hydrateCityEntitiesFromSnapshot(result, deps = {}) {
   if (!result || typeof result !== 'object') return;
 
-  const entityList = cachedEntities(result['metadata:cityEntities']);
+  const entityList = cachedEntities(result['metadata:cityEntities'], store);
   const hasCityEntityDefs =
     result.CityEntityDefs && typeof result.CityEntityDefs === 'object';
 
@@ -113,16 +106,11 @@ function hydrateCityEntitiesFromSnapshot(result, deps = {}) {
   if (!hasCityEntityDefs && !entityList.length && !pendingStartupMsg) return;
 
   if (hasCityEntityDefs) {
-    deps.processMetadataData?.(result.CityEntityDefs);
+    deps.processMetadataData?.(missingDefs(result.CityEntityDefs));
   }
   if (entityList.length) deps.processMetadataData?.(entityList);
 
   deps.setMetadataLoaded?.(true);
-  logger.debug('City entities loaded from storage:', {
-    fromDefs: hasCityEntityDefs ? Object.keys(result.CityEntityDefs).length : 0,
-    fromPersistent: entityList.length,
-  });
-
   const lastStartupMsg =
     deps.getLastStartupMsg?.() || deps.getServiceLastStartupMsg?.();
   const targetMapEntities = lastStartupMsg?.responseData?.city_map?.entities;
@@ -152,7 +140,7 @@ function hydrateCityEntitiesFromSnapshot(result, deps = {}) {
 function hydrateCityEntitiesFromChange(key, newValue, deps = {}) {
   if (key === 'CityEntityDefs') {
     if (newValue && typeof newValue === 'object') {
-      deps.processMetadataData?.(newValue);
+      deps.processMetadataData?.(missingDefs(newValue));
       deps.setMetadataLoaded?.(true);
       const lastStartupMsg =
         deps.getLastStartupMsg?.() || deps.getServiceLastStartupMsg?.();
@@ -163,7 +151,7 @@ function hydrateCityEntitiesFromChange(key, newValue, deps = {}) {
     }
   } else if (key === 'metadata:cityEntities') {
     if (newValue?.entries && typeof newValue.entries === 'object') {
-      const entityList = cachedEntities(newValue);
+      const entityList = cachedEntities(newValue, store);
       if (!entityList.length) return true;
       deps.processMetadataData?.(entityList);
       deps.setMetadataLoaded?.(true);

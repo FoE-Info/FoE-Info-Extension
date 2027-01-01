@@ -56,8 +56,8 @@ render gate and real resolver with synthetic data, a mock clock, storage and fet
 They supply the lookup and definition maps directly, bypassing transport and
 MetadataService ingestion.
 
-- A fresh disk entry for the same ID wins even when a different URL is already
-  available. The startup callback sees the old definition.
+- For unrecognized URL formats a fresh disk entry can still win. For recognized
+  city URLs, the resolver now records the suffix and rejects a known mismatch.
 - With no initial URL, a disk hit can populate memory. A later resolver call
   with a new URL still uses that definition even after the disk age limit.
 - Exactly seven days is accepted. One millisecond later, or with an incompatible
@@ -135,8 +135,7 @@ A subsequent resolution can request the current URL.
 
 ### Remaining validation
 
-Valid unexpired entries lack revision provenance and can still differ from
-live data. A changed lookup alone does not invalidate existing definitions.
+Older unexpired entries can lack revision provenance. A changed lookup alone does not invalidate existing definitions.
 Compare future naturally received revisions before inferring release order.
 
 ### Direct city response ordering
@@ -157,6 +156,30 @@ delivery can still apply once it passes dispatcher replay suppression.
 Nothing here persists response candidates or initiates requests.
 
 The synthetic callback skips a lookup array already processed directly by
-object identity. This prevents replay across an await. Independently parsed
-copies and genuinely reordered lookup lists remain indistinguishable from
-new updates. Test those across capture paths and world transitions next.
+object identity. This prevents replay across an await. Independent copies require a matching live descriptor to resolve conflicts.
+
+### Lookup lists and storage races
+
+The same matching rule applies to a building_entity_lookup array when a
+live StaticData descriptor supplies its recognized suffix. Up to two unmatched
+lists are held separately from individual bodies. Before a descriptor, delivery
+order still determines provisional results. A later matching descriptor can
+select a retained list. Reordered top-level descriptors, partial lists and
+world transitions remain open. The list limit is a count bound chosen to
+allow two competing candidates. Profile actual memory before increasing it.
+
+Snapshot and change hydration fill gaps in existing definitions and lookups.
+New version 1 resolver entries include the recognized revision suffix only,
+without adding a request URL to the entry. A known mismatch blocks reuse.
+A recognized live lookup also excludes unversioned disk entries and legacy
+definitions for that ID. Without live evidence, unversioned entries remain
+available for offline startup. Data already in memory before a live lookup
+can still be stale until a matching body arrives.
+
+[Writer tests](../tests/msg/metadata-cache-pruning.test.mjs) exercise concurrent
+merges, an independent Node worker holding a Web Lock, a failed read and
+debounced lookup patches. A newer valid fetchedAt wins over an older write.
+This timestamp measures local fetch time and cannot order CDN releases.
+Same-key lookup conflicts still follow lock acquisition order. Cooperating
+contexts must share a lock manager. Check that in real extension panels
+before inferring browser-wide atomicity. No live conflict was observed.

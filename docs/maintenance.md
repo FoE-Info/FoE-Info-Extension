@@ -1,5 +1,25 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 lookup and storage ordering
+
+[Lookup lists and storage races](game-data.md#lookup-lists-and-storage-races)
+records four initially failing cases covering independent lookup rollback,
+snapshot and change overwrites, and lost concurrent writes. Live descriptors
+now select recognized lists. Storage fills gaps and resolver entries carry
+revision evidence when available. Per-key Web Locks protect fresh merges.
+The previous resolver snapshot cache and batch timing log were removed.
+No migration, profile change or live gameplay was involved.
+
+77 focused tests passed. An isolated full verification passed with 2,083
+passing, zero failures and one optional skip. Both builds, coverage and
+budgets passed. The app measured 726.7 KB against 726.9 KB allowed.
+
+Next validate shared lock scope across Brave panels, confirm the top-level
+lookup suffix format across natural startups and measure retained list memory.
+Top-level descriptor order, same-key conflicts between worlds and definitions
+already in memory before a lookup remain unresolved. Node worker tests verify
+lock sequencing against simulated storage only.
+
 ## 2027-01-01 · Phase 3 direct CDN ordering
 
 [Direct city response ordering](game-data.md#direct-city-response-ordering)

@@ -290,3 +290,101 @@ test('eviction drops the oldest unmatched body without changing the current defi
   metadata.processMetadataData(f.entity('b'), { reqUrl });
   f.check('b');
 });
+
+test('a live descriptor selects the matching lookup across independent deliveries', async (t) => {
+  const id = 'independent';
+  const f = fixture(t, id);
+  const descriptor = (revision) =>
+    metadata.processMetadataEntry({
+      identifier: 'building_entity_lookup',
+      url:
+        'https://example.invalid/metadata?id=building_entity_lookup-' +
+        revision.repeat(40),
+    });
+  t.after(() =>
+    metadata.processMetadataEntry({
+      identifier: 'building_entity_lookup',
+      url: 'unknown',
+    }),
+  );
+  descriptor('b');
+  const current = await f.lookup('b');
+  const dispatcher = new MessageDispatcher();
+  metadata.register(dispatcher);
+  await dispatcher.dispatchRaw(
+    'https://example.invalid/metadata?id=building_entity_lookup-' +
+      'a'.repeat(40),
+    JSON.stringify([
+      {
+        identifier: 'building_entity_' + id,
+        url: current.replace('b'.repeat(40), 'a'.repeat(40)),
+      },
+    ]),
+  );
+  assert.equal(metadataStore.getLookupUrl(id), current);
+  descriptor('a');
+  assert.equal(
+    metadataStore.getLookupUrl(id),
+    current.replace('b'.repeat(40), 'a'.repeat(40)),
+  );
+});
+
+for (const source of ['snapshot', 'change'])
+  test(
+    source + ' cannot restore older lookup and fresh disk data over live data',
+    async (t) => {
+      const id = 'live_' + source;
+      const f = fixture(t, id);
+      const current = await f.lookup('b');
+      await f.deliver('b');
+      const snapshot = {
+        BuildingEntityLookup: { [id]: 'old', ['building_entity_' + id]: 'old' },
+        CityEntityDefs: { [id]: f.entity('legacy') },
+        'metadata:cityEntities': {
+          version: 1,
+          entries: { [id]: { fetchedAt: Date.now(), data: f.entity('a') } },
+        },
+      };
+      const deps = {
+        processMetadataData: metadata.processMetadataData,
+        storage: {},
+      };
+      if (source === 'snapshot') handleReceiveStorage(snapshot, deps);
+      else
+        handleStorageChange(
+          Object.fromEntries(
+            Object.entries(snapshot).map(([k, newValue]) => [k, { newValue }]),
+          ),
+          'local',
+          deps,
+        );
+      f.check('b');
+      assert.equal(metadataStore.getLookupUrl(id), current);
+    },
+  );
+
+test('a known live revision excludes unversioned and conflicting storage before direct delivery', async (t) => {
+  const id = 'revision_guard';
+  const f = fixture(t, id);
+  await f.lookup('b');
+  const deps = {
+    processMetadataData: metadata.processMetadataData,
+    storage: {},
+  };
+  for (const revision of [undefined, 'a'.repeat(40), 'b'.repeat(40)]) {
+    handleReceiveStorage(
+      {
+        CityEntityDefs: { [id]: f.entity('legacy') },
+        'metadata:cityEntities': {
+          version: 1,
+          entries: {
+            [id]: { fetchedAt: Date.now(), revision, data: f.entity('cached') },
+          },
+        },
+      },
+      deps,
+    );
+    if (revision === 'b'.repeat(40)) f.check('cached');
+    else assert.equal(metadataStore.peekEntity(id), null);
+  }
+});
