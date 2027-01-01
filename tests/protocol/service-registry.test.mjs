@@ -22,8 +22,6 @@ test('Service Registry - registers all modern domain services onto MessageDispat
     'OutpostService.getAll',
     'OutpostService.startEraOutpost',
     'AutoAidService.getStates',
-    'FriendsTavernService.getOtherTavernStates',
-    'FriendsTavernService.getSittingPlayersCount',
     'ClanService.getTreasuryLogs',
     'ResourceService.getTreasuryBag',
     'QuestService.getUpdates',
@@ -39,6 +37,17 @@ test('Service Registry - registers all modern domain services onto MessageDispat
       typeof dispatcher.handlers.get(handlerKey),
       'function',
       `Handler for ${handlerKey} must be registered`,
+    );
+  }
+
+  for (const retiredKey of [
+    'FriendsTavernService.getOtherTavernStates',
+    'FriendsTavernService.getSittingPlayersCount',
+  ]) {
+    assert.equal(
+      dispatcher.handlers.get(retiredKey),
+      undefined,
+      `Retired handler ${retiredKey} must not be registered`,
     );
   }
 });

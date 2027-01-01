@@ -14,7 +14,6 @@ const { allyService } = require('./AllyService.js');
 const { inventoryService } = require('./InventoryService.js');
 const { outpostService } = require('./OutpostService.js');
 const { autoAidService } = require('./AutoAidService.js');
-const { friendsTavernService } = require('./FriendsTavernService.js');
 const { treasuryService } = require('./TreasuryService.js');
 const { rewardService } = require('./RewardService.js');
 const { questService } = require('./QuestService.js');
@@ -53,8 +52,6 @@ function registerAllServices(dispatcher = messageDispatcher, options = {}) {
     inventoryService.register(dispatcher, options);
   if (outpostService?.register) outpostService.register(dispatcher, options);
   if (autoAidService?.register) autoAidService.register(dispatcher, options);
-  if (friendsTavernService?.register)
-    friendsTavernService.register(dispatcher, options);
   if (treasuryService?.register) treasuryService.register(dispatcher, options);
   if (rewardService?.register) rewardService.register(dispatcher, options);
   if (questService?.register) questService.register(dispatcher, options);

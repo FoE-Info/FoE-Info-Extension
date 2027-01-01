@@ -318,21 +318,28 @@ test('xhrInterceptor - WebSocket listener memory safety', async (t) => {
   });
 
   await t.test(
-    'live FoE /socket/ WebSocket attaches listener while rejecting CDN or lookalike /socket paths',
+    'live FoE /socket/, CDN /socket/, and lookalike /socketish WebSockets do not attach listeners',
     () => {
       const { ctx, postedMessages } = buildSandbox();
       vm.runInNewContext(interceptorSource, ctx, { timeout: 5000 });
 
       const PatchedWS = ctx.window.WebSocket;
       const liveWs = new PatchedWS('wss://en7.forgeofempires.com/socket/');
+      const bareWs = new PatchedWS('wss://en7.forgeofempires.com/socket');
       const cdnWs = new PatchedWS('wss://foeen.innogamescdn.com/socket/');
       const lookalikeWs = new PatchedWS(
         'wss://en7.forgeofempires.com/socketish',
       );
 
-      assert.ok(
-        liveWs._wsListeners?.message?.[0],
-        'listener attached to live /socket/ endpoint',
+      assert.equal(
+        liveWs._wsListeners?.message,
+        undefined,
+        'no listener on live /socket/ endpoint by default',
+      );
+      assert.equal(
+        bareWs._wsListeners?.message,
+        undefined,
+        'no listener on live /socket endpoint by default',
       );
       assert.equal(
         cdnWs._wsListeners?.message,
@@ -344,21 +351,10 @@ test('xhrInterceptor - WebSocket listener memory safety', async (t) => {
         undefined,
         'no listener on /socketish',
       );
-
-      const handler = liveWs._wsListeners.message[0];
-      handler({
-        data: '[{"__class__":"ServerResponse","requestClass":"FriendsTavernService","requestMethod":"getSittingPlayersCount","responseData":[]}]',
-      });
-      handler({
-        data: '{"__class__":"ServerResponse","requestClass":"ChatService","requestMethod":"message","responseData":{}}',
-      });
-
-      const forwarded = postedMessages.filter((m) => m.type === 'FOE_INFO_XHR');
-      assert.equal(forwarded.length, 2);
-      assert.equal(forwarded[0].url, 'wss://en7.forgeofempires.com/socket/');
-      assert.equal(forwarded[1].url, 'wss://en7.forgeofempires.com/socket/');
-      assert.equal(forwarded[0].postData, null);
-      assert.equal(forwarded[1].postData, null);
+      assert.equal(
+        postedMessages.filter((m) => m.type === 'FOE_INFO_XHR').length,
+        0,
+      );
     },
   );
 });

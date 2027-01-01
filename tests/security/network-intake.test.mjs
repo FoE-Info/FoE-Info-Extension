@@ -49,14 +49,14 @@ test('network intake accepts explicit InnoGames CDN metadata URLs', () => {
   assert.equal(verdict.kind, 'cdn');
 });
 
-test('network intake accepts live FoE WebSocket /socket/ endpoint only over wss: on game hosts', async () => {
+test('network intake rejects live FoE WebSocket /socket/ endpoint by default', async () => {
   assert.deepEqual(
     evaluateRequestOrigin('wss://en7.forgeofempires.com/socket/'),
-    { accepted: true, kind: 'game' },
+    { accepted: false, reason: 'unrecognized_path' },
   );
   assert.deepEqual(
     evaluateRequestOrigin('wss://en7.forgeofempires.com/socket'),
-    { accepted: true, kind: 'game' },
+    { accepted: false, reason: 'unrecognized_path' },
   );
   assert.deepEqual(
     evaluateRequestOrigin('https://en7.forgeofempires.com/socket/'),
@@ -85,7 +85,7 @@ test('network intake accepts live FoE WebSocket /socket/ endpoint only over wss:
   handleRawNetworkEntry(
     'wss://en7.forgeofempires.com/socket/',
     [],
-    '[{"__class__":"ServerResponse","requestClass":"FriendsTavernService","requestMethod":"getSittingPlayersCount","responseData":[]}]',
+    '[{"__class__":"ServerResponse","requestClass":"ChatService","requestMethod":"message","responseData":{}}]',
     '',
     null,
     {
@@ -100,7 +100,7 @@ test('network intake accepts live FoE WebSocket /socket/ endpoint only over wss:
     },
   );
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(seen, ['wss://en7.forgeofempires.com/socket/']);
+  assert.deepEqual(seen, []);
   assert.deepEqual(origins, []);
 });
 

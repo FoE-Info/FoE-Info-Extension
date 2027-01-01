@@ -1,5 +1,45 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 disable `/socket/` WebSocket intake and retire `FriendsTavernService`
+
+Narrowed runtime intake and service registration to features with verified UI
+or calculation consumers:
+
+- **Disabled live `/socket/` WebSocket intake (`src/js/protocol/xhrInterceptor.js`,
+  `src/js/utils/intakePolicy.js`):** Removed `/socket` and `/socket/` from both
+  the MAIN-world WebSocket interceptor and the shared intake origin policy.
+  Observed live `/socket/` traffic (`FriendsTavernService`, `ChatService`,
+  `SocketAuthenticationService`, connection pool methods, and
+  `ConversationService.getUpdatedMessage` / `getConversationUpdate`) had no
+  demonstrated core feature dependency, while allowing private chat traffic
+  into DEV `window.foeRpcLog` and debug logs. Passive structural WebSocket
+  inspection remains available outside the shipped extension via CDP.
+- **Added chat/socket-auth classes to ignore scope (`src/js/protocol/rpcRouter.js`,
+  `scripts/rpc-contract.config.json`):** Added `ChatService` and
+  `SocketAuthenticationService` to both `IGNORED_RPC_CLASSES` and
+  `ignoredCaptures` as defense-in-depth so unhandled chat/auth payloads stay
+  out of `window.foeRpcLog` by default.
+- **Retired unused `FriendsTavernService` (`src/js/msg/registerServices.js`,
+  `scripts/rpc-contract.config.json`):** Removed the standalone
+  `FriendsTavernService` module and its dispatcher registration after
+  confirming zero UI, state, calculator, or service consumers across `src/`.
+  Moved `FriendsTavernService.getOtherTavernStates` and
+  `FriendsTavernService.getSittingPlayersCount` to `deferred` in
+  `scripts/rpc-contract.config.json`; protocol wire-shape observations remain
+  preserved in [game-data.md](game-data.md#live-37b5620-reload-verification-and-friendstavernservice-protocol--2027-01-01).
+- **Retained `ConversationService.getNewMessage`:** Left the `#targetsGBG`
+  handler intact pending passive CDP verification of whether live target-thread
+  pushes (or any GBG/GB/city updates) actually arrive over `/socket/` or HTTP
+  `/game/json`.
+
+Focused protocol, intake, and RPC contract tests (68/68) plus
+`contracts:diff`, `audit:refs`, `audit:callsites`, and `audit:default-args`
+passed. Isolated full verification passed with 2,104 tests passing, 0 failed,
+and 1 optional corpus skip, including coverage, lint, Prettier, typecheck,
+contracts, RPC/i18n checks, both builds, and bundle budgets (`app.js` 691.7 KB,
+`xhrInterceptor.js` 3.8 KB, total 1,756.1 KB). Existing unpacked build,
+sessions, and extension storage were left untouched.
+
 ## 2027-01-01 · Phase 3 DevTools sibling handshake and no-backlog delivery
 
 Repaired the DevTools host/panel handshake, `request.getContent()` Promise API
@@ -107,8 +147,8 @@ entries; and `metadata:cityEntities:<world>` held `87/87` (`en7`) and `93/93`
 (`en16`) versioned entries alongside `2,894`-entry `building_entity_lookup`
 payloads.
 
-Live panel inspection also exposed four concrete bugs in
-`src/js/msg/FriendsTavernService.js`: `getSittingPlayersCount` treated the
+Live panel inspection also exposed four concrete bugs in the now-retired
+`FriendsTavernService` module: `getSittingPlayersCount` treated the
 observed `[ownerId, unlockedChairCount, sittingPlayerCount]` tuple as a
 3-element player list (`count: 3`) without updating matching friend tavern
 counts; `OtherTavernState` defaulted omitted `state` (used for visitable

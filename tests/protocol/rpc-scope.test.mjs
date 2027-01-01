@@ -20,6 +20,8 @@ const {
 
 test('classifies out-of-scope vs in-domain services', () => {
   assert.equal(isIgnoredRpcClass('CashShopService'), true);
+  assert.equal(isIgnoredRpcClass('ChatService'), true);
+  assert.equal(isIgnoredRpcClass('SocketAuthenticationService'), true);
   assert.equal(isIgnoredRpcClass('TrackingService'), true);
   assert.equal(isIgnoredRpcClass('TimerService'), false);
   assert.equal(isIgnoredRpcClass('GuildRaidsOutpostService'), false);
@@ -29,6 +31,8 @@ test('classifies out-of-scope vs in-domain services', () => {
 test('hides ignored unhandled RPCs but keeps in-domain ones', () => {
   _resetForTesting();
   assert.equal(shouldLogUnhandledRpc('CashShopService'), false);
+  assert.equal(shouldLogUnhandledRpc('ChatService'), false);
+  assert.equal(shouldLogUnhandledRpc('SocketAuthenticationService'), false);
   assert.equal(shouldLogUnhandledRpc('TimerService'), true);
 
   setIgnoredRpcLoggingEnabled(true, { persist: false });
