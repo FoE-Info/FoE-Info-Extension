@@ -1,5 +1,22 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 direct CDN ordering
+
+[Direct city response ordering](game-data.md#direct-city-response-ordering)
+covers four reproduced synthetic failures involving late responses, early
+responses with and without a live lookup, and synthetic lookup replay across
+an await. Both delivery routes remain active. Lookup writes now share one
+handler. Removed routine registration and listener-count logging to keep the
+production bundle within budget.
+
+All 47 focused tests passed including candidate eviction. Isolated verification
+passed with 2,074 passing, zero failures and one offline corpus skip. Both
+builds and coverage passed. The app is at 726.8 KB against a 726.9 KB limit.
+
+No live revision conflict has been observed. Next check independent lookup
+deliveries across captures and world changes, valid storage overwrites and
+retained candidate memory during normal use. No profile or storage changes.
+
 ## 2027-01-01 · Phase 3 city metadata safeguards
 
 [Cache and download policy](game-data.md#phase-3-cache-and-download-safeguards)

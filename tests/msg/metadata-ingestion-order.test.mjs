@@ -131,7 +131,7 @@ test('a pending resolver download cannot overwrite a newer direct definition bef
   assert.deepEqual(renders, ['b']);
 });
 
-test('a late direct body can replace a newer definition despite the current lookup', async (t) => {
+test('a late direct body cannot replace the current definition', async (t) => {
   const id = 'synthetic_reordered';
   const f = fixture(t, id);
   await f.lookup('a');
@@ -140,7 +140,31 @@ test('a late direct body can replace a newer definition despite the current look
   f.check('b');
   await f.deliver('a');
   assert.equal(metadataStore.getLookupUrl(id), current);
+  f.check('b');
+  f.startup(() => f.check('b'), assert.fail);
+});
+
+test('a future body waits for its lookup even across a second mismatch', async (t) => {
+  const f = fixture(t, 'synthetic_future');
+  await f.lookup('a');
+  await f.deliver('a');
+  await f.deliver('b');
   f.check('a');
+  await f.deliver('c');
+  f.check('a');
+  await f.lookup('b');
+  f.check('b');
+  await f.lookup('c');
+  f.check('c');
+});
+
+test('the first live lookup reconciles competing bodies received before it', async (t) => {
+  const f = fixture(t, 'synthetic_early');
+  await f.deliver('b');
+  f.check('b');
+  await f.deliver('a');
+  await f.lookup('b');
+  f.check('b');
 });
 
 test('one direct definition reaches both registered handlers but publishes one entity change', async (t) => {
@@ -207,3 +231,62 @@ for (const source of ['snapshot', 'change']) {
     });
   }
 }
+
+test('a delayed synthetic lookup cannot replay over the next direct lookup', async (t) => {
+  const id = 'synthetic_overlap';
+  const f = fixture(t, id);
+  const dispatcher = new MessageDispatcher();
+  const release = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  metadata.register(dispatcher, {
+    async processMetadataData(data, context) {
+      metadata.processMetadataData(data, context);
+      started.resolve();
+      await release.promise;
+    },
+  });
+  const identifier = 'building_entity_' + id;
+  const pending = dispatcher.dispatchRaw(
+    'https://example.invalid/metadata?id=building_entity_lookup-' +
+      'a'.repeat(40),
+    JSON.stringify([
+      {
+        identifier,
+        url:
+          'https://example.invalid/metadata?id=' +
+          identifier +
+          '-' +
+          'a'.repeat(40),
+      },
+    ]),
+  );
+  await started.promise;
+  const current = await f.lookup('b');
+  await f.deliver('b');
+  release.resolve();
+  await pending;
+  assert.equal(metadataStore.getLookupUrl(id), current);
+  await f.deliver('a');
+  f.check('b');
+});
+
+test('eviction drops the oldest unmatched body without changing the current definition', async (t) => {
+  const id = 'synthetic_eviction';
+  const f = fixture(t, id);
+  await f.lookup('a');
+  await f.deliver('a');
+  await f.deliver('b');
+  for (let i = 0; i < 256; i++) {
+    metadata.processMetadataData(f.entity('other'), {
+      reqUrl:
+        'https://example.invalid/metadata?id=building_entity_' +
+        id +
+        '-' +
+        i.toString(16).padStart(40, '0'),
+    });
+  }
+  const reqUrl = await f.lookup('b');
+  f.check('a');
+  metadata.processMetadataData(f.entity('b'), { reqUrl });
+  f.check('b');
+});

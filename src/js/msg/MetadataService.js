@@ -4,12 +4,6 @@ const { metadataStore } = require('../state/MetadataStore.js');
 const resolver = require('./MetadataResolver.js');
 const { messageDispatcher } = require('../protocol/MessageDispatcher.js');
 
-let logger = null;
-try {
-  const logging = require('../utils/logger.js');
-  logger = logging.createLogger('MetadataService');
-} catch {}
-
 let postBackgroundTask = (fn) => setTimeout(fn, 0);
 try {
   const scheduler = require('../utils/scheduler.js');
@@ -185,25 +179,8 @@ function processResearchMetadata(data) {
 }
 
 const METADATA_HANDLERS = {
-  StaticData(msg) {
-    if (!msg.identifier || !msg.url) return;
-    const identifier = getEntityId(msg.identifier) || msg.identifier;
-    BuildingEntityLookup[identifier] = msg.url;
-    if (metadataStore?.registerLookupUrl) {
-      metadataStore.registerLookupUrl(identifier, msg.url);
-    }
-    if (
-      typeof identifier === 'string' &&
-      identifier.startsWith('building_entity_')
-    ) {
-      const rawId = identifier.replace('building_entity_', '');
-      BuildingEntityLookup[rawId] = msg.url;
-      if (metadataStore?.registerLookupUrl) {
-        metadataStore.registerLookupUrl(rawId, msg.url);
-      }
-    }
-    resolver.persistBuildingEntityLookupDebounced?.(BuildingEntityLookup);
-  },
+  // Valid descriptors are handled before class dispatch. Ignore incomplete ones.
+  StaticData() {},
   UnitType(msg) {
     const unitTypeId = getEntityId(msg.unitTypeId) || msg.unitTypeId;
     if (unitTypeId) {
@@ -275,10 +252,64 @@ const METADATA_HANDLERS = {
   },
 };
 
+// Only live descriptors establish ordering. Storage may describe an older session.
+const handledLookups = new WeakSet();
+const liveRevisions = new Map();
+const earlyBodies = new Map();
+const earlyBodyLimit = 256;
+
+function cityRevision(url) {
+  return (
+    typeof url === 'string' &&
+    /[?&]id=(building_entity_[^&#]+)-([a-f\d]{40})(?:&|$)/i.exec(url)
+  );
+}
+
+function registerLookup(identifier, url) {
+  const rawId = String(identifier).replace(/^building_entity_/, '');
+  for (const key of new Set([identifier, rawId])) {
+    BuildingEntityLookup[key] = url;
+    metadataStore.registerLookupUrl(key, url);
+  }
+  const match = cityRevision(url);
+  const key = 'building_entity_' + rawId;
+  if (match && match[1] === key) {
+    liveRevisions.set(key, match[2]);
+    const token = key + '-' + match[2];
+    const body = earlyBodies.get(token);
+    if (body) {
+      earlyBodies.delete(token);
+      processMetadataEntry(body);
+    }
+  } else {
+    liveRevisions.delete(key);
+  }
+}
+
+// Both the direct callback and its synthetic RPC can run, with an await between them.
+function deferCityBody(data, url) {
+  const match = cityRevision(url);
+  if (!match || !data || Array.isArray(data)) return false;
+  const [, key, revision] = match;
+  if ('building_entity_' + getEntityId(data.id) !== key) return false;
+  const current = liveRevisions.get(key);
+  if (current === revision) return false;
+  earlyBodies.set(key + '-' + revision, data);
+  if (earlyBodies.size > earlyBodyLimit)
+    earlyBodies.delete(earlyBodies.keys().next().value);
+  return !!current;
+}
+
 function processMetadataEntry(msg) {
   if (!msg || typeof msg !== 'object') return;
 
   if (msg.responseData) {
+    if (
+      msg.isDirectMetadata &&
+      (handledLookups.has(msg.responseData) ||
+        deferCityBody(msg.responseData, msg.reqUrl))
+    )
+      return;
     if (Array.isArray(msg.responseData)) {
       msg.responseData.forEach((item) => processMetadataEntry(item));
     } else if (typeof msg.responseData === 'object') {
@@ -303,15 +334,7 @@ function processMetadataEntry(msg) {
   const staticId = msg.identifier || msg.id;
   if (staticId && msg.url) {
     const identifier = getEntityId(staticId) || staticId;
-    BuildingEntityLookup[identifier] = msg.url;
-    if (metadataStore?.registerLookupUrl)
-      metadataStore.registerLookupUrl(identifier, msg.url);
-    if (typeof identifier === 'string') {
-      const rawId = identifier.replace(/^building_entity_/, '');
-      BuildingEntityLookup[rawId] = msg.url;
-      if (metadataStore?.registerLookupUrl)
-        metadataStore.registerLookupUrl(rawId, msg.url);
-    }
+    registerLookup(identifier, msg.url);
     notifyMetadataUpdated();
     resolver.persistBuildingEntityLookupDebounced?.(BuildingEntityLookup);
     return;
@@ -376,9 +399,6 @@ function notifyMetadataUpdated(options = {}) {
 }
 
 function triggerMetadataUpdated() {
-  logger?.info(
-    `[NAME-BACKFILL] metadata update fired | listeners = ${metadataUpdateListeners.size}`,
-  );
   for (const listener of metadataUpdateListeners) {
     try {
       listener();
@@ -392,7 +412,7 @@ function triggerMetadataUpdated() {
 }
 
 function processMetadataData(data, options = {}) {
-  if (!data) return;
+  if (!data || deferCityBody(data, options.reqUrl)) return;
   const wasBatch = isBatchProcessing;
   isBatchProcessing = true;
   try {
@@ -412,9 +432,7 @@ function processMetadataData(data, options = {}) {
               entry.startsWith('http') &&
               key.includes('building_entity')
             ) {
-              BuildingEntityLookup[key] = entry;
-              BuildingEntityLookup[key.replace(/^building_entity_/, '')] =
-                entry;
+              registerLookup(key, entry);
             } else if (Array.isArray(entry)) {
               for (let i = 0; i < entry.length; i++)
                 processMetadataEntry(entry[i]);
@@ -425,6 +443,9 @@ function processMetadataData(data, options = {}) {
         }
       }
     }
+    // A synthetic replay after an await must not roll back a later lookup.
+    if (options.metaId === 'building_entity_lookup' && typeof data === 'object')
+      handledLookups.add(data);
   } finally {
     if (!wasBatch) {
       isBatchProcessing = false;
@@ -468,9 +489,6 @@ function register(dispatcher = messageDispatcher, options = {}) {
     dispatcher.setDirectMetadataHandler(dataHandler);
   }
 
-  logger?.debug(
-    'MetadataService registered StaticDataService and direct metadata',
-  );
   return this;
 }
 

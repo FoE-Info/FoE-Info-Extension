@@ -103,12 +103,12 @@ the test provides its lookup last. No suffix ordering is assumed.
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Lookup A, definition A, lookup B, startup                  | The gate finds A and renders without resolving. Delivering B updates the helper and store aliases. A subsequent startup sees B.                                             |
 | Resolver starts A, lookup B, direct B, resolver finishes A | Before Phase 3, A replaced B in memory and mock storage. The regression now requires B at startup and no write of A.                                                        |
-| Lookup A, lookup B, direct B, direct A                     | The late body replaces B in memory even though the lookup still points to B.                                                                                                |
+| Lookup A, lookup B, direct B, direct A                     | Before Phase 3 the late body replaced B. Both handlers now preserve B.                                                                                                      |
 | One direct body with both handlers registered              | Both handlers receive the parsed suffix. One entity change is published for this fixture. This does not measure renders or duplicate delivery across browser capture paths. |
 
 The direct router passes metaHash to both the direct handler and a synthetic
 StaticDataService.getMetadata message. MetadataService routes by data shape.
-Direct ingestion still accepts out-of-order bodies. Resolver downloads now
+Direct ingestion now checks recognized city revisions. Resolver downloads now
 recheck their lookup before ingestion. These tests observe callbacks and
 in-memory aliases, not a real panel.
 
@@ -137,7 +137,26 @@ A subsequent resolution can request the current URL.
 
 Valid unexpired entries lack revision provenance and can still differ from
 live data. A changed lookup alone does not invalidate existing definitions.
-For direct delivery, establish how to distinguish an obsolete body from a
-new body arriving before its lookup. A simple mismatch rejection could drop
-valid new data. Compare future naturally received revisions and definitions
-before adopting a CDN invalidation rule.
+Compare future naturally received revisions before inferring release order.
+
+### Direct city response ordering
+
+For the observed building_entity_ identifier and 40 hex digit suffix,
+MetadataService compares the exact suffix against the most recently ingested
+live descriptor for that entity. This assumes lookup arrival order, without
+ranking suffixes. A stored lookup cannot veto a live body. Both direct and
+synthetic handlers check the URL against the body ID. Other shapes retain
+the previous ingestion behavior.
+
+Before a live lookup, bodies remain immediately usable. A mismatched body
+after a live lookup waits. Both cases retain candidates by identifier and
+suffix in memory so a later matching lookup can apply the body synchronously.
+The 256 candidate FIFO limit is a conservative count limit, not a measured
+memory budget. Eviction loses the chance to reconcile that candidate. A new
+delivery can still apply once it passes dispatcher replay suppression.
+Nothing here persists response candidates or initiates requests.
+
+The synthetic callback skips a lookup array already processed directly by
+object identity. This prevents replay across an await. Independently parsed
+copies and genuinely reordered lookup lists remain indistinguishable from
+new updates. Test those across capture paths and world transitions next.
