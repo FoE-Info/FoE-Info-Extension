@@ -4,8 +4,13 @@ import BigNumber from 'bignumber.js';
 
 test('renderGbDonationPanel UI Module Suite', async (t) => {
   const panelPkg = await import('../../src/js/ui/gbDonationPanel.js');
-  const { renderGbDonationPanel, getSafe, getDonations, getFriendlyDonation } =
-    panelPkg.default || panelPkg;
+  const {
+    renderGbDonationPanel,
+    evaluateGbDonationPlaces,
+    getSafe,
+    getDonations,
+    getFriendlyDonation,
+  } = panelPkg.default || panelPkg;
 
   await t.test('getFriendlyDonation returns colored badge string', () => {
     const donation = new BigNumber(100);
@@ -19,6 +24,53 @@ test('renderGbDonationPanel UI Module Suite', async (t) => {
     const htmlRed = getFriendlyDonation(donation, new BigNumber(90), 190, lock);
     assert.ok(htmlRed.includes('red'));
   });
+
+  await t.test('labels gold donations and calculates the gold reward', () => {
+    const container = { innerHTML: '', style: {} };
+    renderGbDonationPanel({
+      GBselected: {
+        name: 'The Arc',
+        level: 10,
+        total: 200,
+        current: 100,
+        currentTier: { value: 'gold' },
+      },
+      donation2DIV: container,
+      showOptions: { showDonation: true },
+      Top: [0, 0, 0, 0, 0, 0],
+      GBrewards: [100, 0, 0, 0, 0],
+      currentPercent: 120,
+      City: { ArcBonus: 98, ArcBonusGold: 18 },
+    });
+
+    assert.match(container.innerHTML, /data-i18n="gb_tier_gold">Gold/);
+    assert.match(container.innerHTML, /118FP/);
+    assert.match(container.innerHTML, /1\.2: 120FP/);
+  });
+
+  await t.test(
+    'shows the tier and gold reward in the table donation card',
+    () => {
+      const result = evaluateGbDonationPlaces({
+        GBselected: {
+          name: 'The Arc',
+          level: 10,
+          max_level: 11,
+          total: 200,
+          current: 100,
+          currentTier: { value: 'gold' },
+        },
+        Top: [0, 0, 0, 0, 0, 0],
+        GBrewards: [100, 0, 0, 0, 0],
+        currentPercent: 120,
+        City: { ArcBonus: 98, ArcBonusGold: 18 },
+        isPlacePassableFn: () => true,
+      });
+      assert.match(result.newdonationHTML, /data-i18n="gb_tier_gold">Gold/);
+      assert.match(result.newdonationHTML, />1\.2<\/th>/);
+      assert.match(result.newdonationHTML, />118 FP<\/td>/);
+    },
+  );
 
   await t.test(
     'getSafe computes safe flags and suggested donation amounts',

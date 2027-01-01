@@ -56,6 +56,10 @@
     "verify": "node scripts/verify.mjs",
     "version:check": "node scripts/check-version.mjs"
   },
+  "allowScripts": {
+    "@parcel/watcher@2.6.0": true,
+    "core-js@3.50.0": true
+  },
   "lint-staged": {
     "*.{js,mjs,cjs}": [
       "eslint --fix",
@@ -108,9 +112,5 @@
   "engines": {
     "node": ">=26.8.2",
     "npm": ">=9.0.0"
-  },
-  "allowScripts": {
-    "@parcel/watcher@2.6.0": true,
-    "core-js@3.50.0": true
   }
 }

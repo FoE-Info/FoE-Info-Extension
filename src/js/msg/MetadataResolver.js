@@ -317,6 +317,24 @@ async function resolveMissingUnitTypes(
   return loaded;
 }
 
+async function resolveResearchMetadata(url, processMetadataData) {
+  if (!url || fetchedMetadataUrls.has(url)) return false;
+  return shareDownload(url, async () => {
+    try {
+      const response = await fetch(url, { priority: 'low' });
+      if (!response.ok) {
+        logger?.warn('Failed to fetch research metadata:', response.status);
+        return false;
+      }
+      processMetadataData(await response.json(), { metaId: 'research' });
+      return true;
+    } catch (error) {
+      logger?.warn('Failed to fetch research metadata:', error);
+      return false;
+    }
+  });
+}
+
 function getEntityId(id) {
   if (id === null || id === undefined) return null;
   if (typeof id === 'string' || typeof id === 'number') return id;
@@ -370,6 +388,7 @@ module.exports = {
   processCityEntity,
   resolveMissingCityEntities,
   resolveMissingUnitTypes,
+  resolveResearchMetadata,
   persistBuildingEntityLookupDebounced,
   persistMetadataBatch,
 };

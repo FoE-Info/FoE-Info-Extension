@@ -5,7 +5,11 @@ try {
   logger = createLogger('GreatBuildingsService');
 } catch {}
 
-const { calculateArcReward } = require('../calc/GreatBuildingCalculator.js');
+const {
+  calculateArcReward,
+  getGreatBuildingTier,
+  hasKnownGreatBuildingTier,
+} = require('../calc/GreatBuildingCalculator.js');
 const GreatBuildingRegistry = require('../state/GreatBuildingRegistry.js');
 const { inventoryService } = require('./InventoryService.js');
 const {
@@ -122,8 +126,29 @@ let Top = [0, 0, 0, 0, 0, 0];
 let GBrewards = [0, 0, 0, 0, 0];
 let Reward = [0, 0, 0, 0, 0];
 let currentPercent = state?.donationPercent ? state.donationPercent : 190;
+let conversationRates = null;
 let rankings;
 let availablePackageForgePoints = 0;
+
+// A later sixth reward can correct an inferred Copper tier, never an explicit one.
+const inferredCopper = Object.freeze({ value: 'copper' });
+
+function inferRankingTier(rows) {
+  const rewarded = new Set();
+  for (const row of rows) {
+    const rank = Number(row?.rank);
+    const reward = row?.reward;
+    if (!(
+      reward?.strategy_point_amount > 0 ||
+      reward?.blueprintRewards?.length > 0 ||
+      reward?.__class__ === 'GreatBuildingRankingRowReward'
+    ))
+      continue;
+    if (rank === 6 || rank === 7) return { value: 'gold' };
+    if (Number.isInteger(rank) && rank >= 1 && rank <= 5) rewarded.add(rank);
+  }
+  return rewarded.size === 5 ? inferredCopper : undefined;
+}
 
 function syncRankingPayload(
   msg,
@@ -143,8 +168,8 @@ function syncRankingPayload(
   const isForeign =
     rankingParams?.playerId !== undefined &&
     rankingParams.playerId !== null &&
-    rankingParams.playerId !== 0 &&
-    rankingParams.playerId !== myId;
+    rankingParams.playerId != 0 &&
+    rankingParams.playerId != myId;
 
   const pId = isForeign ? rankingParams.playerId : 0;
   const eId = rankingParams?.entityId || target.id || target.entity_id;
@@ -172,8 +197,17 @@ function syncRankingPayload(
   }
 
   let cached = registry.getGreatBuilding(pId, eId);
-  if (!cached && pId === 0 && myId) {
-    cached = registry.getGreatBuilding(myId, eId);
+  // City snapshots use owner 0 while the overview uses our actual player ID.
+  // Only borrow the tier from an exact match: registry lookups can fall back
+  // to an unrelated city with the same entity ID.
+  if (pId === 0 && myId && eId) {
+    const overview = registry.getGreatBuilding(myId, eId);
+    if (overview?.player_id == myId && overview.id == eId) {
+      if (!cached || cached.player_id != 0) cached = overview;
+      else if (hasKnownGreatBuildingTier(overview)) {
+        cached = { ...cached, currentTier: overview.currentTier };
+      }
+    }
   }
   if (!cached && eId) {
     cached = registry.getGreatBuilding(null, eId);
@@ -182,10 +216,28 @@ function syncRankingPayload(
     cached = registry.getGreatBuilding(pId, null);
   }
 
+  // An entity-only lookup may return a different city's building.
+  const ownerId = pId || myId;
+  const selectedOwner = target.player?.player_id ?? target.player;
+  if (
+    cached &&
+    ((eId && cached.id != eId && cached.entity_id != eId) ||
+      (rankingParams?.playerId != null &&
+        cached.player_id != null &&
+        cached.player_id != pId &&
+        cached.player_id != ownerId))
+  ) {
+    cached = null;
+  }
+
   if (cached) {
     if (pId === 0) {
-      if (!cached.player && myId) cached.player = myId;
-      if (!cached.player_name && myName) cached.player_name = myName;
+      cached = {
+        ...cached,
+        player: cached.player || myId,
+        player_id: cached.player_id || myId,
+        player_name: cached.player_name || myName,
+      };
     }
     GbDonationService.syncGbSelected(target, cached);
     if (extractedLevel !== undefined && !Number.isNaN(extractedLevel)) {
@@ -196,7 +248,15 @@ function syncRankingPayload(
     if (resolvedName || resolvedId) {
       setPlayer(resolvedName, resolvedId);
     }
-  } else if (eId && eId !== target.id) {
+  } else if (
+    eId &&
+    (eId != target.id ||
+      (rankingParams?.playerId != null &&
+        selectedOwner != null &&
+        selectedOwner != pId &&
+        selectedOwner != ownerId))
+  ) {
+    target.currentTier = undefined;
     target.id = eId;
     target.entity_id = eId;
     if (extractedLevel !== undefined && !Number.isNaN(extractedLevel)) {
@@ -217,6 +277,18 @@ function syncRankingPayload(
   // Live response fields take precedence over the registry's city snapshot.
   if (msg?.responseData && !Array.isArray(msg.responseData)) {
     GbDonationService.syncGbSelected(target, msg.responseData);
+  }
+
+  // Only use the current response. Owner rows and unrewarded contributors
+  // are not reward positions, and partial updates cannot establish Copper.
+  const liveRankings = msg?.responseData?.rankings ?? msg?.responseData ?? msg;
+  if (
+    Array.isArray(liveRankings) &&
+    (!hasKnownGreatBuildingTier(target) ||
+      target.currentTier === inferredCopper)
+  ) {
+    const tier = inferRankingTier(liveRankings);
+    if (tier) target.currentTier = tier;
   }
 
   if (
@@ -258,9 +330,14 @@ function fCheckOutput() {
 }
 
 function setCurrentPercent(percent) {
+  conversationRates = null;
   if (percent) currentPercent = percent;
   else currentPercent = state?.donationPercent || 190;
   logger?.debug('Donation percentage requested:', percent);
+}
+
+function setConversationRates(rates) {
+  conversationRates = rates;
 }
 
 function extractRankingData(msg, context) {
@@ -316,6 +393,7 @@ function createGreatBuildingsService({
       GBrewards,
       Reward,
       City,
+      MyInfo,
       PlayerID: pId,
       playerName: pName,
       setPlayerName,
@@ -339,7 +417,10 @@ function createGreatBuildingsService({
       donation2DIV: activeState?.donation2DIV || null,
       Top,
       GBrewards,
-      currentPercent,
+      currentPercent:
+        getGreatBuildingTier(GBselected) === 'gold' ?
+          (conversationRates?.gold ?? 120)
+        : (conversationRates?.copper ?? currentPercent),
       City,
       PlayerID: pId,
       PlayerName: pName,
@@ -383,7 +464,7 @@ function createGreatBuildingsService({
       GbDonationService.extractRankingLevel(msg, data, context);
     localSyncRankingPayload(msg, rankingParams, extractedLevel);
 
-    const currentViewerId = activeState?.PlayerID || 0;
+    const currentViewerId = activeState?.MyInfo?.id || MyInfo.id || 0;
     GbDonationService.updateContributionProgress(
       GBselected,
       rankings,
@@ -391,14 +472,24 @@ function createGreatBuildingsService({
       currentViewerId,
     );
 
-    const pId = rankingParams?.playerId || GBselected.player || currentViewerId;
+    const pId =
+      rankingParams?.playerId ??
+      GBselected.player?.player_id ??
+      GBselected.player;
     const eId =
       rankingParams?.entityId || GBselected.id || GBselected.entity_id;
-    if (eId) {
-      const cached = activeGbRegistry.getGreatBuilding(pId, eId);
-      if (cached) {
-        cached.current = GBselected.current;
-        cached.current_progress = GBselected.current;
+    if (eId && pId != null) {
+      // Own city and overview records share progress. Entity-only fallback
+      // matches are useful for display but must never receive a write.
+      const owners =
+        currentViewerId && (pId == 0 || pId == currentViewerId) ?
+          [0, currentViewerId]
+        : [pId];
+      for (const owner of owners) {
+        const cached = activeGbRegistry.getGreatBuilding(owner, eId);
+        if (cached?.player_id == owner && cached.id == eId) {
+          cached.current = GBselected.current;
+        }
       }
     }
 
@@ -518,6 +609,7 @@ function createGreatBuildingsService({
     showGreatBuldingDonation: localShowGreatBuldingDonation,
     getConstructionRanking: localGetConstructionRanking,
     setCurrentPercent,
+    setConversationRates,
     getContributions,
     fCheckOutput,
     getAvailablePackageForgePoints,
@@ -545,6 +637,7 @@ exports.showGreatBuldingDonation =
 exports.getConstructionRanking =
   defaultGreatBuildingsService.getConstructionRanking;
 exports.setCurrentPercent = setCurrentPercent;
+exports.setConversationRates = setConversationRates;
 exports.getContributions = getContributions;
 exports.fCheckOutput = fCheckOutput;
 exports.getAvailablePackageForgePoints = getAvailablePackageForgePoints;

@@ -116,12 +116,21 @@ for (const key of ['npm_config_allow_scripts', 'NPM_CONFIG_ALLOW_SCRIPTS']) {
       npm_config_update_notifier: 'false',
       SETUP_TEST_MARKER: 'preserved',
     });
-    const result = spawnSync('npm', ['run', 'setup'], {
-      cwd: root,
-      env,
-      encoding: 'utf8',
-      timeout: 30_000,
-    });
+    const npmCli = process.env.npm_execpath;
+    const runNpmCli = process.platform === 'win32' && npmCli;
+    const result = spawnSync(
+      runNpmCli ? process.execPath
+      : process.platform === 'win32' ? 'npm.cmd'
+      : 'npm',
+      runNpmCli ? [npmCli, 'run', 'setup'] : ['run', 'setup'],
+      {
+        cwd: root,
+        env,
+        encoding: 'utf8',
+        timeout: 30_000,
+        shell: process.platform === 'win32' && !runNpmCli,
+      },
+    );
     assert.equal(result.error, undefined, result.error?.message);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(result.stdout, /setup complete: npm dependencies verified/);

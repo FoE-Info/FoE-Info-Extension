@@ -23,6 +23,21 @@ test('investedRenderBinding - renders the published payload', async (t) => {
     assert.deepEqual(calls, [{ list, arcBonusPercent: 90 }]);
   });
 
+  await t.test('forwards the gold bonus to the investment renderer', () => {
+    const state = new InvestedState();
+    const calls = [];
+    bindInvestedPanel(state, {
+      renderInvested: (...args) => calls.push(args),
+    });
+    const list = [{ currentTier: { value: 'gold' } }];
+    state.setContributions({
+      list,
+      arcBonusPercent: 98,
+      arcBonusGoldPercent: 18,
+    });
+    assert.deepEqual(calls, [[list, 98, 18]]);
+  });
+
   await t.test('ignores channels outside the contributions domain', () => {
     const state = new InvestedState();
     let called = 0;

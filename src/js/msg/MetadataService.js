@@ -165,6 +165,25 @@ function ingestBattlegroundBuildingMetadata(msg, BuildingDefs) {
 
 const IGNORED_CLASSES = new Set(['QuestTabMetadata', 'InfoScreen']);
 
+function processResearchMetadata(data) {
+  const pending = [data];
+  while (pending.length) {
+    const item = pending.pop();
+    if (!item || typeof item !== 'object') continue;
+    if (item.__class__ === 'ResearchTechnology') {
+      const id = getEntityId(item.id);
+      if (id) {
+        ResearchDefs[id] = item;
+        metadataStore.registerTechnologies([item]);
+      }
+      continue;
+    }
+    for (const value of Object.values(item)) {
+      if (value && typeof value === 'object') pending.push(value);
+    }
+  }
+}
+
 const METADATA_HANDLERS = {
   StaticData(msg) {
     if (!msg.identifier || !msg.url) return;
@@ -226,6 +245,8 @@ const METADATA_HANDLERS = {
       metadataStore.registerTechnologies([msg]);
     }
   },
+  BranchChoiceCompositeNode: processResearchMetadata,
+  ResearchBranch: processResearchMetadata,
   AllyMetadata(msg) {
     const id = getEntityId(msg.id);
     if (id) {
@@ -375,7 +396,9 @@ function processMetadataData(data, options = {}) {
   const wasBatch = isBatchProcessing;
   isBatchProcessing = true;
   try {
-    if (Array.isArray(data)) {
+    if (options.metaId === 'research') {
+      processResearchMetadata(data);
+    } else if (Array.isArray(data)) {
       for (let i = 0; i < data.length; i++) processMetadataEntry(data[i]);
     } else if (typeof data === 'object') {
       if (data.__class__ || data.id || (data.identifier && data.url)) {
@@ -427,6 +450,12 @@ const resolveMissingUnitTypes = (onUpdate) =>
     processMetadataData,
   );
 
+const resolveResearchMetadata = () =>
+  resolver.resolveResearchMetadata(
+    metadataStore.getLookupUrl('research') || BuildingEntityLookup.research,
+    processMetadataData,
+  );
+
 function register(dispatcher = messageDispatcher, options = {}) {
   if (!dispatcher || typeof dispatcher.register !== 'function') return this;
   const entryHandler = options.processMetadataEntry || processMetadataEntry;
@@ -451,6 +480,7 @@ const metadataService = {
   processMetadataData,
   resolveMissingCityEntities,
   resolveMissingUnitTypes,
+  resolveResearchMetadata,
   onMetadataUpdated,
   notifyMetadataUpdated,
   triggerMetadataUpdated,
@@ -464,6 +494,7 @@ module.exports = {
   processMetadataData,
   resolveMissingCityEntities,
   resolveMissingUnitTypes,
+  resolveResearchMetadata,
   onMetadataUpdated,
   notifyMetadataUpdated,
   triggerMetadataUpdated,

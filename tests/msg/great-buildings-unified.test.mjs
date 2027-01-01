@@ -28,6 +28,310 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
   });
 
   await t.test(
+    'contribution progress stays with its owner and resets on a new level',
+    () => {
+      const service = gbServicePkg.createGreatBuildingsService({
+        state: { MyInfo: { id: 42 } },
+      });
+      for (const owner of [0, 42]) {
+        registerGreatBuilding(
+          { id: 123, level: 12, current: 100, total: 999, currentTier: 'gold' },
+          owner,
+        );
+      }
+      const contribute = (owner, progress) =>
+        service.contributeForgePoints({
+          requestData: [123, owner, 12, 20],
+          responseData: [
+            { player: { player_id: owner }, forge_points: progress },
+          ],
+        });
+      contribute(42, 120);
+      assert.equal(getGreatBuilding(42, 123).current, 120);
+      assert.equal(getGreatBuilding(0, 123).current, 120);
+      contribute(88, 333);
+      assert.equal(getGreatBuilding(0, 123).current, 120);
+      assert.equal(getGreatBuilding(42, 123).current, 120);
+      registerGreatBuilding({ id: 123, level: 13, current_progress: 0 }, 0);
+      const selected = {};
+      service.syncRankingPayload(
+        { responseData: [] },
+        { playerId: 42, entityId: 123 },
+        13,
+        selected,
+      );
+      assert.equal(selected.current, 0);
+    },
+  );
+
+  await t.test(
+    'own rankings keep the overview tier when city snapshots omit it',
+    async () => {
+      const { MessageDispatcher } =
+        await import('../../src/js/protocol/MessageDispatcher.js');
+      const dispatcher = new MessageDispatcher();
+      const selected = {};
+      const options = {
+        MyInfo: { id: 42, name: 'owner' },
+        GBselected: selected,
+        otherPlayerServiceUpdateActions: () => {},
+      };
+      otherPlayerService.register(dispatcher, options);
+      greatBuildingsService.register(dispatcher, options);
+      const buildings = [
+        {
+          entity_id: 11,
+          level: 36,
+          city_entity_id: 'X_ProgressiveEra_Landmark2',
+          currentTier: { value: 'copper' },
+        },
+        {
+          entity_id: 12,
+          level: 131,
+          city_entity_id: 'X_FutureEra_Landmark1',
+          currentTier: { value: 'gold' },
+        },
+      ].map((b) => ({ ...b, player: { player_id: 42 } }));
+      for (const b of buildings) {
+        registerGreatBuilding(
+          {
+            id: b.entity_id,
+            level: b.level,
+            state: {
+              invested_forge_points: 415,
+              forge_points_for_level_up: 1638,
+            },
+          },
+          0,
+        );
+      }
+      await dispatcher.dispatchSingle({
+        requestClass: 'GreatBuildingsService',
+        requestMethod: 'getOtherPlayerOverview',
+        responseData: buildings,
+      });
+      for (const b of [buildings[0], buildings[1], buildings[0]]) {
+        await dispatcher.dispatchSingle({
+          requestClass: 'OtherPlayerService',
+          requestMethod: 'getOtherPlayerCityMapEntity',
+          responseData: {
+            id: b.entity_id,
+            player_id: 42,
+            cityentity_id: b.city_entity_id,
+            level: b.level,
+            type: 'greatbuilding',
+          },
+        });
+        await dispatcher.dispatchSingle({
+          requestClass: 'GreatBuildingsService',
+          requestMethod: 'getConstructionRanking',
+          requestData: [b.entity_id, 0, b.level],
+          responseData: [{ rank: 1, reward: { strategy_point_amount: 286 } }],
+        });
+        assert.deepEqual(selected.currentTier, b.currentTier);
+        assert.equal(selected.current, 415);
+        assert.equal(selected.player, 42);
+      }
+    },
+  );
+
+  await t.test(
+    'identifies a locked own Arc from rewarded places, not contributor count',
+    async () => {
+      const { evaluateGbDonationPlaces } =
+        await import('../../src/js/ui/gbDonationPanel.js');
+      const { getGreatBuildingTier } =
+        await import('../../src/js/calc/GreatBuildingCalculator.js');
+      const selected = {};
+      const rewards = [4700, 2350, 783, 196, 39, 7, 2];
+      const rankings = rewards.map((strategy_point_amount, i) => ({
+        rank: i + 1,
+        reward: { strategy_point_amount },
+      }));
+      registerGreatBuilding(
+        {
+          id: 132,
+          level: 131,
+          max_level: 131,
+          total: 53837,
+          current: 0,
+          name: 'The Arc',
+        },
+        0,
+      );
+      greatBuildingsService.syncRankingPayload(
+        { responseData: rankings },
+        { entityId: 132, playerId: 0 },
+        131,
+        selected,
+      );
+      assert.equal(getGreatBuildingTier(selected), 'gold');
+      const result = evaluateGbDonationPlaces({
+        GBselected: selected,
+        GBrewards: rewards,
+        Top: [],
+        currentPercent: 120,
+        PlayerName: 'owner',
+        MyInfo: { name: 'owner', id: 1 },
+        City: { ArcBonus: 92, ArcBonusGold: 20, ResearchGoldBonus: 7 },
+        isGbLocked: true,
+        isPlacePassableFn: () => true,
+      });
+      assert.match(result.olddonationHTML, /1\.2: 5640FP/);
+      assert.match(result.olddonationHTML, /42557FP/);
+      assert.match(result.olddonationHTML, /BE<\/span>: 5640FP/);
+      const copperRows = rankings.map((row) =>
+        row.rank <= 5 ? row : { rank: row.rank, forge_points: 1 },
+      );
+      greatBuildingsService.syncRankingPayload(
+        { responseData: { rankings: copperRows } },
+        { entityId: 133, playerId: 0 },
+        10,
+        selected,
+      );
+      assert.equal(selected.currentTier.value, 'copper');
+    },
+  );
+
+  await t.test(
+    'uses distinct rewarded ranks for tier badges when the overview is unavailable',
+    async () => {
+      const { gbTierBadge } = await import('../../src/js/ui/gbTierBadge.js');
+      const rows = [286, 143, 48, 12, 2, 1].map((strategy_point_amount, i) => ({
+        rank: i + 1,
+        reward: { strategy_point_amount },
+      }));
+      function select(rankings, selected = { id: 37 }) {
+        greatBuildingsService.syncRankingPayload(
+          { responseData: rankings },
+          { entityId: 37, playerId: 0 },
+          36,
+          selected,
+        );
+        return selected;
+      }
+      const five = rows.slice(0, 5);
+      const copper = select(five);
+      assert.match(gbTierBadge(copper), />Copper</);
+      assert.match(
+        gbTierBadge(
+          select([
+            { forge_points: 100 },
+            ...five.toReversed(),
+            { rank: 6, forge_points: 1 },
+          ]),
+        ),
+        />Copper</,
+      );
+      assert.match(gbTierBadge(select(rows, copper)), />Gold</);
+      assert.match(
+        gbTierBadge(
+          select([...five, { rank: 6, reward: { blueprintRewards: [{}] } }]),
+        ),
+        />Gold</,
+      );
+      assert.match(
+        gbTierBadge(select(five, { id: 37, currentTier: 'gold' })),
+        />Gold</,
+      );
+      assert.match(
+        gbTierBadge(select(rows, { id: 37, currentTier: 'copper' })),
+        />Copper</,
+      );
+      for (const incomplete of [
+        [],
+        five.slice(0, 4),
+        [...five.slice(0, 4), rows[0]],
+        [...five.slice(0, 4), { rank: 5, forge_points: 10 }],
+      ]) {
+        assert.match(gbTierBadge(select(incomplete)), /Copper \(assumed\)/);
+      }
+    },
+  );
+
+  await t.test('keeps tiers separate across own and foreign city IDs', () => {
+    for (const [id, from, to] of [
+      [777, 0, 1001],
+      [778, 1001, 0],
+    ]) {
+      registerGreatBuilding({ id, currentTier: 'gold' }, from);
+      const selected = { id, player: from, currentTier: 'gold' };
+      greatBuildingsService.syncRankingPayload(
+        { responseData: { rankings: [] } },
+        extractRankingParams({ requestData: { entity_id: id, player_id: to } }),
+        undefined,
+        selected,
+      );
+      assert.equal(selected.currentTier, undefined);
+      assert.equal(registerGreatBuilding({ id }, to).currentTier, undefined);
+    }
+  });
+
+  await t.test('compares owner IDs across partial player updates', () => {
+    const selected = { id: 777, player: 1001, currentTier: 'gold' };
+    syncGbSelected(selected, { id: 777, player: { player_id: '1001' } });
+    assert.equal(selected.currentTier, 'gold');
+    syncGbSelected(selected, { id: 777, player_id: 1001 });
+    assert.equal(selected.currentTier, 'gold');
+    syncGbSelected(selected, { id: 777, player: { player_id: 2002 } });
+    assert.equal(selected.currentTier, undefined);
+  });
+
+  await t.test(
+    'loads the selected tier from the city registry into ranking data',
+    () => {
+      registerGreatBuilding(
+        {
+          id: 777,
+          player_id: 1001,
+          cityentity_id: 'X_FutureEra_Landmark1',
+          type: 'greatbuilding',
+          currentTier: { value: 'gold' },
+          level: 181,
+        },
+        1001,
+      );
+      const selected = { id: 0 };
+      greatBuildingsService.syncRankingPayload(
+        { responseData: { rankings: [] } },
+        { entityId: 777, playerId: 1001 },
+        undefined,
+        selected,
+      );
+      assert.equal(selected.currentTier.value, 'gold');
+    },
+  );
+
+  await t.test(
+    'does not reuse another owner’s tier for an uncached building',
+    () => {
+      registerGreatBuilding(
+        {
+          id: 777,
+          player_id: 1001,
+          cityentity_id: 'X_FutureEra_Landmark1',
+          type: 'greatbuilding',
+          currentTier: { value: 'gold' },
+        },
+        1001,
+      );
+      const selected = {
+        id: 777,
+        player: 1001,
+        currentTier: { value: 'gold' },
+      };
+      greatBuildingsService.syncRankingPayload(
+        { responseData: { rankings: [] } },
+        { entityId: 777, playerId: 2002 },
+        undefined,
+        selected,
+      );
+      assert.equal(selected.currentTier, undefined);
+      assert.equal(selected.player, 2002);
+    },
+  );
+
+  await t.test(
     'registerGreatBuilding caches buildings and retrieves by player and entity id',
     () => {
       const entity = {

@@ -11,6 +11,7 @@ test('CityState Unit Suite', async (t) => {
     () => {
       const state = createFreshCityState();
       assert.equal(state.ArcBonus, 90);
+      assert.equal(state.ArcBonusGold, 0);
       assert.equal(state.ForgePoints, 0);
       assert.equal(state.Attack, 0);
       assert.equal(state.Defense, 0);

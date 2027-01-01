@@ -215,7 +215,7 @@ function resetCityStartupState(City, options = {}) {
   City.gbAttack = City.gbDefense = City.gbCityAttack = City.gbCityDefense = 0;
   City.Coins = City.Supplies = City.CoinBoost = City.SupplyBoost = 0;
   City.Attack = City.Defense = City.CityAttack = City.CityDefense = 0;
-  City.ArcBonus = City.ChatBonus = 0;
+  City.ArcBonus = City.ArcBonusGold = City.ChatBonus = 0;
   City.AOCriticalStrike = City.CCCriticalStrike = City.CriticalStrike = 0;
 
   const resetBonus =

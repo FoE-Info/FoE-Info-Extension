@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { evaluateGbDonationPlaces } from '../../src/js/ui/gbDonationPanel.js';
 import { createMockElement, setupMockDOM } from '../helpers/test-mocks.mjs';
 
 // Setup DOM mocks via shared harness
@@ -128,6 +129,88 @@ test('gbOverviewCard UI Suite', async (t) => {
       assert.deepEqual(GBrewards, [500, 250, 100, 40, 10]);
       // Ranks 1-5 Boosted Rewards (1.9x with half-up rounding)
       assert.deepEqual(Reward, [950, 475, 190, 76, 19]);
+      assert.match(greatbuilding.innerHTML, /Copper \(assumed\)/);
+    },
+  );
+
+  await t.test('uses the gold boost and labels the selected building', () => {
+    const Reward = [];
+    const greatbuilding = createMockElement('div', 'greatbuilding');
+    renderGbDonorsCard({
+      GBselected: { name: 'The Arc', currentTier: { value: 'gold' } },
+      rankings: [{ rank: 1, reward: { strategy_point_amount: 100 } }],
+      Reward,
+      City: { ArcBonus: 98, ArcBonusGold: 18 },
+      greatbuilding,
+    });
+    assert.equal(Reward[0], 118);
+    assert.match(greatbuilding.innerHTML, /data-i18n="gb_tier_gold">Gold/);
+  });
+
+  await t.test(
+    'collects seven gold rewards and the eighth-place investor',
+    () => {
+      const Top = [0, 0, 0, 0, 0, 0];
+      const GBrewards = [0, 0, 0, 0, 0];
+      const Reward = [0, 0, 0, 0, 0];
+      const rankings = Array.from({ length: 8 }, (_, index) => ({
+        rank: index + 1,
+        forge_points: 80 - index * 10,
+        reward: { strategy_point_amount: 100 - index * 10 },
+      }));
+      const args = {
+        Top,
+        GBrewards,
+        Reward,
+        rankings,
+        City: { ArcBonusGold: 18 },
+      };
+      renderGbDonorsCard({
+        ...args,
+        GBselected: { currentTier: { value: 'gold' } },
+      });
+      assert.deepEqual(Top, [80, 70, 60, 50, 40, 30, 20, 10]);
+      assert.deepEqual(GBrewards, [100, 90, 80, 70, 60, 50, 40]);
+      assert.equal(Reward[5], 59);
+      assert.equal(Reward[6], 47);
+
+      renderGbDonorsCard({
+        ...args,
+        GBselected: { currentTier: { value: 'copper' } },
+      });
+      assert.deepEqual(Top, [80, 70, 60, 50, 40, 30]);
+      assert.deepEqual(GBrewards, [100, 90, 80, 70, 60]);
+      assert.equal(Reward.length, 5);
+    },
+  );
+
+  await t.test(
+    'passes seventh-place ranking rewards into the donation card',
+    () => {
+      const GBselected = {
+        currentTier: { value: 'gold' },
+        total: 80,
+        current: 0,
+      };
+      const Top = [];
+      const GBrewards = [];
+      const rankings = Array.from({ length: 8 }, (_, index) => ({
+        rank: index + 1,
+        forge_points: index < 6 ? 100 : 0,
+        reward: { strategy_point_amount: index < 7 ? 100 - index * 10 : 0 },
+      }));
+      renderGbDonorsCard({ GBselected, rankings, Top, GBrewards });
+      const result = evaluateGbDonationPlaces({
+        GBselected,
+        Top,
+        GBrewards,
+        currentPercent: 120,
+        City: { ArcBonusGold: 18 },
+        isPlacePassableFn: (remaining, invested) => invested < remaining,
+      });
+      assert.match(result.olddonationHTML, /7th.*Place/);
+      assert.match(result.olddonationHTML, /1\.2: 48FP/);
+      assert.match(result.copyText, /P7\(48\)/);
     },
   );
 

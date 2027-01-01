@@ -175,6 +175,47 @@ test('CityMapEntityProcessor Suite', async (t) => {
     assert.equal(City.CoinBoost, 50);
   });
 
+  await t.test('processes bonus arrays alongside legacy bonuses', () => {
+    const City = { ArcBonus: 0, ArcBonusGold: 0 };
+    const entities = [
+      {
+        cityentity_id: 'X_FutureEra_Landmark1',
+        bonuses: [
+          { type: 'clan_goods', value: 1946 },
+          { type: 'contribution_boost_gold', value: 18 },
+          { type: 'contribution_boost', value: 98 },
+        ],
+      },
+      {
+        cityentity_id: 'X_BronzeAge_Landmark1',
+        bonus: { type: 'money_boost', value: 50 },
+        bonuses: [
+          { type: 'money_boost', value: 60 },
+          { type: 'military_boost', value: 10 },
+        ],
+      },
+      {
+        cityentity_id: 'X_ArcticFuture_Landmark2',
+        bonuses: [{ type: 'critical_hit_chance', value: 25 }],
+      },
+      {
+        cityentity_id: 'X_ProgressiveEra_Landmark2',
+        bonus: { type: 'quest_boost', value: 150 },
+        bonuses: [],
+      },
+    ];
+
+    processCityMapEntities(entities, { City });
+
+    assert.equal(City.ArcBonus, 98);
+    assert.equal(City.ArcBonusGold, 18);
+    assert.equal(City.CoinBoost, 60);
+    assert.equal(City.gbAttack, 10);
+    assert.equal(City.gbDefense, 10);
+    assert.equal(City.AOCriticalStrike, 25);
+    assert.equal(City.ChatBonus, 150);
+  });
+
   await t.test('aggregates guild goods and clan power', () => {
     const City = {};
     const entities = [

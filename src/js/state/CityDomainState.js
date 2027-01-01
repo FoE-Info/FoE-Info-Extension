@@ -29,6 +29,8 @@ try {
 function createFreshCityState() {
   return {
     ArcBonus: 90,
+    ArcBonusGold: 0,
+    ResearchGoldBonus: 0,
     ChatBonus: 0,
     ForgePoints: 0,
     baseBoostableFp: 0,

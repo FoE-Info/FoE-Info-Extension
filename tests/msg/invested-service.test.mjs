@@ -1,10 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import investedPkg from '../../src/js/msg/InvestedService.js';
+import cityStatePkg from '../../src/js/state/CityDomainState.js';
+import gbStatePkg from '../../src/js/state/GreatBuildingDomainState.js';
 
 const { getContributions } = investedPkg.default || investedPkg;
 
 test('InvestedService Suite', async (t) => {
+  await t.test('publishes and calculates tier-specific bonuses', () => {
+    const { City } = cityStatePkg;
+    const { investedState } = gbStatePkg;
+    const original = {
+      copper: City.ArcBonus,
+      gold: City.ArcBonusGold,
+      research: City.ResearchGoldBonus,
+    };
+    try {
+      City.ArcBonus = 98;
+      City.ArcBonusGold = 18;
+      City.ResearchGoldBonus = 3;
+      const rows = [
+        { currentTier: { value: 'copper' }, reward: { strategy_points: 100 } },
+        { currentTier: { value: 'gold' }, reward: { strategy_points: 100 } },
+      ];
+      const result = getContributions(rows);
+      assert.equal(result.totalReturn, 319);
+      assert.equal(investedState.getContributions().arcBonusGoldPercent, 21);
+    } finally {
+      City.ArcBonus = original.copper;
+      City.ArcBonusGold = original.gold;
+      City.ResearchGoldBonus = original.research;
+      investedState.setContributions(null);
+    }
+  });
   await t.test('handles direct array payload with 90% Arc override', () => {
     const data = [
       {

@@ -8,13 +8,7 @@
 
 const { calculateInvestments } = require('../calc/InvestedCalculator.js');
 const { investedState } = require('../state/GreatBuildingDomainState.js');
-
-let City;
-try {
-  ({ City } = require('./StartupService.js'));
-} catch {
-  City = {};
-}
+const { City } = require('../state/CityDomainState.js');
 
 /**
  * Modernized handler for GreatBuildingsService.getContributions RPC.
@@ -57,9 +51,17 @@ function getContributions(msg, arcBonusOverride) {
     : City?.ArcBonus !== undefined ? City.ArcBonus
     : 90;
 
-  investedState.setContributions({ list, arcBonusPercent });
+  const arcBonusGoldPercent =
+    (City?.ArcBonusGold ?? 0) + (City?.ResearchGoldBonus ?? 0);
+  investedState.setContributions({
+    list,
+    arcBonusPercent,
+    arcBonusGoldPercent,
+  });
 
-  const calc = calculateInvestments(list, arcBonusPercent);
+  const calc = calculateInvestments(list, arcBonusPercent, [], {
+    arcBonusGold: arcBonusGoldPercent,
+  });
   return {
     ...calc,
     contributions: calc.results,

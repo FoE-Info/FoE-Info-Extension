@@ -4,7 +4,7 @@
 
 FoE-Info is a passive Chrome Manifest V3 extension for [Forge of Empires](https://en.forgeofempires.com) players. It reads live network traffic to show information the base game does not provide, without game mutation, botting, or automation. Traffic reaches the extension over two read-only intake paths. The [security architecture](security-architecture.md) describes their trust boundaries.
 
-- Great Building investment, suggested donations, and 1.9x snipe math
+- Great Building investment, tier-aware suggested donations, and snipe math
 - City production, collection times, and harvest yields
 - Blue Galaxy harvest assistant and high-value production ranking
 - Military, attack, and city boost totals across all combat arenas (GBG, GE, QI, PvP)
@@ -34,6 +34,21 @@ FoE-Info is a passive Chrome Manifest V3 extension for [Forge of Empires](https:
 3. Click `>>` in the DevTools tab bar and select **FoE-Info (DEV)**
 4. Load/enter the game to start FoE-Info
 5. Click the tools icon in the panel header to change options
+
+Great Building cards show Copper or Gold and apply the corresponding Arc bonus
+to rewards. Copper buildings have five reward places and Gold buildings have seven.
+When the tier is missing, a reward at rank six or seven identifies Gold.
+Rewards at all five ranks from one through five, with no higher rewarded rank,
+identify Copper. Extra contributors without rewards do not count. Incomplete
+rankings without a known tier show Copper (assumed).
+Donation copy text omits positions once the full suggested
+amount would exceed the FP remaining for the level.
+For other players' Gold buildings, unlocked research contribution boosts are
+added to the Gold Arc bonus when research progress and metadata are available.
+The City Overview displays this combined Gold bonus.
+Gold donation suggestions default to 1.2x; a rate specified in a conversation
+still takes precedence. Copper suggestions continue to use the configured rate.
+Titles such as `1.92 / 1.2` specify the Copper rate first and Gold rate second.
 
 ## Debugging
 

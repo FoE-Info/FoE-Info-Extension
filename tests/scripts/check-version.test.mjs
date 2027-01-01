@@ -4,14 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..',
 );
 const SCRIPT = path.join(root, 'scripts', 'check-version.mjs');
-const { checkVersion, newestTag } = await import(SCRIPT);
+const { checkVersion, newestTag } = await import(pathToFileURL(SCRIPT));
 
 const git = (cwd, ...args) =>
   execFileSync('git', args, {

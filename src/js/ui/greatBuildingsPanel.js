@@ -13,6 +13,11 @@ const { escapeHTML } = require('../utils/escape.js');
 const { createLogger } = require('../utils/logger.js');
 const { greatBuildingsState } = require('../state/GreatBuildingDomainState.js');
 const { renderGbDonationPanel } = require('./gbDonationPanel.js');
+const { gbTierBadge } = require('./gbTierBadge.js');
+const {
+  getGreatBuildingArcBonus,
+  getGreatBuildingRewardCount,
+} = require('../calc/GreatBuildingCalculator.js');
 
 const logger = createLogger('GreatBuildingsPanel');
 
@@ -222,6 +227,7 @@ function renderGbDonorsCard(params = {}) {
     GBrewards,
     Reward,
     City,
+    MyInfo,
     PlayerID,
     setPlayerName,
     helper: depHelper = helper,
@@ -231,14 +237,18 @@ function renderGbDonorsCard(params = {}) {
     calculateArcReward = defaultCalculateArcReward,
   } = params;
 
+  const rewardCount = getGreatBuildingRewardCount(GBselected);
   if (Array.isArray(Top)) {
-    for (let i = 0; i < Top.length; i++) Top[i] = 0;
+    Top.length = rewardCount + 1;
+    Top.fill(0);
   }
   if (Array.isArray(GBrewards)) {
-    for (let i = 0; i < GBrewards.length; i++) GBrewards[i] = 0;
+    GBrewards.length = rewardCount;
+    GBrewards.fill(0);
   }
   if (Array.isArray(Reward)) {
-    for (let i = 0; i < Reward.length; i++) Reward[i] = 0;
+    Reward.length = rewardCount;
+    Reward.fill(0);
   }
 
   if (!rankings || !Array.isArray(rankings)) {
@@ -290,7 +300,7 @@ function renderGbDonorsCard(params = {}) {
       ${copyBtnHtml}
       <div id="donorText" class="collapse ${depCollapse?.collapseGBDonors ? '' : 'show'}">
         ${ownerName ? `<div><span data-i18n="owner">Owner</span>: ${ownerName}</div>` : ''}
-        <div><span data-i18n="building">Building</span>: ${gbName}</div>
+        <div><span data-i18n="building">Building</span>: ${gbName} ${gbTierBadge(GBselected)}</div>
         <div><span data-i18n="level">Level</span>: ${gbLevel} / ${gbMaxLevel}</div>
         <div><span data-i18n="invested">Invested</span>: ${gbCurrent} of ${gbTotal} FP</div>
         <div class="mt-2">`;
@@ -302,10 +312,10 @@ function renderGbDonorsCard(params = {}) {
     if (!place) continue;
     const rank = place.rank;
     const fp = place.forge_points || 0;
-    if (rank > 0 && rank <= 5) {
-      if (Array.isArray(Top)) {
-        Top[rank - 1] = fp;
-      }
+    if (rank > 0 && rank <= rewardCount + 1 && Array.isArray(Top)) {
+      Top[rank - 1] = fp;
+    }
+    if (rank > 0 && rank <= rewardCount) {
       if (place.reward?.strategy_point_amount) {
         if (Array.isArray(GBrewards)) {
           GBrewards[rank - 1] = place.reward.strategy_point_amount;
@@ -313,7 +323,7 @@ function renderGbDonorsCard(params = {}) {
         if (Array.isArray(Reward)) {
           Reward[rank - 1] = calculateArcReward(
             place.reward.strategy_point_amount,
-            City?.ArcBonus ?? 90,
+            getGreatBuildingArcBonus(GBselected, City, MyInfo?.id),
           );
         }
       }

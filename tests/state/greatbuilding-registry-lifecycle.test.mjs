@@ -50,6 +50,23 @@ const entityAt = (i) => ({
 test('GreatBuildingRegistry lifecycle: bound, aliasing, world reset', async (t) => {
   t.beforeEach(() => reset());
 
+  await t.test('preserves tier when a partial update is registered', () => {
+    const entity = { ...entityAt(1), currentTier: { value: 'gold' } };
+    registerGreatBuilding(entity, 1001);
+    registerGreatBuilding({ id: entity.id, level: 20 }, 1001);
+    assert.equal(getGreatBuilding(1001, entity.id).currentTier.value, 'gold');
+  });
+
+  await t.test(
+    'does not inherit another player’s tier for a shared entity id',
+    () => {
+      const entity = { ...entityAt(1), currentTier: { value: 'gold' } };
+      registerGreatBuilding(entity, 1001);
+      registerGreatBuilding({ id: entity.id, level: 20 }, 2002);
+      assert.equal(getGreatBuilding(2002, entity.id).currentTier, undefined);
+    },
+  );
+
   await t.test('registry stays bounded under a synthetic flood', () => {
     const COUNT = 2000;
     for (let i = 0; i < COUNT; i++) {

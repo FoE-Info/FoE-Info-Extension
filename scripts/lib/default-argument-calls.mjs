@@ -65,6 +65,7 @@ export function defaultSignatures(source) {
  */
 export function defaultArgumentCalls(source, file, change) {
   const ast = astOf(source);
+  const sourceFile = resolve(file);
   const scopes = new Map();
   const bind = (scope, name, value) => {
     if (!name) return;
@@ -84,7 +85,7 @@ export function defaultArgumentCalls(source, file, change) {
   };
   const modulePath = (specifier) =>
     typeof specifier === 'string' && specifier.startsWith('.') ?
-      resolve(dirname(file), specifier)
+      resolve(dirname(sourceFile), specifier)
     : null;
   ancestor(ast, {
     ImportDeclaration(node, ancestors) {
@@ -98,7 +99,7 @@ export function defaultArgumentCalls(source, file, change) {
     ClassDeclaration(node, ancestors) {
       bind(scopeOf(ancestors.slice(0, -1)), node.id?.name, {
         kind: 'class',
-        file,
+        file: sourceFile,
         name: node.id?.name,
       });
     },
@@ -108,7 +109,7 @@ export function defaultArgumentCalls(source, file, change) {
       if (node.type === 'FunctionDeclaration')
         bind(scopeOf(ancestors.slice(0, -1)), node.id?.name, {
           kind: 'function',
-          file,
+          file: sourceFile,
           name: node.id?.name,
         });
     },
@@ -137,7 +138,7 @@ export function defaultArgumentCalls(source, file, change) {
         else if (
           ['ArrowFunctionExpression', 'FunctionExpression'].includes(init?.type)
         )
-          value = { kind: 'function', file, name: node.id.name };
+          value = { kind: 'function', file: sourceFile, name: node.id.name };
         for (const name of names(node.id)) bind(scope, name, value);
       }
     },
@@ -163,7 +164,7 @@ export function defaultArgumentCalls(source, file, change) {
         .reverse()
         .find((n) => ['ClassDeclaration', 'ClassExpression'].includes(n.type))
         ?.id?.name;
-      return owner ? { kind: 'class', file, name: owner } : unknown;
+      return owner ? { kind: 'class', file: sourceFile, name: owner } : unknown;
     }
     return unknown;
   };
@@ -209,7 +210,7 @@ export function defaultArgumentCalls(source, file, change) {
         return;
     }
     sites.push({
-      file,
+      file: sourceFile,
       line: node.loc.start.line,
       argsPassed: node.arguments.length,
       code: source

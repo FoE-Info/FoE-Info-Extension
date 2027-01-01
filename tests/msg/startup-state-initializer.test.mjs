@@ -165,6 +165,7 @@ describe('StartupStateInitializer Suite', () => {
         CityAttack: 50,
         CityDefense: 60,
         ArcBonus: 90,
+        ArcBonusGold: 18,
         ChatBonus: 10,
         AOCriticalStrike: 25,
         CCCriticalStrike: 15,
@@ -191,6 +192,7 @@ describe('StartupStateInitializer Suite', () => {
       assert.equal(City.CityAttack, 0);
       assert.equal(City.CityDefense, 0);
       assert.equal(City.ArcBonus, 0);
+      assert.equal(City.ArcBonusGold, 0);
       assert.equal(City.ChatBonus, 0);
       assert.equal(City.AOCriticalStrike, 0);
       assert.equal(City.CCCriticalStrike, 0);
