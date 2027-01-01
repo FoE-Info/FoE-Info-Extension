@@ -37,6 +37,20 @@ Keep debugging on loopback. Never print the debugger WebSocket URL or widen
 origin permissions to troubleshoot. A failed HTTP probe alone is inconclusive.
 Use the transport checks in `scripts/lib/cdp.mjs` before changing flags.
 
+### Inspecting retained startup responses
+
+If startup predates CDP attachment, a verified FoE-Info panel may still have
+DevTools network history. Within that panel, use `chrome.devtools.network.getHAR()`
+in memory. Limit the scan to the game's HTTPS host and exact /game/json path.
+Use the retained entry's `getContent` callback and honor its encoding. Return only
+allowlisted method names, shape checks, batch positions and aggregate counts.
+Never export the HAR, request data, body text, headers or URLs.
+
+For a metadata descriptor, compare the URL in memory against retained requests.
+Check all matches against the batch completion time. Older matches can belong
+to another startup and their bodies may be unavailable. Report ambiguous timing
+or missing bodies explicitly. Never fetch the URL to fill a gap.
+
 ### Navigation requires separate approval
 
 `browser:attach` uses the running Brave instance and its default profile so

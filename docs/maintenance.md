@@ -1,5 +1,18 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 2 startup and freshness
+
+[Game data](game-data.md) records two retained startup batches, a live 90-second
+check confirming HTTP response-body access and five passing synthetic freshness
+tests. The historic building_upgrades label needs revalidation. Both batches
+used building_upgrade_paths. A changed lookup URL alone did not refresh a cached
+definition in tests. No live stale display was established. Next compare revisions
+and follow ingestion through render before changing runtime policy.
+
+Clean-clone verification passed with 2,058 tests passing, zero failures and one
+skip for the unavailable offline corpus. Focused coverage, both builds and
+bundle budgets passed.
+
 ## 2027-01-01 · Phase 1 baseline
 
 Development at `8d7cb85` (0.0.835) includes the Great Building tier and research
