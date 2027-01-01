@@ -178,6 +178,100 @@ function processResearchMetadata(data) {
   }
 }
 
+// Permanent castle boosts are identical across eras; keep only { level, boosts }
+// instead of retaining ~4 MB of per-era daily/one-time reward copy.
+function compactCastleLevelMetadata(msg) {
+  const compact = {};
+  if (msg.id !== undefined) compact.id = msg.id;
+  if (msg.level !== undefined) compact.level = msg.level;
+  if (Array.isArray(msg.boosts)) {
+    compact.boosts = msg.boosts;
+    return compact;
+  }
+  const boosts = [];
+  const permanent = msg.permanentRewards;
+  if (permanent && typeof permanent === 'object') {
+    const firstEra =
+      Array.isArray(permanent) ? permanent : Object.values(permanent)[0];
+    const rewards =
+      Array.isArray(firstEra) ? firstEra
+      : firstEra ? [firstEra]
+      : [];
+    for (const r of rewards) {
+      if (r?.type === 'boost' && r.subType) {
+        boosts.push({
+          subType: r.subType,
+          amount: r.amount ?? r.boostValue ?? 0,
+        });
+      }
+    }
+  }
+  compact.boosts = boosts;
+  return compact;
+}
+
+// Retain ally identity and per-rarity/level boosts (~81 KB) while dropping ~5 MB
+// of lore descriptions, level-up costs, production rewards, and limited bonuses.
+function compactAllyMetadata(msg, id) {
+  const compact = { id };
+  if (msg.name !== undefined) compact.name = msg.name;
+  if (msg.allyType !== undefined) compact.allyType = msg.allyType;
+  if (msg.rarities && typeof msg.rarities === 'object') {
+    compact.rarities = msg.rarities;
+    return compact;
+  }
+  if (!Array.isArray(msg.rarityInfo)) return compact;
+
+  const rarities = {};
+  for (const ri of msg.rarityInfo) {
+    const rv =
+      ri?.rarity?.value || (typeof ri?.rarity === 'string' ? ri.rarity : null);
+    if (!rv) continue;
+    const packed = [];
+    for (const rb of ri.rarityBoosts || []) {
+      const bMap = rb?.boost;
+      if (!bMap || typeof bMap !== 'object') continue;
+      const levels = Object.keys(bMap)
+        .map(Number)
+        .filter(Number.isFinite)
+        .sort((a, b) => a - b);
+      if (!levels.length) continue;
+      const first = bMap[levels[0]];
+      const firstFeature = first?.targetedFeature || 'all';
+      const uniform = levels.every(
+        (lvl, idx) =>
+          lvl === levels[0] + idx &&
+          bMap[lvl]?.type === first?.type &&
+          (bMap[lvl]?.targetedFeature || 'all') === firstFeature,
+      );
+      if (uniform) {
+        packed.push({
+          type: first?.type,
+          feature: firstFeature,
+          minLevel: levels[0],
+          values: levels.map((lvl) => bMap[lvl]?.value ?? 0),
+        });
+      } else {
+        packed.push({
+          byLevel: Object.fromEntries(
+            levels.map((lvl) => [
+              lvl,
+              {
+                type: bMap[lvl]?.type,
+                feature: bMap[lvl]?.targetedFeature || 'all',
+                value: bMap[lvl]?.value ?? 0,
+              },
+            ]),
+          ),
+        });
+      }
+    }
+    rarities[rv] = packed;
+  }
+  compact.rarities = rarities;
+  return compact;
+}
+
 const METADATA_HANDLERS = {
   // Valid descriptors are handled before class dispatch. Ignore incomplete ones.
   StaticData() {},
@@ -196,11 +290,12 @@ const METADATA_HANDLERS = {
   },
   CastleSystemLevelMetadata(msg) {
     const id = getEntityId(msg.id) || msg.level;
-    if (
-      !CastleDefs.some((item) => (getEntityId(item.id) || item.level) === id)
-    ) {
-      CastleDefs.push(msg);
-    }
+    const compact = compactCastleLevelMetadata(msg);
+    const idx = CastleDefs.findIndex(
+      (item) => (getEntityId(item.id) || item.level) === id,
+    );
+    if (idx >= 0) CastleDefs[idx] = compact;
+    else CastleDefs.push(compact);
   },
   SelectionKitMetadata(msg) {
     const id = getEntityId(msg.id);
@@ -227,8 +322,9 @@ const METADATA_HANDLERS = {
   AllyMetadata(msg) {
     const id = getEntityId(msg.id);
     if (id) {
-      AllyDefs[id] = msg;
-      metadataStore.registerAllies([msg]);
+      const compact = compactAllyMetadata(msg, id);
+      AllyDefs[id] = compact;
+      metadataStore.registerAllies([compact]);
     }
   },
   BuildingSetMetadata(msg) {

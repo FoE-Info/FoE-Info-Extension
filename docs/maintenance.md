@@ -29,8 +29,20 @@ separated DEV/debug retention from production panel heap usage:
   `setStorage`, and `getStorage` (preserving disk reads/writes unchanged), and
   replaced raw snapshot dumping in `handleReceiveStorage` debug logs with a
   key-count / world-key summary.
-- **Remaining follow-up:** Decide whether to drop or project unread `AllyDefs`
-  (`5.0 MB`) and `CastleDefs` (`4.0 MB`) in `MetadataService.js`, and re-profile
+- **P1 fix (`src/js/msg/MetadataService.js`):** Verified across live
+  `castle_system_levels` (`3,853 KB`, 20 levels × 23 eras, `variesByEra: false`),
+  `allies` (`4,929 KB`, 45 allies, contiguous `1..N` level boosts), live
+  `BoostService.getAllBoosts` (`origin: "castle_system"` and `origin: "ally"`
+  already included for own city), and 9 live `OtherPlayerService.visitPlayer`
+  cities (`4,181` entities: zero Ally RPCs/fields exposed on visited cities,
+  Castle exposed only as visual stage `V_AllAge_CastleSystem<0..7>`). Projected
+  `CastleSystemLevelMetadata` on ingestion to `{ level, boosts }` (`~4.2 KB`,
+  saving `~4.0 MB`) and `AllyMetadata` to `{ id, name, allyType, rarities }`
+  (`~81 KB`, saving `~4.9 MB`) with regression coverage in
+  `tests/msg/metadata-compaction.test.mjs`.
+- **Remaining follow-up:** Wire visited-city Castle resolution to use compacted
+  `CastleDefs` dynamically (including Castle `coin_production` and
+  `supply_production` boosts with `STAGE_BOOST_MAP` fallback), and re-profile
   the live panel heap after rebuilding `FoE-Info (DEV)`.
 
 ## 2027-01-01 · Live dual-capture verification and native `getContent()` object fix
