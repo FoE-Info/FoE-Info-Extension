@@ -22,10 +22,26 @@ while surfacing a real Chromium compatibility bug:
   JSON, bypassing `DedupCache` and leaving MAIN-world carrying all actual
   dispatches). Both now unpack `{ content, encoding }`, `[content, encoding]`,
   and single-string resolutions.
-- **5-sample arrival timing:** `urlEqual` and `postData` nullability matched
-  `5/5`; DevTools arrived `5–30 ms` before MAIN on all 3 `/game/json` samples
-  (up to 2.67 MB), while MAIN arrived `128–259 ms` earlier on the 2 large CDN
-  metadata fetches.
+- **5-sample arrival timing (`dbdb165`):** `urlEqual` and `postData`
+  nullability matched `5/5`; DevTools arrived `5–30 ms` before MAIN on all 3
+  `/game/json` samples (up to 2.67 MB), while MAIN arrived `128–259 ms` earlier
+  on the 2 large CDN metadata fetches.
+- **Post-fix live verification (`8cf2114`):** A 308.9-second passive overlap
+  check on a reloaded `FoE-Info (DEV)` panel and `devtools.html` host
+  (Chromium 159 / Brave Origin Flatpak, `hasGlobalBrowser: true`, `0` errors,
+  `0` rejections, `0` expired) confirmed `392` `string` bodies, `2` `null`
+  inventory URL hints, and `0` wrapper objects. All `392/392` non-empty HTTP
+  responses (`40` `/game/json`, `352` CDN metadata) paired with exact URL,
+  full-body hash, and `postData` equality inside the `1,000 ms` dedup window
+  (`0` unmatched on either path, `0` > `1,000 ms`; inventory hints `2` DevTools
+  vs `1` MAIN). Arrival deltas (`DevTools − MAIN`): `/game/json` (`n = 40`)
+  `17` DevTools earlier / `23` MAIN earlier (min `-339.0 ms`, median `+1.7 ms`,
+  p95 `+95.3 ms`, max `+369.4 ms`); CDN metadata (`n = 352`) `16` DevTools
+  earlier / `336` MAIN earlier (min `-49.0 ms`, median `+179.1 ms`, p95
+  `+301.7 ms`, max `+442.3 ms`). **Decision:** Retain both HTTP capture paths
+  for now — MAIN covers pre-panel-ready startup and arrives faster on CDN
+  metadata, while DevTools wins ~43% of `/game/json` races, catches extra
+  inventory hints, and provides fallback coverage.
 
 ## 2027-01-01 · Cross-platform Chromium CDP tooling and docs cleanup
 
