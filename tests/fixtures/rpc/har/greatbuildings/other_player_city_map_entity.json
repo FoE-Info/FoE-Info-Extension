@@ -8,12 +8,12 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 15,
       "requestData": [
-        34862,
+        1000004,
         7560963
       ],
       "responseData": {
         "id": 34862,
-        "player_id": 7560963,
+        "player_id": 1000109,
         "cityentity_id": "X_OceanicFuture_Landmark3",
         "type": "greatbuilding",
         "x": 48,
@@ -60,12 +60,12 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 36,
       "requestData": [
-        19,
+        1000002,
         7560963
       ],
       "responseData": {
         "id": 19,
-        "player_id": 7560963,
+        "player_id": 1000109,
         "cityentity_id": "X_BronzeAge_Landmark2",
         "type": "greatbuilding",
         "x": 50,
@@ -101,12 +101,12 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 42,
       "requestData": [
-        19,
+        1000002,
         7560963
       ],
       "responseData": {
         "id": 19,
-        "player_id": 7560963,
+        "player_id": 1000109,
         "cityentity_id": "X_BronzeAge_Landmark2",
         "type": "greatbuilding",
         "x": 50,
@@ -141,12 +141,12 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 48,
       "requestData": [
-        19,
+        1000002,
         7560963
       ],
       "responseData": {
         "id": 19,
-        "player_id": 7560963,
+        "player_id": 1000109,
         "cityentity_id": "X_BronzeAge_Landmark2",
         "type": "greatbuilding",
         "x": 50,
@@ -182,12 +182,12 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 54,
       "requestData": [
-        19,
+        1000002,
         7560963
       ],
       "responseData": {
         "id": 19,
-        "player_id": 7560963,
+        "player_id": 1000109,
         "cityentity_id": "X_BronzeAge_Landmark2",
         "type": "greatbuilding",
         "x": 50,
@@ -223,12 +223,12 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 69,
       "requestData": [
-        28376,
+        1000003,
         7560963
       ],
       "responseData": {
         "id": 28376,
-        "player_id": 7560963,
+        "player_id": 1000109,
         "cityentity_id": "X_SpaceAgeSpaceHub_Landmark1",
         "type": "greatbuilding",
         "x": 54,

@@ -9,14 +9,14 @@
       "requestId": 24,
       "requestData": [
         13272,
-        5466474,
+        1000089,
         122
       ],
       "responseData": [
         {
           "player": {
-            "player_id": 5466474,
-            "name": "Leon the Baggins",
+            "player_id": 1000089,
+            "name": "SyntheticPlayer0089",
             "avatar": "addon_portrait_id_403",
             "__class__": "OtherPlayer"
           },
@@ -26,7 +26,7 @@
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -55,7 +55,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -84,7 +84,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -113,7 +113,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -142,7 +142,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -178,14 +178,14 @@
       "requestId": 25,
       "requestData": [
         1701,
-        5466474,
+        1000089,
         216
       ],
       "responseData": [
         {
           "player": {
-            "player_id": 5466474,
-            "name": "Leon the Baggins",
+            "player_id": 1000089,
+            "name": "SyntheticPlayer0089",
             "avatar": "addon_portrait_id_403",
             "__class__": "OtherPlayer"
           },
@@ -195,7 +195,7 @@
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -224,7 +224,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -253,7 +253,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -282,7 +282,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -311,7 +311,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -347,14 +347,14 @@
       "requestId": 26,
       "requestData": [
         19136,
-        5466474,
+        1000089,
         104
       ],
       "responseData": [
         {
           "player": {
-            "player_id": 5466474,
-            "name": "Leon the Baggins",
+            "player_id": 1000089,
+            "name": "SyntheticPlayer0089",
             "avatar": "addon_portrait_id_403",
             "__class__": "OtherPlayer"
           },
@@ -364,7 +364,7 @@
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -393,7 +393,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -422,7 +422,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -451,7 +451,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -480,7 +480,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -516,14 +516,14 @@
       "requestId": 27,
       "requestData": [
         253,
-        5466474,
+        1000089,
         116
       ],
       "responseData": [
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -552,7 +552,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -581,7 +581,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -610,7 +610,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -639,7 +639,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -675,15 +675,15 @@
       "requestId": 28,
       "requestData": [
         11116,
-        5466474,
+        1000089,
         101
       ],
       "responseData": [
         {
           "rank": 1,
           "player": {
-            "player_id": 853941150,
-            "name": "tony the terror",
+            "player_id": 1000259,
+            "name": "SyntheticPlayer0259",
             "avatar": "addon_portrait_id_arthur26_5",
             "__class__": "OtherPlayer"
           },
@@ -713,8 +713,8 @@
         {
           "rank": 2,
           "player": {
-            "player_id": 12715995,
-            "name": "Laurent the Stinky",
+            "player_id": 1000176,
+            "name": "SyntheticPlayer0176",
             "avatar": "portrait_id_33",
             "__class__": "OtherPlayer"
           },
@@ -744,7 +744,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -773,7 +773,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -802,7 +802,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -838,14 +838,14 @@
       "requestId": 29,
       "requestData": [
         23,
-        5466474,
+        1000089,
         102
       ],
       "responseData": [
         {
           "rank": -1,
           "player": {
-            "name": "Constantinople 1053 (deleted)",
+            "name": "SyntheticPlayer0298",
             "avatar": "portrait_id_1",
             "__class__": "OtherPlayer"
           },
@@ -855,8 +855,8 @@
         {
           "rank": 1,
           "player": {
-            "player_id": 12715995,
-            "name": "Laurent the Stinky",
+            "player_id": 1000176,
+            "name": "SyntheticPlayer0176",
             "avatar": "portrait_id_33",
             "__class__": "OtherPlayer"
           },
@@ -886,8 +886,8 @@
         {
           "rank": 2,
           "player": {
-            "player_id": 12818860,
-            "name": "Matt The Merciless 74",
+            "player_id": 1000178,
+            "name": "SyntheticPlayer0178",
             "avatar": "portrait_id_16",
             "__class__": "OtherPlayer"
           },
@@ -917,8 +917,8 @@
         {
           "rank": 3,
           "player": {
-            "player_id": 1843653,
-            "name": "vega5",
+            "player_id": 1000065,
+            "name": "SyntheticPlayer0065",
             "avatar": "portrait_id_148",
             "__class__": "OtherPlayer"
           },
@@ -948,8 +948,8 @@
         {
           "rank": 4,
           "player": {
-            "player_id": 11526937,
-            "name": "bodgo",
+            "player_id": 1000166,
+            "name": "SyntheticPlayer0166",
             "avatar": "portrait_id_19",
             "__class__": "OtherPlayer"
           },
@@ -979,7 +979,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1015,15 +1015,15 @@
       "requestId": 30,
       "requestData": [
         24,
-        5466474,
+        1000089,
         181
       ],
       "responseData": [
         {
           "rank": 1,
           "player": {
-            "player_id": 12715995,
-            "name": "Laurent the Stinky",
+            "player_id": 1000176,
+            "name": "SyntheticPlayer0176",
             "avatar": "portrait_id_33",
             "__class__": "OtherPlayer"
           },
@@ -1053,7 +1053,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1082,7 +1082,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1111,7 +1111,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1140,7 +1140,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1176,15 +1176,15 @@
       "requestId": 31,
       "requestData": [
         10822,
-        5466474,
+        1000089,
         102
       ],
       "responseData": [
         {
           "rank": 1,
           "player": {
-            "player_id": 12715995,
-            "name": "Laurent the Stinky",
+            "player_id": 1000176,
+            "name": "SyntheticPlayer0176",
             "avatar": "portrait_id_33",
             "__class__": "OtherPlayer"
           },
@@ -1214,7 +1214,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1243,7 +1243,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1272,7 +1272,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1301,7 +1301,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1337,14 +1337,14 @@
       "requestId": 32,
       "requestData": [
         13038,
-        5466474,
+        1000089,
         131
       ],
       "responseData": [
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1373,7 +1373,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1402,7 +1402,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1431,7 +1431,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1460,7 +1460,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1496,14 +1496,14 @@
       "requestId": 33,
       "requestData": [
         13034,
-        5466474,
+        1000089,
         108
       ],
       "responseData": [
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1532,7 +1532,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1561,7 +1561,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1590,7 +1590,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1619,7 +1619,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1655,14 +1655,14 @@
       "requestId": 34,
       "requestData": [
         19020,
-        5466474,
+        1000089,
         101
       ],
       "responseData": [
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1691,7 +1691,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1720,7 +1720,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1749,7 +1749,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1778,7 +1778,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1814,14 +1814,14 @@
       "requestId": 36,
       "requestData": [
         60114,
-        11324129,
+        1000164,
         16
       ],
       "responseData": [
         {
           "player": {
-            "player_id": 11324129,
-            "name": "Phil knows Best",
+            "player_id": 1000164,
+            "name": "SyntheticPlayer0164",
             "avatar": "addon_portrait_id_585",
             "__class__": "OtherPlayer"
           },
@@ -1831,7 +1831,7 @@
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1860,7 +1860,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1889,7 +1889,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1918,7 +1918,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1947,7 +1947,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -1982,14 +1982,14 @@
       "requestId": 37,
       "requestData": [
         9789,
-        11324129,
+        1000164,
         107
       ],
       "responseData": [
         {
           "player": {
-            "player_id": 11324129,
-            "name": "Phil knows Best",
+            "player_id": 1000164,
+            "name": "SyntheticPlayer0164",
             "avatar": "addon_portrait_id_585",
             "__class__": "OtherPlayer"
           },
@@ -1999,7 +1999,7 @@
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2028,7 +2028,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2057,7 +2057,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2086,7 +2086,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2115,7 +2115,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2151,14 +2151,14 @@
       "requestId": 38,
       "requestData": [
         9743,
-        11324129,
+        1000164,
         156
       ],
       "responseData": [
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2187,7 +2187,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2216,7 +2216,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2245,7 +2245,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2274,7 +2274,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2310,14 +2310,14 @@
       "requestId": 39,
       "requestData": [
         3014,
-        11324129,
+        1000164,
         153
       ],
       "responseData": [
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2346,7 +2346,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2375,7 +2375,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2404,7 +2404,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2433,7 +2433,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2469,14 +2469,14 @@
       "requestId": 40,
       "requestData": [
         2693,
-        11324129,
+        1000164,
         201
       ],
       "responseData": [
         {
           "player": {
-            "player_id": 11324129,
-            "name": "Phil knows Best",
+            "player_id": 1000164,
+            "name": "SyntheticPlayer0164",
             "avatar": "addon_portrait_id_585",
             "__class__": "OtherPlayer"
           },
@@ -2486,7 +2486,7 @@
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2515,7 +2515,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2544,7 +2544,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2573,7 +2573,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2602,7 +2602,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2638,14 +2638,14 @@
       "requestId": 41,
       "requestData": [
         6749,
-        11324129,
+        1000164,
         202
       ],
       "responseData": [
         {
           "player": {
-            "player_id": 11324129,
-            "name": "Phil knows Best",
+            "player_id": 1000164,
+            "name": "SyntheticPlayer0164",
             "avatar": "addon_portrait_id_585",
             "__class__": "OtherPlayer"
           },
@@ -2655,8 +2655,8 @@
         {
           "rank": 1,
           "player": {
-            "player_id": 4713114,
-            "name": "antwonio",
+            "player_id": 1000081,
+            "name": "SyntheticPlayer0081",
             "avatar": "portrait_id_27",
             "__class__": "OtherPlayer"
           },
@@ -2686,8 +2686,8 @@
         {
           "rank": 2,
           "player": {
-            "player_id": 1323201,
-            "name": "rworthington01",
+            "player_id": 1000050,
+            "name": "SyntheticPlayer0050",
             "avatar": "addon_portrait_id_sinatra",
             "__class__": "OtherPlayer"
           },
@@ -2717,7 +2717,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2746,7 +2746,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2775,7 +2775,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2811,14 +2811,14 @@
       "requestId": 42,
       "requestData": [
         1981,
-        11324129,
+        1000164,
         202
       ],
       "responseData": [
         {
           "player": {
-            "player_id": 11324129,
-            "name": "Phil knows Best",
+            "player_id": 1000164,
+            "name": "SyntheticPlayer0164",
             "avatar": "addon_portrait_id_585",
             "__class__": "OtherPlayer"
           },
@@ -2828,7 +2828,7 @@
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2857,7 +2857,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2886,7 +2886,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2915,7 +2915,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2944,7 +2944,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -2980,15 +2980,15 @@
       "requestId": 43,
       "requestData": [
         1096,
-        11324129,
+        1000164,
         102
       ],
       "responseData": [
         {
           "rank": 1,
           "player": {
-            "player_id": 872423,
-            "name": "Death Rattle",
+            "player_id": 1000038,
+            "name": "SyntheticPlayer0038",
             "avatar": "addon_portrait_id_anniversary_hadwin",
             "__class__": "OtherPlayer"
           },
@@ -3018,7 +3018,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -3047,7 +3047,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -3076,7 +3076,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -3105,7 +3105,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -3141,14 +3141,14 @@
       "requestId": 44,
       "requestData": [
         6151,
-        11324129,
+        1000164,
         103
       ],
       "responseData": [
         {
           "rank": 1,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -3177,7 +3177,7 @@
         {
           "rank": 2,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -3206,7 +3206,7 @@
         {
           "rank": 3,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -3235,7 +3235,7 @@
         {
           "rank": 4,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },
@@ -3264,7 +3264,7 @@
         {
           "rank": 5,
           "player": {
-            "name": "No contributor yet",
+            "name": "SyntheticPlayer0305",
             "avatar": "addon_portrait_id_unknown",
             "__class__": "OtherPlayer"
           },

@@ -61,8 +61,8 @@ test('HAR ground truth: treasury donation history pagination', async (t) => {
       responseData: pages[0].responseData,
     });
     const entry = service.getLogs()[0];
-    assert.equal(entry.playerName, 'bakiron');
-    assert.equal(entry.playerId, 5889510);
+    assert.equal(entry.playerName, 'SyntheticPlayer0095');
+    assert.equal(entry.playerId, 1000095);
     assert.notEqual(entry.date, 0);
     assert.equal(entry.resource, 'stel_glyph_circuits');
   });

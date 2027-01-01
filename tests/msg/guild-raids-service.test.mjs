@@ -51,8 +51,8 @@ test('GuildRaidsService Suite', async (t) => {
       assert.equal(result.members.length, 72);
 
       const top = result.members[0];
-      assert.equal(top.name, 'Lexe2k');
-      assert.equal(top.playerId, 854712836);
+      assert.equal(top.name, 'SyntheticPlayer0269');
+      assert.equal(top.playerId, 1000269);
       assert.equal(top.progressContribution, 13120);
       assert.equal(top.actionPoints, 4602900);
       assert.equal(top.progressDiff, 0);
@@ -71,14 +71,14 @@ test('GuildRaidsService Suite', async (t) => {
       const mockStorage = new Map();
       mockStorage.set('qiPerformance', [
         {
-          playerId: 854712836,
-          name: 'Lexe2k',
+          playerId: 1000269,
+          name: 'SyntheticPlayer0269',
           progressContribution: 13000,
           actionPoints: 4600000,
         },
         {
-          playerId: 8457018,
-          name: 'robinmagister',
+          playerId: 1000122,
+          name: 'SyntheticPlayer0122',
           progressContribution: 11840,
           actionPoints: 4149900,
         },
@@ -92,21 +92,25 @@ test('GuildRaidsService Suite', async (t) => {
       const msg = memberContributionsFixture.captures[0];
       const result = service.handleMemberActivityOverview(msg, storageAdapter);
 
-      const lexe = result.members.find((m) => m.name === 'Lexe2k');
-      assert.ok(lexe);
-      assert.equal(lexe.progressDiff, 120); // 13120 - 13000
-      assert.equal(lexe.actionPointsDiff, 2900); // 4602900 - 4600000
+      const topMember = result.members.find(
+        (m) => m.name === 'SyntheticPlayer0269',
+      );
+      assert.ok(topMember);
+      assert.equal(topMember.progressDiff, 120); // 13120 - 13000
+      assert.equal(topMember.actionPointsDiff, 2900); // 4602900 - 4600000
 
-      const robin = result.members.find((m) => m.name === 'robinmagister');
-      assert.ok(robin);
-      assert.equal(robin.progressDiff, 0);
-      assert.equal(robin.actionPointsDiff, 0);
+      const unchangedMember = result.members.find(
+        (m) => m.name === 'SyntheticPlayer0122',
+      );
+      assert.ok(unchangedMember);
+      assert.equal(unchangedMember.progressDiff, 0);
+      assert.equal(unchangedMember.actionPointsDiff, 0);
 
       // Filtering changes only
       const changed = service.filterChangesOnly(result.members);
       assert.ok(changed.length >= 1);
-      assert.ok(changed.some((m) => m.name === 'Lexe2k'));
-      assert.ok(!changed.some((m) => m.name === 'robinmagister'));
+      assert.ok(changed.some((m) => m.name === 'SyntheticPlayer0269'));
+      assert.ok(!changed.some((m) => m.name === 'SyntheticPlayer0122'));
     },
   );
 
@@ -122,7 +126,7 @@ test('GuildRaidsService Suite', async (t) => {
 
       const first = result.rankings[0];
       assert.equal(first.rank, 1);
-      assert.equal(first.clanName, 'FightClub⚔️👊😎☕');
+      assert.equal(first.clanName, 'Synthetic Guild 089');
       assert.equal(first.points, 400410);
       assert.equal(first.championshipsWon, 11);
     },

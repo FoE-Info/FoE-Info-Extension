@@ -9,7 +9,7 @@
       "requestId": 16,
       "requestData": [
         34862,
-        7560963
+        1000109
       ],
       "responseData": {
         "next_passive_bonus": {
@@ -37,8 +37,8 @@
           {
             "rank": 1,
             "player": {
-              "player_id": 856159327,
-              "name": "Gumse",
+              "player_id": 1000284,
+              "name": "SyntheticPlayer0284",
               "avatar": "portrait_id_169",
               "__class__": "OtherPlayer"
             },
@@ -67,8 +67,8 @@
           },
           {
             "player": {
-              "player_id": 7560963,
-              "name": "Overlord Negan",
+              "player_id": 1000109,
+              "name": "SyntheticPlayer0109",
               "avatar": "addon_portrait_id_anni26_9",
               "is_self": true,
               "__class__": "OtherPlayer"
@@ -79,8 +79,8 @@
           {
             "rank": 2,
             "player": {
-              "player_id": 12901904,
-              "name": "Lord of the Lozt",
+              "player_id": 1000179,
+              "name": "SyntheticPlayer0179",
               "avatar": "addon_portrait_id_pirate_king",
               "__class__": "OtherPlayer"
             },
@@ -110,7 +110,7 @@
           {
             "rank": 3,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -139,7 +139,7 @@
           {
             "rank": 4,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -168,7 +168,7 @@
           {
             "rank": 5,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -206,7 +206,7 @@
       "requestId": 37,
       "requestData": [
         19,
-        7560963
+        1000109
       ],
       "responseData": {
         "next_passive_bonus": {
@@ -223,8 +223,8 @@
         "rankings": [
           {
             "player": {
-              "player_id": 7560963,
-              "name": "Overlord Negan",
+              "player_id": 1000109,
+              "name": "SyntheticPlayer0109",
               "avatar": "addon_portrait_id_anni26_9",
               "is_self": true,
               "__class__": "OtherPlayer"
@@ -235,8 +235,8 @@
           {
             "rank": 1,
             "player": {
-              "player_id": 854400879,
-              "name": "PEGASUS SPIRIT",
+              "player_id": 1000267,
+              "name": "SyntheticPlayer0267",
               "avatar": "addon_portrait_id_arthur26_2",
               "__class__": "OtherPlayer"
             },
@@ -266,8 +266,8 @@
           {
             "rank": 2,
             "player": {
-              "player_id": 10134162,
-              "name": "Maximus Vorenus",
+              "player_id": 1000145,
+              "name": "SyntheticPlayer0145",
               "avatar": "addon_portrait_id_carnival_green",
               "__class__": "OtherPlayer"
             },
@@ -297,8 +297,8 @@
           {
             "rank": 3,
             "player": {
-              "player_id": 8457018,
-              "name": "robinmagister",
+              "player_id": 1000122,
+              "name": "SyntheticPlayer0122",
               "avatar": "addon_portrait_id_vik26_2",
               "__class__": "OtherPlayer"
             },
@@ -328,8 +328,8 @@
           {
             "rank": 4,
             "player": {
-              "player_id": 8525048,
-              "name": "ivoSF",
+              "player_id": 1000126,
+              "name": "SyntheticPlayer0126",
               "avatar": "addon_portrait_id_anni26_9",
               "__class__": "OtherPlayer"
             },
@@ -359,8 +359,8 @@
           {
             "rank": 5,
             "player": {
-              "player_id": 5475073,
-              "name": "toadis noctus astras",
+              "player_id": 1000091,
+              "name": "SyntheticPlayer0091",
               "avatar": "addon_portrait_id_zombie",
               "__class__": "OtherPlayer"
             },
@@ -399,7 +399,7 @@
       "requestId": 43,
       "requestData": [
         19,
-        7560963
+        1000109
       ],
       "responseData": {
         "next_passive_bonus": {
@@ -417,7 +417,7 @@
           {
             "rank": 1,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -446,7 +446,7 @@
           {
             "rank": 2,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -475,7 +475,7 @@
           {
             "rank": 3,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -504,7 +504,7 @@
           {
             "rank": 4,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -533,7 +533,7 @@
           {
             "rank": 5,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -571,7 +571,7 @@
       "requestId": 49,
       "requestData": [
         19,
-        7560963
+        1000109
       ],
       "responseData": {
         "next_passive_bonus": {
@@ -588,8 +588,8 @@
         "rankings": [
           {
             "player": {
-              "player_id": 7560963,
-              "name": "Overlord Negan",
+              "player_id": 1000109,
+              "name": "SyntheticPlayer0109",
               "avatar": "addon_portrait_id_anni26_9",
               "is_self": true,
               "__class__": "OtherPlayer"
@@ -600,7 +600,7 @@
           {
             "rank": 1,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -629,7 +629,7 @@
           {
             "rank": 2,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -658,7 +658,7 @@
           {
             "rank": 3,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -687,7 +687,7 @@
           {
             "rank": 4,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -716,7 +716,7 @@
           {
             "rank": 5,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -754,7 +754,7 @@
       "requestId": 55,
       "requestData": [
         19,
-        7560963
+        1000109
       ],
       "responseData": {
         "next_passive_bonus": {
@@ -771,8 +771,8 @@
         "rankings": [
           {
             "player": {
-              "player_id": 7560963,
-              "name": "Overlord Negan",
+              "player_id": 1000109,
+              "name": "SyntheticPlayer0109",
               "avatar": "addon_portrait_id_anni26_9",
               "is_self": true,
               "__class__": "OtherPlayer"
@@ -783,7 +783,7 @@
           {
             "rank": 1,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -812,7 +812,7 @@
           {
             "rank": 2,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -841,7 +841,7 @@
           {
             "rank": 3,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -870,7 +870,7 @@
           {
             "rank": 4,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -899,7 +899,7 @@
           {
             "rank": 5,
             "player": {
-              "name": "No contributor yet",
+              "name": "SyntheticPlayer0305",
               "avatar": "addon_portrait_id_unknown",
               "__class__": "OtherPlayer"
             },
@@ -937,7 +937,7 @@
       "requestId": 70,
       "requestData": [
         28376,
-        7560963
+        1000109
       ],
       "responseData": {
         "next_passive_bonus": {
@@ -964,8 +964,8 @@
         "rankings": [
           {
             "player": {
-              "player_id": 7560963,
-              "name": "Overlord Negan",
+              "player_id": 1000109,
+              "name": "SyntheticPlayer0109",
               "avatar": "addon_portrait_id_anni26_9",
               "is_self": true,
               "__class__": "OtherPlayer"
@@ -976,8 +976,8 @@
           {
             "rank": 1,
             "player": {
-              "player_id": 850179865,
-              "name": "jorroalbg",
+              "player_id": 1000201,
+              "name": "SyntheticPlayer0201",
               "avatar": "addon_portrait_id_celeas",
               "__class__": "OtherPlayer"
             },
@@ -1007,8 +1007,8 @@
           {
             "rank": 2,
             "player": {
-              "player_id": 856159327,
-              "name": "Gumse",
+              "player_id": 1000284,
+              "name": "SyntheticPlayer0284",
               "avatar": "portrait_id_169",
               "__class__": "OtherPlayer"
             },
@@ -1038,8 +1038,8 @@
           {
             "rank": 3,
             "player": {
-              "player_id": 479417,
-              "name": "bootnreboot",
+              "player_id": 1000015,
+              "name": "SyntheticPlayer0015",
               "avatar": "addon_portrait_id_vik26_8",
               "__class__": "OtherPlayer"
             },
@@ -1069,8 +1069,8 @@
           {
             "rank": 4,
             "player": {
-              "player_id": 853149026,
-              "name": "nikola09",
+              "player_id": 1000250,
+              "name": "SyntheticPlayer0250",
               "avatar": "portrait_id_92",
               "__class__": "OtherPlayer"
             },
@@ -1100,8 +1100,8 @@
           {
             "rank": 5,
             "player": {
-              "player_id": 854712836,
-              "name": "Lexe2k",
+              "player_id": 1000269,
+              "name": "SyntheticPlayer0269",
               "avatar": "addon_portrait_id_vik26_3",
               "__class__": "OtherPlayer"
             },

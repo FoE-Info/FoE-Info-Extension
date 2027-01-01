@@ -1,5 +1,30 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 anonymize RPC test fixtures
+
+Audited all 135 tracked JSON fixtures under `tests/fixtures/rpc/` (including
+`tests/fixtures/rpc/har/`). Anonymized 35 files in place with deterministic
+cross-file identity mappings across 292 unique players (`SyntheticPlayer0001`..
+`SyntheticPlayer0292`, IDs `1000001..1000292`), 115 unique clans
+(`Synthetic Guild 001`..`Synthetic Guild 115`, IDs `500001..500115`) and 10
+message-center threads (`Synthetic Thread 01`..`10` with synthetic message
+bodies in `har/economy/conversations.json`). Cleared all `profile_text`,
+`Clan.description` and `ClanMember.title` fields and remapped `player_id`,
+`ownerId` (`ArmyUnit`, `OtherTavernState`), `FriendsTavernService` owner
+tuples and Great Building `requestData` player IDs while preserving all
+numeric gameplay totals and cross-capture relationships.
+
+Updated fixture assertions in `tests/msg/guild-raids-service.test.mjs`,
+`tests/msg/trade-service.test.mjs` and
+`tests/msg/har-treasury-pagination.test.mjs`, and added
+`tests/security/fixture-privacy.test.mjs` enforcing synthetic player/clan
+identities, empty profile/guild descriptions and synthetic message bodies
+across every JSON file in `tests/fixtures/rpc/`. Focused tests passed (99
+passing, zero failures). Isolated full verification passed with 2,102 passing,
+zero failures and one optional skip; coverage, lint, Prettier, typecheck,
+reference/callsite/default-arg audits, dev and prod builds and bundle budgets
+passed.
+
 ## 2027-01-01 · Phase 3 anonymize visited-city test fixtures
 
 Audited `tests/fixtures/visits/` (previously 47 tracked files, 13.9 MB,

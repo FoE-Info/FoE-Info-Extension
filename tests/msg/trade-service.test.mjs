@@ -55,8 +55,8 @@ test('TradeService: getTradeOffers parsing from HAR capture', async (t) => {
     assert.equal(first.needValue.toNumber(), 200);
     assert.equal(first.quantity, 1);
     assert.ok(first.createdAt > 0);
-    assert.equal(first.merchant.playerId, 4389159);
-    assert.equal(first.merchant.name, 'rufforth177');
+    assert.equal(first.merchant.playerId, 1000078);
+    assert.equal(first.merchant.name, 'SyntheticPlayer0078');
     assert.equal(first.merchant.isNeighbor, true);
   });
 
