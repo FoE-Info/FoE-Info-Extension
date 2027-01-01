@@ -306,6 +306,21 @@ test('networkListener - handleRequestFinished Routing', async () => {
   assert.equal(dispatchedUrl, 'https://en1.forgeofempires.com/game/json?h=abc');
 });
 
+test('networkListener - safeProcessContent unpacks native Chromium { content, encoding } Promise', async () => {
+  const received = [];
+  safeProcessContent(
+    {
+      getContent: async () => ({
+        content: '[{"native":1}]',
+        encoding: 'base64',
+      }),
+    },
+    (body, encoding) => received.push({ body, encoding }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(received, [{ body: '[{"native":1}]', encoding: 'base64' }]);
+});
+
 test('networkListener - getType helper', () => {
   assert.equal(getType('application/json; charset=utf-8'), 'json');
   assert.equal(getType('text/javascript'), 'javascript');

@@ -1,5 +1,32 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Live dual-capture verification and native `getContent()` object fix
+
+A 221-second passive dual-capture check across two reloaded `FoE-Info (DEV)`
+panels (`dbdb165`, zero errors/rejections across panels and `devtools.html`
+hosts, `window.bootstrap` exposing only `Alert`/`Collapse`/`Popover`/`Tooltip`,
+`0` `wss:` deliveries, `0` `ChatService`/`SocketAuthenticationService` logs,
+`0` handled tavern events, `1` `StaticDataService.getMetadata` per world)
+confirmed 100% HTTP delivery count parity via the repaired sibling bridge
+(`23`/`23` `/game/json` and `1,144`/`1,144` CDN metadata on one world;
+`56`/`56` and `202`/`202` on the other; `0` expired; `100%` `siblingHost`),
+while surfacing a real Chromium compatibility bug:
+
+- **Native `globalThis.browser` `getContent()` shape (`src/js/devtools.mjs`,
+  `src/js/protocol/networkListener.js`):** Modern Chromium natively exposes
+  `globalThis.browser`, so `webextension-polyfill` passes it through unwrapped.
+  Chromium's native `request.getContent()` Promise resolves to
+  `{ content, encoding }` rather than `[content, encoding]`. Previously both
+  `devtools.mjs` and `safeProcessContent` only unpacked arrays, forwarding the
+  wrapper object as `body` (which `payloadCodec.js` stringified into broken
+  JSON, bypassing `DedupCache` and leaving MAIN-world carrying all actual
+  dispatches). Both now unpack `{ content, encoding }`, `[content, encoding]`,
+  and single-string resolutions.
+- **5-sample arrival timing:** `urlEqual` and `postData` nullability matched
+  `5/5`; DevTools arrived `5–30 ms` before MAIN on all 3 `/game/json` samples
+  (up to 2.67 MB), while MAIN arrived `128–259 ms` earlier on the 2 large CDN
+  metadata fetches.
+
 ## 2027-01-01 · Cross-platform Chromium CDP tooling and docs cleanup
 
 Removed Linux Flatpak / Brave-only assumptions from shared developer tooling

@@ -189,8 +189,13 @@ browser.devtools.network.onRequestFinished.addListener((request) => {
     if (res && typeof res.then === 'function') {
       res
         .then((result) => {
+          // webextension-polyfill resolves [content, encoding]; native Chromium
+          // browser.devtools.network.Request.getContent() resolves { content, encoding }.
           const [content, encoding] =
-            Array.isArray(result) ? result : [result, ''];
+            Array.isArray(result) ? [result[0], result[1] || '']
+            : result && typeof result === 'object' && 'content' in result ?
+              [result.content, result.encoding || '']
+            : [result, ''];
           handleContent(content, encoding);
         })
         .catch(() => {

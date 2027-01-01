@@ -151,6 +151,21 @@ test('DevTools forwards live inventory hints and discards stale HTTP work', asyn
   await Promise.resolve();
   assert.equal(delivered.length, 4);
 
+  // Native Chromium globalThis.browser.devtools.network.Request.getContent()
+  // resolves to { content, encoding } rather than a [content, encoding] tuple.
+  requestFinished({
+    request: { url: 'https://en7.forgeofempires.com/game/json' },
+    getContent(...args) {
+      if (args.length) throw Error('Expected at most 0 arguments');
+      return Promise.resolve({ content: '[{"native":true}]', encoding: '' });
+    },
+  });
+  await Promise.resolve();
+  assert.equal(delivered.length, 5);
+  assert.equal(typeof delivered[4].body, 'string');
+  assert.equal(delivered[4].body, '[{"native":true}]');
+  assert.equal(delivered[4].encoding, '');
+
   // Non-throwing callback-only getContent(cb) bindings still deliver once.
   let quietCbCalls = 0;
   requestFinished({
@@ -163,6 +178,6 @@ test('DevTools forwards live inventory hints and discards stale HTTP work', asyn
     },
   });
   assert.equal(quietCbCalls, 1);
-  assert.equal(delivered.length, 5);
-  assert.equal(delivered[4].body, '{"quiet":true}');
+  assert.equal(delivered.length, 6);
+  assert.equal(delivered[5].body, '{"quiet":true}');
 });

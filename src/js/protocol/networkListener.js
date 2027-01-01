@@ -146,6 +146,13 @@ const {
  */
 function safeProcessContent(request, processContent) {
   if (!request || typeof request.getContent !== 'function') return;
+  const unpackContentResult = (result) => {
+    if (Array.isArray(result)) return [result[0], result[1] || ''];
+    if (result && typeof result === 'object' && 'content' in result) {
+      return [result.content, result.encoding || ''];
+    }
+    return [result, ''];
+  };
   try {
     let called = false;
     const safeProcess = (content, encoding) => {
@@ -170,7 +177,7 @@ function safeProcessContent(request, processContent) {
               if (p && typeof p.then === 'function') {
                 p.then((res) => {
                   const [retryContent, retryEncoding] =
-                    Array.isArray(res) ? res : [res, ''];
+                    unpackContentResult(res);
                   if (retryContent) {
                     called = true;
                     processContent(retryContent, retryEncoding);
@@ -200,8 +207,8 @@ function safeProcessContent(request, processContent) {
     if (res && typeof res.then === 'function') {
       res
         .then((args) => {
-          if (Array.isArray(args)) safeProcess(args[0], args[1]);
-          else safeProcess(args, '');
+          const [content, encoding] = unpackContentResult(args);
+          safeProcess(content, encoding);
         })
         .catch((err) => {
           logger?.error('getContent promise error', err);
