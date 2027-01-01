@@ -8,6 +8,19 @@
 const { resolveDate } = require('../utils/date.js');
 const { incidentState } = require('../state/CityDomainState.js');
 
+const safeRequire = (loader) => {
+  try {
+    return loader();
+  } catch {
+    return null;
+  }
+};
+
+const showOptionsMod = safeRequire(() => require('../state/showOptions.mjs'));
+const defaultShowOptions = showOptionsMod?.showOptions || showOptionsMod;
+const defaultCollapse = safeRequire(() => require('../fn/collapse.mjs'));
+const i18nMod = safeRequire(() => require('../utils/i18n.js'));
+
 let logger = null;
 try {
   const { createLogger } = require('../utils/logger.js');
@@ -141,78 +154,100 @@ function fShowIncidents(incidentsTarget = null, context = {}) {
     : null);
 
   const opts =
-    context.showOptions ||
-    (typeof window !== 'undefined' ? window.showOptions : null);
+    context.showOptions ??
+    (typeof window !== 'undefined' ? window.showOptions : null) ??
+    defaultShowOptions;
   const rewardsList =
     context.hiddenRewards ||
     (typeof window !== 'undefined' ? window.hiddenRewards : []);
   const isCollapsed =
     context.collapseIncidents ??
-    (typeof window !== 'undefined' ? window.collapseIncidents : true);
+    (typeof window !== 'undefined' && window.collapseIncidents !== undefined ?
+      window.collapseIncidents
+    : undefined) ??
+    (defaultCollapse?.collapseIncidents !== undefined ?
+      Boolean(defaultCollapse.collapseIncidents)
+    : true);
   const onToggleCollapse =
-    context.fCollapseIncidents ||
-    (typeof window !== 'undefined' ? window.fCollapseIncidents : null);
+    context.fCollapseIncidents ??
+    (typeof window !== 'undefined' ? window.fCollapseIncidents : null) ??
+    defaultCollapse?.fCollapseIncidents ??
+    null;
+
+  if (!targetIncidents) return;
+
+  if (!opts || !opts.showIncidents || !rewardsList || !rewardsList.length) {
+    targetIncidents.innerHTML = '';
+    return;
+  }
 
   let rewards = 0;
   let type = '';
   let textCurrent = '';
   let textComing = '';
 
-  if (opts && opts.showIncidents && rewardsList && rewardsList.length) {
-    const nowSec = Date.now() / 1000;
-    for (let j = 0; j < rewardsList.length; j++) {
-      const incident = rewardsList[j];
-      if (!incident || !incident.position) continue;
-      if (incident.position.context === 'guildExpedition') continue;
+  const nowSec = Date.now() / 1000;
+  for (let j = 0; j < rewardsList.length; j++) {
+    const incident = rewardsList[j];
+    if (!incident || !incident.position) continue;
+    if (incident.position.context === 'guildExpedition') continue;
 
-      const incidentName = fIncidentName(incident.type);
-      if (incidentName.type === '?') {
-        logger?.debug('Unknown incident:', incident);
-      }
+    const startDate = resolveDate(incident.startTime);
+    const finishDate = resolveDate(incident.expireTime);
+    const start = startDate ? startDate.getTime() / 1000 - nowSec : -1;
+    const finish = finishDate ? finishDate.getTime() / 1000 - nowSec : null;
 
-      const startDate = resolveDate(incident.startTime);
-      const finishDate = resolveDate(incident.expireTime);
-      const start = startDate ? startDate.getTime() / 1000 - nowSec : -nowSec;
-      const finish = finishDate ? finishDate.getTime() / 1000 - nowSec : 0;
-      const diff = Math.abs(start < 0 ? start : finish);
+    if (finish !== null && finish <= 0) continue;
 
-      const hours = Math.floor(diff / 3600) % 24;
-      const minutes = Math.floor(diff / 60) % 60;
-      const seconds = Math.floor(diff) % 60;
-      const diffText = `${hours}:${minutes}:${seconds}`;
-
-      if (start < 0) {
-        rewards++;
-        type += incidentName.type;
-        textCurrent += `${incidentName.text} for ${diffText}<br>`;
-      } else {
-        textComing += `${incidentName.text} in ${diffText}<br>`;
-      }
+    const incidentName = fIncidentName(incident.type);
+    if (incidentName.type === '?') {
+      logger?.debug('Unknown incident:', incident);
     }
 
-    if (!targetIncidents) return;
+    // Active incidents count down to expireTime; upcoming ones count down to startTime.
+    const diff = Math.max(0, start < 0 ? (finish ?? 0) : start);
+    const hours = Math.floor(diff / 3600);
+    const minutes = String(Math.floor(diff / 60) % 60).padStart(2, '0');
+    const seconds = String(Math.floor(diff) % 60).padStart(2, '0');
+    const diffText = `${hours}:${minutes}:${seconds}`;
 
-    if (rewards) {
-      const tooltipHTML = buildIncidentTooltip(textCurrent, textComing);
-      targetIncidents.innerHTML = buildIncidentMarkup({
-        type,
-        tooltipHTML,
-        isCollapsed,
-      });
+    if (start < 0) {
+      rewards++;
+      type += incidentName.type;
+      textCurrent += `${incidentName.text} for ${diffText}<br>`;
+    } else {
+      textComing += `${incidentName.text} in ${diffText}<br>`;
+    }
+  }
 
-      if (typeof document !== 'undefined') {
-        const iconEl = document.getElementById('incidentsicon');
-        if (
-          iconEl &&
-          onToggleCollapse &&
-          typeof iconEl.addEventListener === 'function'
-        ) {
+  if (rewards) {
+    const tooltipHTML = buildIncidentTooltip(textCurrent, textComing);
+    targetIncidents.innerHTML = buildIncidentMarkup({
+      type,
+      tooltipHTML,
+      isCollapsed,
+    });
+
+    if (typeof document !== 'undefined') {
+      const iconEl = document.getElementById('incidentsicon');
+      const labelEl = document.getElementById('incidentsTextLabel');
+      if (onToggleCollapse) {
+        if (iconEl && typeof iconEl.addEventListener === 'function') {
           iconEl.addEventListener('click', onToggleCollapse);
         }
+        if (labelEl && typeof labelEl.addEventListener === 'function') {
+          labelEl.addEventListener('click', (e) => {
+            if (e?.target?.closest?.('#incidentsicon')) return;
+            onToggleCollapse();
+          });
+        }
       }
-    } else {
-      targetIncidents.innerHTML = '';
     }
+    if (typeof i18nMod?.translateContainer === 'function') {
+      i18nMod.translateContainer(targetIncidents);
+    }
+  } else {
+    targetIncidents.innerHTML = '';
   }
 }
 
@@ -248,16 +283,8 @@ function bindIncidentPanels(
   } = {},
 ) {
   if (!state || typeof state.subscribe !== 'function') return () => {};
-  return state.subscribe((snapshot, channel) => {
-    if (
-      channel !== 'incidents' &&
-      channel !== 'serverTime' &&
-      channel !== 'all'
-    ) {
-      return;
-    }
+  const renderFromSnapshot = (snapshot) => {
     if (typeof renderer !== 'function') return;
-
     const incidents = snapshot.getIncidents?.() || [];
     const serverTime = snapshot.getServerTime?.() || 0;
 
@@ -269,10 +296,33 @@ function bindIncidentPanels(
       serverTime,
       showOptions:
         typeof showOptions === 'function' ? showOptions() : showOptions,
-      collapseIncidents,
+      collapseIncidents:
+        typeof collapseIncidents === 'function' ? collapseIncidents() : (
+          collapseIncidents
+        ),
       fCollapseIncidents,
     });
+  };
+
+  const unsubscribeState = state.subscribe((snapshot, channel) => {
+    if (
+      channel !== 'incidents' &&
+      channel !== 'serverTime' &&
+      channel !== 'all'
+    ) {
+      return;
+    }
+    renderFromSnapshot(snapshot);
   });
+
+  const onOptionsUpdated = () => renderFromSnapshot(state);
+  const win = typeof window !== 'undefined' ? window : null;
+  win?.addEventListener?.('foe_options_updated', onOptionsUpdated);
+
+  return () => {
+    unsubscribeState();
+    win?.removeEventListener?.('foe_options_updated', onOptionsUpdated);
+  };
 }
 
 module.exports = {

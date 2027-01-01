@@ -1,5 +1,31 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Fix Incidents panel rendering, collapse wiring, and countdown math
+
+Live inspection of an active `FoE-Info (DEV)` panel confirmed
+`HiddenRewardService.getOverview` was received and handled (`5` rewards, `3`
+active, `showIncidents: true`) while `#incidents` remained completely empty.
+Root causes fixed in `src/js/ui/incidentsPanel.js`:
+
+- **Missing live `showOptions` & `collapse` defaults:** `index.mjs` invokes
+  `initializeUIBindings()` with no arguments, leaving `showOptions`,
+  `collapseIncidents`, and `fCollapseIncidents` as `null` in
+  `bindIncidentPanels`. `fShowIncidents` only fell back to `window.showOptions`
+  (never set), causing the `opts && opts.showIncidents` gate to fail on every
+  update. `incidentsPanel.js` now resolves live `state/showOptions.mjs` and
+  `fn/collapse.mjs` defaults when not injected, re-renders on
+  `foe_options_updated`, wires `#incidentsTextLabel` alongside `#incidentsicon`,
+  and translates rendered markup via `translateContainer`.
+- **Inverted countdown & expired incidents:** Active incidents previously
+  counted elapsed time since `startTime` instead of remaining time until
+  `expireTime`, upcoming incidents counted to `expireTime` instead of
+  `startTime`, and expired incidents (`expireTime <= now`) were never skipped.
+  Expired entries are now filtered out and countdowns use `expireTime` (active)
+  or `startTime` (upcoming) with `H:MM:SS` zero-padding and no 24-hour modulo
+  wrap.
+- **Stale cleanup:** `#incidents` now clears when `hiddenRewards` becomes empty
+  or `showIncidents` is turned off.
+
 ## 2027-01-01 · Panel memory profile and `storageCache` metadata exclusion
 
 Read-only V8 heap snapshot and storage profiling on an active `FoE-Info (DEV)`

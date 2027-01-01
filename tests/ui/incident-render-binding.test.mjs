@@ -48,4 +48,35 @@ test('incidentRenderBinding Suite', async (t) => {
       assert.equal(calls.length, 3);
     },
   );
+
+  await t.test(
+    'bindIncidentPanels with default options renders live incidents into target container',
+    () => {
+      const store = new IncidentState();
+      const mockTarget = { id: 'incidents', innerHTML: '' };
+      const nowSec = Math.floor(Date.now() / 1000);
+
+      // Mirrors initializeUIBindings() calling bindIncidentPanels(undefined, undefined)
+      const unsubscribe = bindIncidentPanels(store, {
+        targetEl: mockTarget,
+      });
+      try {
+        store.setIncidents([
+          {
+            type: 'incident_fallen_tree_1x1',
+            position: { context: 'cityRoadSmall' },
+            startTime: nowSec - 120,
+            expireTime: nowSec + 1800,
+          },
+        ]);
+        assert.ok(
+          mockTarget.innerHTML.includes('id="incidentsTip"'),
+          'default binding must render incidents without requiring window.showOptions',
+        );
+        assert.ok(mockTarget.innerHTML.includes('Fallen Tree'));
+      } finally {
+        unsubscribe();
+      }
+    },
+  );
 });
