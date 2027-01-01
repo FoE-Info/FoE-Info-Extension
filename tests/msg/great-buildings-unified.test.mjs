@@ -27,6 +27,64 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
     reset();
   });
 
+  await t.test(
+    'identifies a locked own Arc from rewarded places, not contributor count',
+    async () => {
+      const { evaluateGbDonationPlaces } =
+        await import('../../src/js/ui/gbDonationPanel.js');
+      const { getGreatBuildingTier } =
+        await import('../../src/js/calc/GreatBuildingCalculator.js');
+      const selected = {};
+      const rewards = [4700, 2350, 783, 196, 39, 7, 2];
+      const rankings = rewards.map((strategy_point_amount, i) => ({
+        rank: i + 1,
+        reward: { strategy_point_amount },
+      }));
+      registerGreatBuilding(
+        {
+          id: 132,
+          level: 131,
+          max_level: 131,
+          total: 53837,
+          current: 0,
+          name: 'The Arc',
+        },
+        0,
+      );
+      greatBuildingsService.syncRankingPayload(
+        { responseData: rankings },
+        { entityId: 132, playerId: 0 },
+        131,
+        selected,
+      );
+      assert.equal(getGreatBuildingTier(selected), 'gold');
+      const result = evaluateGbDonationPlaces({
+        GBselected: selected,
+        GBrewards: rewards,
+        Top: [],
+        currentPercent: 120,
+        PlayerName: 'owner',
+        MyInfo: { name: 'owner', id: 1 },
+        City: { ArcBonus: 92, ArcBonusGold: 20, ResearchGoldBonus: 7 },
+        isGbLocked: true,
+        isPlacePassableFn: () => true,
+      });
+      assert.match(result.olddonationHTML, /1\.2: 5640FP/);
+      assert.match(result.olddonationHTML, /42557FP/);
+      assert.match(result.olddonationHTML, /BE<\/span>: 5640FP/);
+      const copperRows = rankings.map((row) =>
+        row.rank <= 5 ? row : { rank: row.rank, forge_points: 1 },
+      );
+      greatBuildingsService.syncRankingPayload(
+        { responseData: { rankings: copperRows } },
+        { entityId: 133, playerId: 0 },
+        10,
+        selected,
+      );
+      assert.equal(selected.currentTier, undefined);
+    },
+  );
+
   await t.test('keeps tiers separate across own and foreign city IDs', () => {
     for (const [id, from, to] of [
       [777, 0, 1001],

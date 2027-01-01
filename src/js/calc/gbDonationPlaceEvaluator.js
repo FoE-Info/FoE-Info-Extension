@@ -69,6 +69,12 @@ function getSafe(params = {}) {
 
     donateSuggest[i] = new BN(suggested);
     rem = rem.minus(donateSuggest[i]);
+    // A full-rate request cannot be posted after the level would close.
+    if (rem.isNegative()) {
+      donateSuggest[i] = new BN(0);
+      safe[i] = false;
+      continue;
+    }
     safe[i] = rem.lte(donateSuggest[i].minus(new BN(Top[i + 1] || 0)));
   }
 

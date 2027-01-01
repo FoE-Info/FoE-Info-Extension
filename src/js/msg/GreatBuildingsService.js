@@ -8,6 +8,7 @@ try {
 const {
   calculateArcReward,
   getGreatBuildingTier,
+  hasKnownGreatBuildingTier,
 } = require('../calc/GreatBuildingCalculator.js');
 const GreatBuildingRegistry = require('../state/GreatBuildingRegistry.js');
 const { inventoryService } = require('./InventoryService.js');
@@ -243,6 +244,21 @@ function syncRankingPayload(
   // Live response fields take precedence over the registry's city snapshot.
   if (msg?.responseData && !Array.isArray(msg.responseData)) {
     GbDonationService.syncGbSelected(target, msg.responseData);
+  }
+
+  // Own-city snapshots may omit currentTier. Copper can have more than five
+  // contributors, but only Gold awards FP at ranks six and seven.
+  const liveRankings = msg?.responseData?.rankings ?? msg?.responseData ?? msg;
+  if (
+    !hasKnownGreatBuildingTier(target) &&
+    Array.isArray(liveRankings) &&
+    liveRankings.some(
+      (row) =>
+        (Number(row?.rank) === 6 || Number(row?.rank) === 7) &&
+        row.reward?.strategy_point_amount > 0,
+    )
+  ) {
+    target.currentTier = { value: 'gold' };
   }
 
   if (

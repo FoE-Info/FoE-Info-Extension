@@ -36,8 +36,11 @@ FoE-Info is a passive Chrome Manifest V3 extension for [Forge of Empires](https:
 5. Click the tools icon in the panel header to change options
 
 Great Building cards show Copper or Gold and apply the corresponding Arc bonus
-to rewards. When tier data is missing, Copper is assumed and labeled as such.
-Copper buildings have five reward places; Gold buildings have seven.
+to rewards. Copper buildings have five reward places and Gold buildings have seven.
+When the tier is missing, an FP reward at rank six or seven identifies Gold.
+Otherwise the card shows Copper (assumed). Extra contributors alone do not
+identify the tier. Donation copy text omits positions once the full suggested
+amount would exceed the FP remaining for the level.
 For other players' Gold buildings, unlocked research contribution boosts are
 added to the Gold Arc bonus when research progress and metadata are available.
 The City Overview displays this combined Gold bonus.

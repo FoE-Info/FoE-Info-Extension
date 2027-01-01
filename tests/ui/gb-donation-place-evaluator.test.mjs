@@ -130,10 +130,30 @@ test('gbDonationPlaceEvaluator Suite', async (t) => {
     assert.match(result.newdonationHTML, /7th/);
   });
 
+  await t.test(
+    'omits copy positions that exceed the remaining level cost',
+    () => {
+      const params = {
+        GBrewards: [286, 143, 48, 12, 2],
+        currentPercent: 190,
+        remaining: 76,
+      };
+      const over = getSafe(params);
+      assert.equal(getDonations(over), '');
+      assert.equal(getDonations_new(1, over.safe, over.donateSuggest), '');
+      const exact = getSafe({ ...params, remaining: 543 });
+      assert.equal(
+        getDonations_new(1, exact.safe, exact.donateSuggest).trim(),
+        'P1(543)',
+      );
+      assert.doesNotMatch(getDonations(exact), /P2/);
+    },
+  );
+
   await t.test('evaluates the sixth gold reward place', () => {
     const result = evaluateGbDonationPlaces({
-      GBselected: { currentTier: { value: 'gold' }, total: 80, current: 0 },
-      Top: [100, 100, 100, 100, 100, 0, 0, 0],
+      GBselected: { currentTier: { value: 'gold' }, total: 108, current: 0 },
+      Top: [110, 110, 110, 110, 110, 0, 0, 0],
       GBrewards: [100, 90, 80, 70, 60, 50, 40],
       currentPercent: 120,
       City: { ArcBonusGold: 18 },
