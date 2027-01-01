@@ -187,7 +187,11 @@ test('BoostService City Ingestion Suite', async (t) => {
     () => {
       const target = { ResearchGoldBonus: 16 };
       applyBoostsToCity(
-        { responseData: [{ type: 'contribution_boost_gold', value: 25, origin: 'event' }] },
+        {
+          responseData: [
+            { type: 'contribution_boost_gold', value: 25, origin: 'event' },
+          ],
+        },
         target,
       );
       assert.equal(target.ResearchGoldBonus, 16);

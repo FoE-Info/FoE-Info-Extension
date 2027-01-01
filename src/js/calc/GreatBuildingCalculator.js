@@ -17,33 +17,31 @@ try {
   logger = createLogger('GBCalc');
 } catch {}
 
+function tierValue(tier) {
+  return tier?.value ?? tier;
+}
+
 function getGreatBuildingTier(building) {
-  const tier = building?.currentTier?.value ?? building?.currentTier;
+  const tier = tierValue(building?.currentTier);
   return tier === 'gold' ? 'gold' : 'copper';
 }
 
 function hasKnownGreatBuildingTier(building) {
-  const tier = building?.currentTier?.value ?? building?.currentTier;
+  const tier = tierValue(building?.currentTier);
   return tier === 'copper' || tier === 'gold';
 }
 
 function metadataSupportsGoldTier(metadata) {
-  const maxTier =
-    metadata?.maxTier?.value ??
-    metadata?.maxTier ??
-    metadata?.tier?.value ??
-    metadata?.tier;
+  const maxTier = tierValue(metadata?.maxTier ?? metadata?.tier);
   if (maxTier === 'gold') return true;
   return (
     Array.isArray(metadata?.bonuses) &&
-    metadata.bonuses.some(
-      (tierBlock) => (tierBlock?.tier?.value ?? tierBlock?.tier) === 'gold',
-    )
+    metadata.bonuses.some((tierBlock) => tierValue(tierBlock?.tier) === 'gold')
   );
 }
 
 function resolveGreatBuildingTier(building, metadata) {
-  const explicitTier = building?.currentTier?.value ?? building?.currentTier;
+  const explicitTier = tierValue(building?.currentTier);
   if (explicitTier === 'copper' || explicitTier === 'gold') {
     return explicitTier;
   }
