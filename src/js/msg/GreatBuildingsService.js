@@ -177,8 +177,17 @@ function syncRankingPayload(
   }
 
   let cached = registry.getGreatBuilding(pId, eId);
-  if (!cached && pId === 0 && myId) {
-    cached = registry.getGreatBuilding(myId, eId);
+  // City snapshots use owner 0 while the overview uses our actual player ID.
+  // Only borrow the tier from an exact match: registry lookups can fall back
+  // to an unrelated city with the same entity ID.
+  if (pId === 0 && myId && eId) {
+    const overview = registry.getGreatBuilding(myId, eId);
+    if (overview?.player_id == myId && overview.id == eId) {
+      if (!cached || cached.player_id != 0) cached = overview;
+      else if (hasKnownGreatBuildingTier(overview)) {
+        cached = { ...cached, currentTier: overview.currentTier };
+      }
+    }
   }
   if (!cached && eId) {
     cached = registry.getGreatBuilding(null, eId);
@@ -203,8 +212,12 @@ function syncRankingPayload(
 
   if (cached) {
     if (pId === 0) {
-      if (!cached.player && myId) cached.player = myId;
-      if (!cached.player_name && myName) cached.player_name = myName;
+      cached = {
+        ...cached,
+        player: cached.player || myId,
+        player_id: cached.player_id || myId,
+        player_name: cached.player_name || myName,
+      };
     }
     GbDonationService.syncGbSelected(target, cached);
     if (extractedLevel !== undefined && !Number.isNaN(extractedLevel)) {

@@ -28,6 +28,77 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
   });
 
   await t.test(
+    'own rankings keep the overview tier when city snapshots omit it',
+    async () => {
+      const { MessageDispatcher } =
+        await import('../../src/js/protocol/MessageDispatcher.js');
+      const dispatcher = new MessageDispatcher();
+      const selected = {};
+      const options = {
+        MyInfo: { id: 42, name: 'owner' },
+        GBselected: selected,
+        otherPlayerServiceUpdateActions: () => {},
+      };
+      otherPlayerService.register(dispatcher, options);
+      greatBuildingsService.register(dispatcher, options);
+      const buildings = [
+        {
+          entity_id: 11,
+          level: 36,
+          city_entity_id: 'X_ProgressiveEra_Landmark2',
+          currentTier: { value: 'copper' },
+        },
+        {
+          entity_id: 12,
+          level: 131,
+          city_entity_id: 'X_FutureEra_Landmark1',
+          currentTier: { value: 'gold' },
+        },
+      ].map((b) => ({ ...b, player: { player_id: 42 } }));
+      for (const b of buildings) {
+        registerGreatBuilding(
+          {
+            id: b.entity_id,
+            level: b.level,
+            state: {
+              invested_forge_points: 415,
+              forge_points_for_level_up: 1638,
+            },
+          },
+          0,
+        );
+      }
+      await dispatcher.dispatchSingle({
+        requestClass: 'GreatBuildingsService',
+        requestMethod: 'getOtherPlayerOverview',
+        responseData: buildings,
+      });
+      for (const b of [buildings[0], buildings[1], buildings[0]]) {
+        await dispatcher.dispatchSingle({
+          requestClass: 'OtherPlayerService',
+          requestMethod: 'getOtherPlayerCityMapEntity',
+          responseData: {
+            id: b.entity_id,
+            player_id: 42,
+            cityentity_id: b.city_entity_id,
+            level: b.level,
+            type: 'greatbuilding',
+          },
+        });
+        await dispatcher.dispatchSingle({
+          requestClass: 'GreatBuildingsService',
+          requestMethod: 'getConstructionRanking',
+          requestData: [b.entity_id, 0, b.level],
+          responseData: [{ rank: 1, reward: { strategy_point_amount: 286 } }],
+        });
+        assert.deepEqual(selected.currentTier, b.currentTier);
+        assert.equal(selected.current, 415);
+        assert.equal(selected.player, 42);
+      }
+    },
+  );
+
+  await t.test(
     'identifies a locked own Arc from rewarded places, not contributor count',
     async () => {
       const { evaluateGbDonationPlaces } =
