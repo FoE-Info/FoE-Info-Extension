@@ -2,7 +2,6 @@ const path = require('path');
 const webpack = require('webpack');
 const { merge } = require('webpack-merge');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
-const CssMinimizerPlugin = require('css-minimizer-webpack-plugin');
 const TerserPlugin = require('terser-webpack-plugin');
 const CopyPlugin = require('copy-webpack-plugin');
 const common = require('./webpack.common.js');
@@ -75,6 +74,7 @@ module.exports = (env = {}, argv = {}) => {
               loader: 'sass-loader',
               options: {
                 sassOptions: {
+                  style: isProdMode ? 'compressed' : 'expanded',
                   quietDeps: true,
                   silenceDeprecations: [
                     'color-functions',
@@ -129,7 +129,6 @@ module.exports = (env = {}, argv = {}) => {
           },
           extractComments: false,
         }),
-        new CssMinimizerPlugin(),
       ],
     };
   }
