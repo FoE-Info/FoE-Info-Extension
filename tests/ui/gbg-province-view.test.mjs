@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { GuildBattlegroundState } from '../../src/js/state/GuildDomainState.js';
 import {
   buildBuildingCostsTableHTML,
   buildLeaderboardHTML,
@@ -129,34 +128,28 @@ describe('gbgProvinceView Suite', () => {
   });
 
   describe('Target Generator Rendering', () => {
-    it('shows Copy first, Post after successful copy, and Copy again after a marker change', async () => {
-      const state = new GuildBattlegroundState();
+    it('keeps Copy visible after clicking Copy and does not render a Post button on Target Generator', () => {
+      let copyCalls = 0;
       const targetGenerator = createMockElement('targetsGBG');
-      const render = (copyResult = true) =>
-        renderTargetGeneratorCard({
-          targetGenerator,
-          targetsHTML:
-            '<button id="targetCopyID">Copy</button><button id="targetGenPostID">Post</button>',
-          textProvinceUnlocked: 'A1S',
-          collapse: { collapseTargetGen: false },
-          state,
-          targetCopy: async () => copyResult,
-        });
-      render();
+      renderTargetGeneratorCard({
+        targetGenerator,
+        targetsHTML: '<button id="targetCopyID">Copy</button>',
+        textProvinceUnlocked: 'A1S',
+        collapse: { collapseTargetGen: false },
+        targetCopy: () => {
+          copyCalls++;
+          return true;
+        },
+      });
       const copy = doc.getElementById('targetCopyID');
-      const post = doc.getElementById('targetGenPostID');
       assert.equal(copy.style.display, 'block');
-      assert.equal(post.style.display, 'none');
-      await copy.listeners.click[0]();
-      assert.equal(copy.style.display, 'none');
-      assert.equal(post.style.display, 'block');
-      state.setTargets({ signalChanged: true });
-      render(false);
+      copy.click();
+      assert.equal(copyCalls, 1);
       assert.equal(copy.style.display, 'block');
-      assert.equal(post.style.display, 'none');
-      await copy.listeners.click.at(-1)();
-      assert.equal(state.isTargetCopied(), false);
-      assert.equal(post.style.display, 'none');
+      assert.equal(
+        targetGenerator.innerHTML.includes('targetGenPostID'),
+        false,
+      );
     });
     it('buildTargetGeneratorMarkup correctly combines unlocked and locked target strings', () => {
       const markup = buildTargetGeneratorMarkup({
@@ -169,16 +162,15 @@ describe('gbgProvinceView Suite', () => {
       assert.ok(markup.includes('class="collapse show"'));
     });
 
-    it('renderTargetGeneratorCard mounts into container and binds click listeners', () => {
+    it('renderTargetGeneratorCard mounts into container and binds copy and collapse listeners', () => {
       let copyClicked = false;
-      let postClicked = false;
       let collapseClicked = false;
       const targetGenerator = createMockElement('targetsGBG');
 
       renderTargetGeneratorCard({
         targetGenerator,
         targetsHTML:
-          '<button id="targetCopyID">Copy</button><button id="targetGenPostID">Post</button><p id="targetGenLabel">GBG Target Generator:</p>',
+          '<button id="targetCopyID">Copy</button><p id="targetGenLabel">GBG Target Generator:</p>',
         textProvinceUnlocked: 'A1S (20%)',
         textProvinceLocked: '',
         collapse: {
@@ -190,23 +182,16 @@ describe('gbgProvinceView Suite', () => {
         targetCopy: () => {
           copyClicked = true;
         },
-        targetPost: () => {
-          postClicked = true;
-        },
       });
 
       assert.ok(targetGenerator.innerHTML.includes('A1S (20%)'));
       const copyBtn = doc.getElementById('targetCopyID');
-      const postBtn = doc.getElementById('targetGenPostID');
       const icon = doc.getElementById('targetGenicon');
       assert.ok(copyBtn);
-      assert.ok(postBtn);
       assert.ok(icon);
       copyBtn.click();
-      postBtn.click();
       icon.click();
       assert.equal(copyClicked, true);
-      assert.equal(postClicked, true);
       assert.equal(collapseClicked, true);
     });
 
@@ -310,14 +295,17 @@ describe('gbgProvinceView Suite', () => {
       assert.equal(textProvinceLocked, '');
     });
 
-    it('renderTargetGeneratorPanel mounts the card into #targetsGBG and wires copy, post, and collapse listeners', () => {
+    it('renderTargetGeneratorPanel mounts Copy-only card into #targetsGBG even when Discord webhook is configured', () => {
       let copyClicked = false;
-      let postClicked = false;
       let collapseClicked = false;
+      let postRendered = false;
 
       const element = {
         close: () => '<button id="targetClose">x</button>',
-        post: () => '<button id="targetGenPostID">Post</button>',
+        post: () => {
+          postRendered = true;
+          return '<button id="targetGenPostID">Post</button>';
+        },
         copy: () => '<button id="targetCopyID">Copy</button>',
         icon: () => '<span id="targetGenicon">[-]</span>',
       };
@@ -346,22 +334,25 @@ describe('gbgProvinceView Suite', () => {
         post_webstore: { postTargetGenToDiscord: () => {} },
         targetCopy: () => {
           copyClicked = true;
-        },
-        targetPost: () => {
-          postClicked = true;
+          return true;
         },
       });
 
       const targetGenerator = doc.getElementById('targetsGBG');
       assert.ok(targetGenerator.innerHTML.includes('id="targetGenLabel"'));
       assert.ok(targetGenerator.innerHTML.includes('A1S HOLD'));
+      assert.equal(postRendered, false);
+      assert.equal(
+        targetGenerator.innerHTML.includes('targetGenPostID'),
+        false,
+      );
 
-      doc.getElementById('targetCopyID').click();
-      doc.getElementById('targetGenPostID').click();
+      const copyBtn = doc.getElementById('targetCopyID');
+      copyBtn.click();
       doc.getElementById('targetGenicon').click();
 
       assert.equal(copyClicked, true);
-      assert.equal(postClicked, true);
+      assert.equal(copyBtn.style.display, 'block');
       assert.equal(collapseClicked, true);
     });
   });

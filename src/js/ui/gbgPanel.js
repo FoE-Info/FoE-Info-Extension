@@ -835,7 +835,6 @@ function buildTargetParams(payload = {}) {
     url,
     post_webstore,
     targetCopy,
-    targetPost: post_webstore?.postTargetGenToDiscord,
     Tooltip: resolveTooltip(),
     guildBattlegroundState,
     map: payload.map,

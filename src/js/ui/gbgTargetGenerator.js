@@ -32,11 +32,6 @@ try {
   collapse = require('../fn/collapse.mjs');
 } catch {}
 
-let post_webstore = {};
-try {
-  post_webstore = require('../fn/post.js');
-} catch {}
-
 let guildBattlegroundState = null;
 try {
   ({ guildBattlegroundState } = require('../state/GuildDomainState.js'));
@@ -187,45 +182,14 @@ function targetCopy(copyToClipboard) {
 
 function bindTargetGeneratorEvents({
   onTargetCopy = null,
-  onTargetPost = null,
-  post_webstore: depPost = post_webstore,
   collapse: depCollapse = collapse,
   Tooltip = null,
-  state = guildBattlegroundState,
 } = {}) {
   if (typeof document === 'undefined') return;
 
   const copyBtn = document.getElementById('targetCopyID');
-  const postBtn = document.getElementById('targetGenPostID');
   if (copyBtn && typeof onTargetCopy === 'function') {
-    copyBtn.addEventListener('click', async (event) => {
-      const targetSnapshot = state?.getTargets?.();
-      try {
-        const copied = await onTargetCopy(event);
-        if (
-          copied === false ||
-          document.getElementById('targetCopyID') !== copyBtn ||
-          (targetSnapshot && state?.getTargets?.() !== targetSnapshot)
-        )
-          return;
-        state?.setTargetCopied?.(true);
-        if (postBtn) {
-          copyBtn.style.display = 'none';
-          postBtn.style.display =
-            depCollapse.collapseTargetGen ? 'none' : 'block';
-        }
-      } catch {}
-    });
-  }
-  const postHandler =
-    typeof onTargetPost === 'function' ? onTargetPost
-    : typeof depPost?.postTargetGenToDiscord === 'function' ?
-      depPost.postTargetGenToDiscord
-    : typeof depPost?.postTargetsToDiscord === 'function' ?
-      depPost.postTargetsToDiscord
-    : null;
-  if (postBtn && postHandler) {
-    postBtn.addEventListener('click', postHandler);
+    copyBtn.addEventListener('click', (event) => onTargetCopy(event));
   }
 
   const labelEl = document.getElementById('targetGenLabel');
@@ -289,10 +253,7 @@ function renderTargetGeneratorCard({
   textProvinceLocked = '',
   collapse: depCollapse = collapse,
   targetCopy: onTargetCopy = null,
-  targetPost: onTargetPost = null,
   Tooltip = null,
-  post_webstore: depPost = post_webstore,
-  state = guildBattlegroundState,
 } = {}) {
   if (textProvinceUnlocked || textProvinceLocked) {
     const markup = buildTargetGeneratorMarkup({
@@ -304,23 +265,12 @@ function renderTargetGeneratorCard({
     if (targetGenerator) targetGenerator.innerHTML = markup;
     bindTargetGeneratorEvents({
       onTargetCopy,
-      onTargetPost,
-      post_webstore: depPost,
       collapse: depCollapse,
       Tooltip,
-      state,
     });
-    const copied = state?.isTargetCopied?.() === true;
-    const postBtn = document.getElementById('targetGenPostID');
     const copyBtn = document.getElementById('targetCopyID');
-    if (postBtn)
-      postBtn.style.display =
-        copied && !depCollapse.collapseTargetGen ? 'block' : 'none';
     if (copyBtn)
-      copyBtn.style.display =
-        (!postBtn || !copied) && !depCollapse.collapseTargetGen ?
-          'block'
-        : 'none';
+      copyBtn.style.display = depCollapse.collapseTargetGen ? 'none' : 'block';
     return markup;
   }
   if (targetGenerator) targetGenerator.innerHTML = '';
@@ -343,11 +293,7 @@ function renderTargetGeneratorPanel(params = {}) {
     targetText = '',
     element: depElement = {},
     collapse: depCollapse = {},
-    helper: depHelper = {},
-    url: depUrl = {},
-    post_webstore: depPostWebstore = {},
     targetCopy: onTargetCopy = null,
-    targetPost: onTargetPost = null,
     Tooltip = null,
     formatTime = null,
   } = params;
@@ -385,19 +331,6 @@ function renderTargetGeneratorPanel(params = {}) {
   }
 
   const timerId = Math.random().toString(36).substr(2, 5);
-  const canPost =
-    depUrl?.discordTargetURL &&
-    ((typeof depHelper?.checkGBG === 'function' && depHelper.checkGBG()) ||
-      Boolean(depHelper?.MyGuildPermissions & 64));
-  const postBtnHTML =
-    canPost && typeof depElement?.post === 'function' ?
-      depElement.post(
-        'targetGenPostID',
-        'primary',
-        'right',
-        depCollapse.collapseTargetGen,
-      )
-    : '';
   const copyBtnHTML =
     typeof depElement?.copy === 'function' ?
       depElement.copy(
@@ -419,7 +352,6 @@ function renderTargetGeneratorPanel(params = {}) {
   const targetsHTML =
     `<div class="alert-${timerId} alert alert-info alert-dismissible show" role="status" aria-live="polite">` +
     (typeof depElement?.close === 'function' ? depElement.close() : '') +
-    postBtnHTML +
     copyBtnHTML +
     `<p id="targetGenLabel" role="button" tabindex="0" data-bs-toggle="collapse" data-bs-target="#targetGenCollapse" aria-expanded="${!depCollapse.collapseTargetGen}" aria-controls="targetGenCollapse" class="cursor-pointer user-select-none mb-0" style="cursor: pointer; user-select: none;">` +
     iconHTML +
@@ -460,12 +392,7 @@ function renderTargetGeneratorPanel(params = {}) {
     textProvinceLocked,
     collapse: depCollapse,
     targetCopy: onTargetCopy,
-    targetPost: onTargetPost,
     Tooltip,
-    helper: depHelper,
-    url: depUrl,
-    post_webstore: depPostWebstore,
-    state: params.guildBattlegroundState || guildBattlegroundState,
   });
 }
 

@@ -22,7 +22,6 @@ class GuildBattlegroundState {
     this.province = null;
     this.performance = null;
     this.targetMessageActive = false;
-    this.targetCopied = false;
     this.subscribers = new Set();
     this.logger = log;
   }
@@ -54,7 +53,6 @@ class GuildBattlegroundState {
   }
 
   setTargets(payload) {
-    if (payload?.signalChanged) this.targetCopied = false;
     this.targets = payload || null;
     this.notify('targets');
   }
@@ -69,14 +67,6 @@ class GuildBattlegroundState {
 
   getTargets() {
     return this.targets;
-  }
-
-  setTargetCopied(copied) {
-    this.targetCopied = Boolean(copied);
-  }
-
-  isTargetCopied() {
-    return this.targetCopied;
   }
 
   setResult(payload) {

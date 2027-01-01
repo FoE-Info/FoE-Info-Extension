@@ -45,18 +45,14 @@ test('GuildBattlegroundState - reactive publish/subscribe', async (t) => {
     assert.equal(state.getProvince(), null);
   });
 
-  await t.test(
-    'copied targets persist through timer updates and reset on marker changes or map entry',
-    () => {
-      const state = new GuildBattlegroundState();
-      assert.equal(state.isTargetCopied(), false);
-      state.setTargetCopied(true);
-      state.setTargets({ signalChanged: false });
-      assert.equal(state.isTargetCopied(), true);
-      state.setTargets({ signalChanged: true });
-      assert.equal(state.isTargetCopied(), false);
-    },
-  );
+  await t.test('tracks targetMessageActive flag explicitly', () => {
+    const state = new GuildBattlegroundState();
+    assert.equal(state.isTargetMessageActive(), false);
+    state.setTargetMessageActive(true);
+    assert.equal(state.isTargetMessageActive(), true);
+    state.setTargetMessageActive(false);
+    assert.equal(state.isTargetMessageActive(), false);
+  });
 
   await t.test('isolates and logs a throwing subscriber', () => {
     const errors = [];

@@ -104,6 +104,7 @@ function renderTargetMessage(message, gbgState, onDismiss) {
   // Delegate all DOM writes + event wiring to the bridge
   renderGbgTargetMessage({
     html: targetsHTML,
+    timerId,
     collapse,
     postTargets: canPost ? post_webstore?.postTargetsToDiscord : null,
     state: gbgState,

@@ -5,7 +5,6 @@
  * Extracted from src/js/fn/collapse.mjs.
  */
 
-import { guildBattlegroundState } from '../state/GuildDomainState.js';
 import { createToggle } from '../ui/collapseToggleRunner.js';
 import { createLogger } from '../utils/logger.js';
 import {
@@ -171,14 +170,7 @@ export const fCollapseTarget = createToggle({
 export const fCollapseTargetGen = createToggle({
   get: () => collapseTargetGen,
   set: (v) => setCollapse('collapseTargetGen', v),
-  onToggle: (collapsed, doc) => {
-    const copy = doc.getElementById('targetCopyID');
-    const post = doc.getElementById('targetGenPostID');
-    const copied = guildBattlegroundState.isTargetCopied();
-    if (copy)
-      copy.style.display = !collapsed && (!post || !copied) ? 'block' : 'none';
-    if (post) post.style.display = !collapsed && copied ? 'block' : 'none';
-  },
+  copyEls: ['targetCopyID'],
   icons: [{ iconId: 'targetGenicon', targetId: 'targetGenCollapse' }],
 });
 

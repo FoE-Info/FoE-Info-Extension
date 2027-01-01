@@ -236,6 +236,7 @@ function updateAvailableFpDisplay(fpSum) {
  */
 function renderGbgTargetMessage({
   html,
+  timerId: providedTimerId,
   collapse: collapseMod,
   postTargets,
   state: gbgState,
@@ -257,7 +258,7 @@ function renderGbgTargetMessage({
   targetsGBG.innerHTML = sanitizeHTML(html);
   translateDynamicMarkup(targetsGBG);
 
-  const timerId = Math.random().toString(36).substr(2, 5);
+  const timerId = providedTimerId || Math.random().toString(36).substr(2, 5);
 
   // Wire label click → collapse toggle
   const targetLabel = document.getElementById('targetLabel');
@@ -274,7 +275,10 @@ function renderGbgTargetMessage({
   }
 
   // Wire Bootstrap alert close
-  const alertEl = document.getElementById(`alert-${timerId}`);
+  const alertEl =
+    document.getElementById(`alert-${timerId}`) ||
+    targetsGBG.querySelector?.('.alert') ||
+    null;
   if (alertEl) {
     const handleClose = () => {
       gbgState?.setTargetMessageActive?.(false);

@@ -39,4 +39,25 @@ test('combatGbToggles unit test suite', async (t) => {
     // Toggle back
     combatToggles.fCollapseBattleground();
   });
+
+  await t.test(
+    'fCollapseTargetGen toggles targetCopyID visibility cleanly',
+    () => {
+      const prevDoc = globalThis.document;
+      const copyBtn = { style: { display: 'block' } };
+      globalThis.document = {
+        getElementById: (id) => (id === 'targetCopyID' ? copyBtn : null),
+        querySelectorAll: () => [],
+      };
+      try {
+        setCollapse('collapseTargetGen', false);
+        combatToggles.fCollapseTargetGen();
+        assert.equal(copyBtn.style.display, 'none');
+        combatToggles.fCollapseTargetGen();
+        assert.equal(copyBtn.style.display, 'block');
+      } finally {
+        globalThis.document = prevDoc;
+      }
+    },
+  );
 });

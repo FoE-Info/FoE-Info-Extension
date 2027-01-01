@@ -1,5 +1,28 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Keep GBG Target Generator Copy-only; reserve Post button for Message Center
+
+Fixed a regression introduced in `b2b1be7` where clicking `Copy`
+(`#targetCopyID`) in the GBG Target Generator hid the Copy button and swapped
+in a `Post` button (`#targetGenPostID`) directly on the generator card:
+
+- **Target Generator (`src/js/ui/gbgTargetGenerator.js`,
+  `src/js/fn/combatGbToggles.mjs`, `src/js/state/GuildDomainState.js`,
+  `src/js/ui/gbgPanel.js`):** Removed `#targetGenPostID` rendering and the
+  `Copy -> Post` swap (`targetCopied` state) from the GBG Target Generator.
+  Clicking `Copy` now copies `#targetGenText` and keeps `Copy` visible;
+  `fCollapseTargetGen` toggles `#targetCopyID` directly.
+- **Message Center Targets (`src/js/ui/renderGbgTargets.js`,
+  `src/js/ui/serviceDomBridge.js`):** The `Post` button (`#targetPostID`)
+  remains exclusively on the Message Center **GBG Targets** card rendered via
+  `ConversationService`. Also fixed a `timerId` mismatch between
+  `renderTargetMessage` and `renderGbgTargetMessage` so closing the Message
+  Center alert clears `targetMessageActive`.
+- **Regression tests:** Updated `tests/ui/gbg-province-view.test.mjs`,
+  `tests/state/guild-battleground-state.test.mjs`,
+  `tests/ui/render-gbg-targets.test.mjs`, and
+  `tests/fn/combat-gb-toggles.test.mjs`.
+
 ## 2027-01-02 · Fix Incidents panel rendering, collapse wiring, and countdown math
 
 Live inspection of an active `FoE-Info (DEV)` panel confirmed
@@ -25,6 +48,12 @@ Root causes fixed in `src/js/ui/incidentsPanel.js`:
   wrap.
 - **Stale cleanup:** `#incidents` now clears when `hiddenRewards` becomes empty
   or `showIncidents` is turned off.
+- **Live verification (`4d140d0`, Chromium 159 / Brave Origin Flatpak):**
+  Visible panel rendered `[-] Incidents: rrS` with 3 active incidents, 2
+  upcoming incidents under `Coming Soon`, and `Legend`; all 5 timers ticked
+  down by `-0:02:42` across two passive reads with 0 negative values. Hidden
+  panel with 0 active / 12 upcoming incidents kept `#incidents` empty as
+  intended.
 
 ## 2027-01-01 · Panel memory profile and `storageCache` metadata exclusion
 
