@@ -171,7 +171,7 @@ test('the first live lookup reconciles competing bodies received before it', asy
   f.check('b');
 });
 
-test('one direct definition reaches both registered handlers but publishes one entity change', async (t) => {
+test('one direct definition invokes directMetadataHandler once without synthetic double-dispatch', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const dispatcher = new MessageDispatcher();
   const direct = t.mock.fn(metadata.processMetadataData);
@@ -193,9 +193,8 @@ test('one direct definition reaches both registered handlers but publishes one e
     JSON.stringify({ id, name: 'Synthetic' }),
   );
   assert.equal(direct.mock.callCount(), 1);
-  assert.equal(entry.mock.callCount(), 1);
+  assert.equal(entry.mock.callCount(), 0);
   assert.equal(direct.mock.calls[0].arguments[1].metaHash, suffix);
-  assert.equal(entry.mock.calls[0].arguments[0].metaHash, suffix);
   assert.deepEqual(changes, [id]);
 });
 

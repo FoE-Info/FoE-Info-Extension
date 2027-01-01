@@ -158,6 +158,13 @@ Nothing here persists response candidates or initiates requests.
 The synthetic callback skips a lookup array already processed directly by
 object identity. This prevents replay across an await. Independent copies require a matching live descriptor to resolve conflicts.
 
+In `directMetadata.js`, `routeDirectMetadata` now invokes the synthetic
+`StaticDataService.getMetadata` fallback only when `directMetadataHandler` is
+absent or throws (`!handledDirect`). Direct CDN metadata responses (including
+the 2,894-entry `building_entity_lookup` list) are therefore processed once
+instead of twice, removing the `handledLookups` `WeakSet` workaround from
+`MetadataService.js`.
+
 ### Lookup lists and storage races
 
 The same matching rule applies to a building_entity_lookup array when a

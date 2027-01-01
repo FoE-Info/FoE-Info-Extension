@@ -104,7 +104,7 @@ async function routeDirectMetadata(
   }
 
   const staticKey = 'StaticDataService.getMetadata';
-  if (dispatcher.handlers.has(staticKey)) {
+  if (!handledDirect && dispatcher.handlers.has(staticKey)) {
     const staticMsg = {
       __class__: 'ServerRequest',
       requestClass: 'StaticDataService',

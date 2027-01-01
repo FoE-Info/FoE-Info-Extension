@@ -253,7 +253,6 @@ const METADATA_HANDLERS = {
 };
 
 // Only live descriptors establish ordering. Storage may describe an older session.
-const handledLookups = new WeakSet();
 const earlyBodies = new Map();
 const earlyBodyLimit = 256;
 
@@ -339,11 +338,7 @@ function processMetadataEntry(msg) {
       if (msg.requestId < lastTopLevelReqId) return;
       lastTopLevelReqId = msg.requestId;
     }
-    if (
-      msg.isDirectMetadata &&
-      (handledLookups.has(msg.responseData) ||
-        deferCityBody(msg.responseData, msg.reqUrl))
-    )
+    if (msg.isDirectMetadata && deferCityBody(msg.responseData, msg.reqUrl))
       return;
     if (Array.isArray(msg.responseData)) {
       msg.responseData.forEach((item) => processMetadataEntry(item));
@@ -476,9 +471,6 @@ function processMetadataData(data, options = {}) {
         }
       }
     }
-    // A synthetic replay after an await must not roll back a later lookup.
-    if (options.metaId === 'building_entity_lookup' && typeof data === 'object')
-      handledLookups.add(data);
     stampBodyRevision(data, options.reqUrl);
   } finally {
     if (!wasBatch) {

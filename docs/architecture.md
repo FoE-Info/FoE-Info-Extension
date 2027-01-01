@@ -87,9 +87,11 @@ The resolver and both storage hydration paths use the
 After asynchronous decoding, the resolver yields to an intervening definition
 and discards results whose lookup URL changed. It checks the selected URL and
 definition identity again before merging a batch into persistent storage.
-These guards apply to resolver downloads. Direct CDN dispatch uses
+These guards apply to resolver downloads. Direct CDN dispatch routes to `directMetadataHandler` first and falls back to a
+synthetic `StaticDataService.getMetadata` message only when no direct handler
+is registered or the direct handler throws. Direct CDN dispatch uses
 [session lookup matching](game-data.md#direct-city-response-ordering) in
-MetadataService. The direct and synthetic routes share the same candidate
+MetadataService. The direct and fallback routes share the same candidate
 buffer. Storage hydration does not establish a live revision.
 
 [Metadata persistence](game-data.md#lookup-lists-and-storage-races) uses a

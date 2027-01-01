@@ -119,7 +119,7 @@ test('routeDirectMetadata isolates handler failures through onError', async () =
   assert.equal(captured.length, 1);
 });
 
-test('routeDirectMetadata falls through to a StaticDataService handler', async () => {
+test('routeDirectMetadata falls through to a StaticDataService handler when direct handler throws', async () => {
   const dispatcher = new MessageDispatcher();
   dispatcher.registerDirectMetadata(() => {
     throw new Error('metadata boom');
@@ -139,4 +139,33 @@ test('routeDirectMetadata falls through to a StaticDataService handler', async (
   assert.equal(staticHandled, true);
   assert.equal(res.handled, true);
   assert.equal(res.batchResult.succeeded, 1);
+});
+
+test('routeDirectMetadata does not double-dispatch to StaticDataService when direct handler succeeds', async () => {
+  const dispatcher = new MessageDispatcher();
+  let directCalls = 0;
+  let staticCalls = 0;
+  dispatcher.registerDirectMetadata(() => {
+    directCalls++;
+    return 'direct-ok';
+  });
+  dispatcher.register('StaticDataService', 'getMetadata', () => {
+    staticCalls++;
+    return 'static-ok';
+  });
+  const res = await routeDirectMetadata(dispatcher, {
+    parsed: [
+      { identifier: 'building_entity_X', url: 'https://example.invalid/x' },
+    ],
+    reqUrl:
+      'https://foeen.innogamescdn.com/start/metadata?id=building_entity_lookup-' +
+      'a'.repeat(40),
+    headers: [],
+    request: null,
+  });
+  assert.equal(directCalls, 1);
+  assert.equal(staticCalls, 0);
+  assert.equal(res.handled, true);
+  assert.equal(res.directResult, 'direct-ok');
+  assert.equal(res.batchResult, undefined);
 });

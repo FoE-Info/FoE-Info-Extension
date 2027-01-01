@@ -1,5 +1,22 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 eliminate direct CDN metadata double-dispatch
+
+`src/js/protocol/directMetadata.js` previously synthesized a
+`StaticDataService.getMetadata` batch message after every direct CDN metadata
+payload even when `directMetadataHandler` succeeded, causing all direct CDN
+responses (including the 2,894-entry `building_entity_lookup` array) to be
+ingested twice. `routeDirectMetadata` now falls back to
+`StaticDataService.getMetadata` only when no direct handler is registered or
+the direct handler throws (`!handledDirect`), and the `handledLookups`
+`WeakSet` workaround was removed from `src/js/msg/MetadataService.js`.
+
+Two initially failing tests reproduced the double-dispatch and now pass
+(73 focused tests passed). Isolated full verification passed with 2,100
+passing, zero failures and one optional skip. Coverage, lint, Prettier,
+typecheck, reference/callsite/default-arg audits, dev and prod builds and
+bundle budgets passed.
+
 ## 2027-01-01 · Phase 3 two-panel Brave validation and live `/socket/` WebSocket fix
 
 [Two-panel Web Lock validation and live WebSocket `/socket/` intake](game-data.md#two-panel-web-lock-validation-and-live-websocket-socket-intake--2027-01-01)
