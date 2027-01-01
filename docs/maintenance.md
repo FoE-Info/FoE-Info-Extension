@@ -47,8 +47,17 @@ separated DEV/debug retention from production panel heap usage:
   to resolve military, `coin_production`, and `supply_production` boosts
   dynamically (keeping `STAGE_BOOST_MAP` as fallback before metadata arrives),
   and applied Castle coin/supply boosts in `VisitedCityStatsCalculator`.
-- **Remaining follow-up:** Rebuild `FoE-Info (DEV)` and re-profile the live
-  panel heap to confirm the combined P0 + P1 reduction (~21.7 MB expected).
+- **Post-fix live heap re-profile (`c129f81`, Chromium 159 / Brave Origin
+  Flatpak, `1,558` DOM elements, `85` DEV `foeRpcLog` entries):**
+  `storageCache` dropped from `12.8 MB` to `22.7 KB` (−99.8%), `AllyDefs` from
+  `5.0 MB` to `118.0 KB` (−97.7%), and `CastleDefs` from `4.0 MB` to `10.5 KB`
+  (−99.7%) — a combined **−21.7 MB (−99.3%)** reduction across the three
+  targeted retainers. Total live post-GC heap dropped from `65.2 MB` to
+  `39.0 MB` (`~26.8 MB` excluding DEV-only `window.foeRpcLog` at `12.2 MB`;
+  `DevTools console` retained `0.4 MB`). Remaining top production retainers:
+  `metadataStore.entities` (`13.0 MB`, previously partially attributed to shared
+  `storageCache` references), `BuildingEntityLookup` (`829 KB`), and
+  `ResearchDefs` (`573 KB`).
 
 ## 2027-01-01 · Live dual-capture verification and native `getContent()` object fix
 
