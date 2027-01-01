@@ -196,6 +196,8 @@ test('Domain Services Protocol & Parsing - Social & Economy Suite', async (t) =>
       );
       assert.equal(service.getTavernState(openFriend.ownerId).canSit(), false);
       assert.equal(service.getSitReadyCount(), expectedSitReady - 1);
+      // Friend WS updates must not overwrite own tavern sittingCount
+      assert.equal(service.getSittingCount(), countFixture[2]);
 
       // Live WebSocket update for an `isSitting` friend updates counts without flipping canSit
       service.getSittingPlayersCount({
@@ -210,6 +212,7 @@ test('Domain Services Protocol & Parsing - Social & Economy Suite', async (t) =>
         service.getTavernState(isSittingWithFreeChair.ownerId).canSit(),
         false,
       );
+      assert.equal(service.getSittingCount(), countFixture[2]);
 
       // Defensive fallbacks: plain number and empty payload
       assert.equal(

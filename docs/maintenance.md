@@ -27,11 +27,19 @@ positives vs `35` real on `en7`; `16` false positives vs `0` real on `en16`).
 Fixed `OtherTavernState` and `FriendsTavernService.getSittingPlayersCount` with
 allowlist `canSit()` semantics, tuple parsing and matching `otherTavernStates`
 count updates (leaving `state` untouched on WS count updates because `noChair`
-recovery transitions are not yet observed live). Updated regression coverage in
-`tests/protocol/domain-services-social.test.mjs` (initially failing `2 !== 25`
-before the fix; 57/57 focused tests passing after). Also recorded the shared
-two-panel heap baseline (`~103.4 MB`, `~50 MB`/panel, including `3.03–3.25 MB`
-JSON chars per panel in DEV debug `window.foeRpcLog`).
+recovery transitions are not yet observed live). A follow-up live observation
+of clearing own taverns (`FriendsTavernService.collectReward` emitting
+`[ownPlayerId, 16, 0]` on both `en7` and `en16`) and visiting all friends
+(`VisitAllService.start` streaming `36/36` WebSocket `getSittingPlayersCount`
+frames on `en7`, including all 3 empty taverns `0 -> 1`, plus a live WS
+`isSitting` `15 -> 16` update on `en16`) confirmed that friend WS broadcasts
+share `getSittingPlayersCount` with own-tavern updates; `FriendsTavernService`
+now keeps own-tavern `sittingCount` isolated from friend broadcasts. Updated
+regression coverage in `tests/protocol/domain-services-social.test.mjs`
+(initially failing `2 !== 25` and `16 !== 2` before the fixes; 57/57 focused
+tests passing after). Also recorded the shared two-panel heap baseline
+(`~103.4 MB`, `~50 MB`/panel, including `3.03–3.25 MB` JSON chars per panel in
+DEV debug `window.foeRpcLog`).
 
 Remaining open: measure live dual HTTP capture overlap, profile non-debug panel
 heap retention, verify `noChair` recovery semantics live, and check whether

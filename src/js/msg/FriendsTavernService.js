@@ -86,9 +86,10 @@ class FriendsTavernService {
     let ownerId = null;
     let unlockedChairCount = null;
     let count = 0;
+    let existing = null;
     if (Array.isArray(rd) && rd.length === 3 && rd.every(Number.isFinite)) {
       [ownerId, unlockedChairCount, count] = rd;
-      const existing = this.otherTavernStates.get(ownerId);
+      existing = this.otherTavernStates.get(ownerId);
       if (existing) {
         existing.unlockedChairCount = unlockedChairCount;
         existing.sittingPlayerCount = count;
@@ -97,8 +98,7 @@ class FriendsTavernService {
       count = rd;
     }
 
-    this.sittingPlayers = [];
-    this.sittingCount = count;
+    if (!existing) this.sittingCount = count;
     this.lastUpdated = Date.now();
 
     return {

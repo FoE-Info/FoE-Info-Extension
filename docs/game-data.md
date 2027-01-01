@@ -371,10 +371,36 @@ read-only panel snapshots verified:
     for both the player's own tavern (not in `otherTavernStates`) and friends'
     taverns (`6/7` live updates on `en7` matched an `otherTavernStates` owner).
     `FriendsTavernService.getSittingPlayersCount` now extracts `ownerId`,
-    `unlockedChairCount` and `count` (`sittingPlayerCount`), and updates the
+    `unlockedChairCount` and `count` (`sittingPlayerCount`), updates the
     matching `otherTavernStates` entry's chair counts without mutating its
     `state` (whether FoE transitions `noChair` back to visitable via
-    `getSittingPlayersCount` alone remains unverified).
+    `getSittingPlayersCount` alone remains unverified), and preserves own-tavern
+    `sittingCount` when friend WebSocket updates arrive.
+- **Live tavern clear & Visit All sequence (observed across `en7` and `en16`):**
+  - Startup (`requestId: 2`): `FriendsTavernService.getSittingPlayersCount`
+    arrived 1 ms before `getOtherTavernStates` with `[ownPlayerId, 16, 16]`
+    (`matchedOtherTavern: false`).
+  - Opening own tavern: `FriendsTavernService.getConfig` (`TavernConfig`: 18
+    customizations, 7 table unlock costs, 16 chair unlock costs) followed by
+    `FriendsTavernService.getOwnTavern` (`OwnTavern` with `view: TavernView`,
+    `unlockedChairs: 16`, `visitors: 16`).
+  - Clearing own tavern (`FriendsTavernService.collectReward`): same HTTP
+    response batch returned `FriendsTavernService.getSittingPlayersCount` with
+    `[ownPlayerId, 16, 0]` (`matchedOtherTavern: false`) alongside
+    `collectReward` (`Success`) and `ResourceService.getPlayerResourceBag`,
+    followed by `FriendsTavernService.getOwnTavern` (`visitors: 0`). Observed
+    identically on both `en7` and `en16`.
+  - Visiting all friends (`VisitAllService.start` -> `VisitAllService.getState`
+    returning `VisitAllOngoingState { totalFriends, queuedPlayerIds }` on
+    `en7`): streamed **36 consecutive WebSocket
+    `FriendsTavernService.getSittingPlayersCount`** frames (`requestId: null`),
+    matching **36/36** friends with omitted `state` (`33` with prior
+    `sittingPlayerCount > 0` plus all `3` empty taverns with omitted
+    `sittingPlayerCount`, incrementing `0 -> 1`, as well as 13-chair and
+    14-chair taverns). On `en16`, a live WS `getSittingPlayersCount` also
+    arrived for an `isSitting` friend (`15 -> 16`) when another player took the
+    last chair, confirming friend broadcasts must neither overwrite own-tavern
+    `sittingCount` nor alter `isSitting` availability.
 - **Memory baseline (shared extension renderer process):** `JSHeapUsedSize`
   moved from `26.4 MB` (before game reload) to `~103.4 MB` steady-state across
   two open panels (`~50 MB`/panel). In DEV debug mode, `window.foeRpcLog`
