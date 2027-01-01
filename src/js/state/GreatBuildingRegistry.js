@@ -201,12 +201,14 @@ function registerGreatBuilding(entity, playerId) {
     : level ? level + 1
     : 0;
 
+  // A new level may omit zero progress and the next upgrade cost.
+  const sameLevel = level === existing.level;
   const current =
     entity.state?.invested_forge_points !== undefined ?
       Number(entity.state.invested_forge_points)
     : entity.current_progress !== undefined ? Number(entity.current_progress)
     : entity.current !== undefined ? Number(entity.current)
-    : existing.current !== undefined ? existing.current
+    : sameLevel && existing.current !== undefined ? existing.current
     : 0;
 
   let total =
@@ -214,7 +216,7 @@ function registerGreatBuilding(entity, playerId) {
       Number(entity.state.forge_points_for_level_up)
     : entity.max_progress !== undefined ? Number(entity.max_progress)
     : entity.total !== undefined ? Number(entity.total)
-    : existing.total !== undefined ? existing.total
+    : sameLevel && existing.total !== undefined ? existing.total
     : 0;
 
   if (total === 0 && level > 0 && cityEntityId) {

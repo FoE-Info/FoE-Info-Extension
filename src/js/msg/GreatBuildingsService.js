@@ -128,6 +128,7 @@ let Reward = [0, 0, 0, 0, 0];
 let currentPercent = state?.donationPercent ? state.donationPercent : 190;
 let conversationRates = null;
 let rankings;
+let rankingsLevel;
 let availablePackageForgePoints = 0;
 
 // A later sixth reward can correct an inferred Copper tier, never an explicit one.
@@ -279,6 +280,15 @@ function syncRankingPayload(
     GbDonationService.syncGbSelected(target, msg.responseData);
   }
 
+  if (
+    target === GBselected &&
+    (Array.isArray(msg?.responseData?.rankings) ||
+      Array.isArray(msg?.responseData) ||
+      Array.isArray(msg))
+  ) {
+    rankingsLevel = target.level;
+  }
+
   // Only use the current response. Owner rows and unrewarded contributors
   // are not reward positions, and partial updates cannot establish Copper.
   const liveRankings = msg?.responseData?.rankings ?? msg?.responseData ?? msg;
@@ -377,6 +387,14 @@ function createGreatBuildingsService({
 
   function localShowGreatBuldingDonation() {
     fCheckOutput();
+    // City updates can redraw the cards before the next rankings arrive.
+    if (rankingsLevel !== undefined && rankingsLevel !== GBselected.level) {
+      rankings = [];
+      rankingsLevel = undefined;
+      Top.fill(0);
+      GBrewards.fill(0);
+      Reward.fill(0);
+    }
     if (!Array.isArray(rankings)) {
       rankings = [];
     }

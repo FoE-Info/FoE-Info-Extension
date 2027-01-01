@@ -163,6 +163,10 @@ class CityMapService {
         target &&
         (item.id === target.id || item.cityentity_id === target.cityentity_id)
       ) {
+        if (item.level != null && Number(item.level) !== target.level) {
+          target.current = 0;
+          target.total = registry.getGreatBuilding?.(0, item.id)?.total ?? 0;
+        }
         GbDonationService.syncGbSelected(target, item);
         if (myId && item.player_id === myId) {
           if (typeof setPlayer === 'function') {

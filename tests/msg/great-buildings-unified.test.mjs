@@ -28,6 +28,49 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
   });
 
   await t.test(
+    'city level changes discard old donors before rankings refresh',
+    () => {
+      let card;
+      const service = gbServicePkg.createGreatBuildingsService({
+        greatBuildingsState: {
+          setDonors(payload) {
+            card = payload;
+          },
+          setInfo() {},
+          setDonation() {},
+        },
+      });
+      registerGreatBuilding(
+        { id: 123, level: 12, current: 100, total: 999 },
+        0,
+      );
+      const open = (level, fp) =>
+        service.getConstruction({
+          requestData: [123, 0, level],
+          responseData: [{ rank: 1, forge_points: fp }],
+        });
+      open(12, 100);
+      assert.equal(card.rankings.length, 1);
+      card.Top[1] = 100;
+      card.GBrewards[1] = 50;
+      cityMapService.handleUpdateEntity(
+        { responseData: { id: 123, type: 'greatbuilding', level: 13 } },
+        {
+          GBselected: card.GBselected,
+          showGreatBuldingDonation: service.showGreatBuldingDonation,
+        },
+      );
+      assert.equal(card.GBselected.level, 13);
+      assert.equal(card.GBselected.current, 0);
+      assert.deepEqual(card.rankings, []);
+      assert.equal(card.Top[1], 0);
+      assert.equal(card.GBrewards[1], 0);
+      open(13, 25);
+      assert.equal(card.rankings[0].forge_points, 25);
+    },
+  );
+
+  await t.test(
     'contribution progress stays with its owner and resets on a new level',
     () => {
       const service = gbServicePkg.createGreatBuildingsService({
@@ -52,7 +95,16 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
       contribute(88, 333);
       assert.equal(getGreatBuilding(0, 123).current, 120);
       assert.equal(getGreatBuilding(42, 123).current, 120);
-      registerGreatBuilding({ id: 123, level: 13, current_progress: 0 }, 0);
+      registerGreatBuilding({ id: 123, level: 12 }, 0);
+      assert.equal(getGreatBuilding(0, 123).current, 120);
+      assert.equal(getGreatBuilding(0, 123).total, 999);
+      registerGreatBuilding({ id: 123, level: 13 }, 0);
+      assert.equal(getGreatBuilding(0, 123).current, 0);
+      assert.equal(getGreatBuilding(0, 123).total, 0);
+      registerGreatBuilding(
+        { id: 123, level: 13, current_progress: 0, max_progress: 1111 },
+        0,
+      );
       const selected = {};
       service.syncRankingPayload(
         { responseData: [] },
@@ -61,6 +113,7 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
         selected,
       );
       assert.equal(selected.current, 0);
+      assert.equal(selected.total, 1111);
     },
   );
 
