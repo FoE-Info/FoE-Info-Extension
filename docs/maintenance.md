@@ -1,5 +1,21 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 2 versioning and ingestion
+
+[Metadata versioning and ingestion](game-data.md#metadata-versioning-and-ingestion--2027-01-01)
+records the observed URL structure and eight passing characterization tests.
+Neither panel provided competing revisions. Synthetic out-of-order delivery
+replaced newer definitions through both direct and resolver paths. The delayed
+resolver also persisted the older data and exposed it to startup.
+
+Prioritize storage loading for the first fix. Both initial and change handlers
+admitted expired or incompatible cache entries that resolver reads reject.
+In all four cases startup then saw the older value. No runtime change or
+storage migration was made.
+
+Clean-clone verification passed with 2,066 tests passing, zero failures and
+one offline corpus skip. Focused coverage, both builds and bundle budgets passed.
+
 ## 2027-01-01 · Phase 2 startup and freshness
 
 [Game data](game-data.md) records two retained startup batches, a live 90-second

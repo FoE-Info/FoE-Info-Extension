@@ -69,3 +69,81 @@ entity across releases. Check whether changed URLs predict changed definition
 fields and whether direct metadata ingestion replaces the old definition before
 render. Use aggregate comparisons in memory and synthetic fixtures. Preserve
 existing storage and test offline fallback before changing invalidation.
+
+## Metadata versioning and ingestion · 2027-01-01
+
+### Retained browser evidence
+
+In each panel all 2,894 unique lookup entries had an id query parameter
+matching the complete descriptor identifier, a hyphen and 40 hexadecimal
+characters. Treat that suffix as opaque. Its length does not establish how
+it was generated, what it covers or which revision is newer.
+
+| Within-panel history | Lookup requests | Readable lookup bodies | Matching entity requests | Distinct entity identifiers | Conflicting suffixes |
+| -------------------- | --------------- | ---------------------- | ------------------------ | --------------------------- | -------------------- |
+| Sample 1             | 3               | 1                      | 353                      | 119                         | 0                    |
+| Sample 2             | 1               | 1                      | 150                      | 150                         | 0                    |
+
+Each history had one distinct lookup id parameter. Counts include repeated
+requests and only entity ids matching the observed pattern and present in the
+readable lookup. In each panel the last 20 exact URL matches returned readable
+JSON containing asset_id, entity_levels and an id matching the identifier
+without its building_entity_ prefix. These are request samples, not necessarily
+distinct buildings. No cross-release comparison was possible. Repeated requests
+alone cannot identify duplicated capture or determine the initiator.
+
+### Synthetic ingestion experiments
+
+[Ingestion order tests](../tests/msg/metadata-ingestion-order.test.mjs) use
+the real raw dispatcher, metadata service, entity store, helper and startup
+render gate. A and B are synthetic responses for one ID. B is current because
+the test provides its lookup last. No suffix ordering is assumed.
+
+| Arrival order                                              | Observed outcome                                                                                                                                                            |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lookup A, definition A, lookup B, startup                  | The gate finds A and renders without resolving. Delivering B updates the helper and store aliases. A subsequent startup sees B.                                             |
+| Resolver starts A, lookup B, direct B, resolver finishes A | B is visible before completion. A then replaces it in memory and mock storage. Startup's completion callback sees A while the lookup still points to B.                     |
+| Lookup A, lookup B, direct B, direct A                     | The late body replaces B in memory even though the lookup still points to B.                                                                                                |
+| One direct body with both handlers registered              | Both handlers receive the parsed suffix. One entity change is published for this fixture. This does not measure renders or duplicate delivery across browser capture paths. |
+
+The direct router passes metaHash to both the direct handler and a synthetic
+StaticDataService.getMetadata message. MetadataService routes by data shape.
+The city entity write does not check the suffix. MetadataResolver also processes
+a successful download and queues its data for persistence without rechecking
+the selected URL. A startup run guard protects render completion, not these
+writes. The tests observe callbacks and in-memory aliases, not a real panel.
+They document current behavior for a future fix, not desired stale-write policy.
+
+### Storage loading bypasses resolver checks
+
+The seven-day limit and version check above apply to resolver reads only.
+The panel also loads a full local storage snapshot and subscribes to storage
+changes. Both paths feed storageMetadataHydrator, which forwards every entry
+containing data to processMetadataData without checking version or fetchedAt.
+The resulting in-memory definition can satisfy startup before resolution runs.
+
+Four synthetic cases sent an eight-day-old schema 1 entry or a current schema 2
+entry through handleReceiveStorage and handleStorageChange. In each case the
+entry replaced a directly ingested definition in helper and store lookups.
+The next startup gate rendered the stored value without invoking resolution.
+This reproduces inconsistent cache acceptance independently of CDN versioning.
+It does not establish how often a live session encounters these inputs.
+
+### Next validation
+
+Prioritize consistent cache acceptance across the resolver, snapshot and
+change handlers. Preserve legacy CityEntityDefs handling separately. Check
+missing timestamps, mixed valid and expired entries, an empty accepted set,
+offline fallback and pending startup completion. Existing
+[storage tests](../tests/state/storage-metadata-hydrator.test.mjs) expect
+entries without timestamps to load and one omits the schema version as well.
+Decide how to handle those inputs explicitly. These fixtures alone do not prove
+that a released version wrote that format. Do not delete stored data.
+
+Then isolate the resolver race where the selected URL changes during an
+outstanding download. Test both a successful replacement and an unavailable
+replacement, retaining usable offline data. Check persistent writes as well
+as render callbacks. For direct delivery, establish how to distinguish an
+obsolete body from a new body arriving before its lookup. A simple mismatch
+rejection could drop valid new data. Compare future naturally received lookup
+revisions and corresponding definitions before adopting a CDN invalidation rule.
