@@ -67,28 +67,24 @@ export function getCityEntityDef(id) {
     `M_AllAge_${cleanId}`,
   ];
 
-  for (const key of candidates) {
-    const def = CityEntityDefs[key];
-    if (def) {
-      const entityName = def.name || def.Name || def.title;
+  const lookupIn = (getter) => {
+    for (const key of candidates) {
+      const def = getter(key);
+      const entityName = def && (def.name || def.Name || def.title);
       if (entityName) {
         metadataStore.reportEntityLookup(strId, def);
         return { ...def, name: entityName };
       }
     }
-  }
+    return null;
+  };
+
+  const fromLegacy = lookupIn((key) => CityEntityDefs[key]);
+  if (fromLegacy) return fromLegacy;
 
   if (metadataStore && typeof metadataStore.getEntity === 'function') {
-    for (const key of candidates) {
-      const meta = metadataStore.peekEntity(key);
-      if (meta) {
-        const entityName = meta.name || meta.Name || meta.title;
-        if (entityName) {
-          metadataStore.reportEntityLookup(strId, meta);
-          return { ...meta, name: entityName };
-        }
-      }
-    }
+    const fromMeta = lookupIn((key) => metadataStore.peekEntity(key));
+    if (fromMeta) return fromMeta;
   }
 
   const gbName = fGBname(strId, false) || fGBname(cleanId, false);
@@ -101,6 +97,11 @@ export function getCityEntityDef(id) {
   return null;
 }
 
+function trimLevelName(name) {
+  if (name.includes(' - Lv.')) return name.substring(0, name.indexOf(' - Lv.'));
+  return name.replace(/Lv\. [12] - /, '');
+}
+
 export function fEntityNameTrim(name) {
   if (!name) return '';
   let raw = String(name);
@@ -109,64 +110,46 @@ export function fEntityNameTrim(name) {
   }
 
   const def = getCityEntityDef(raw);
-  if (def && def.name) {
-    let trimName = def.name;
-    if (trimName.includes(' - Lv.'))
-      return trimName.substring(0, trimName.indexOf(' - Lv.'));
-    else if (trimName.includes('Lv. 2 - '))
-      return trimName.replace('Lv. 2 - ', '');
-    else if (trimName.includes('Lv. 1 - '))
-      return trimName.replace('Lv. 1 - ', '');
-    else return trimName;
-  }
+  if (def && def.name) return trimLevelName(def.name);
 
   const gbName = fGBname(raw);
-  if (gbName && gbName !== raw) {
-    return gbName;
-  }
+  if (gbName && gbName !== raw) return gbName;
 
   const metadata = metadataStore?.getEntity?.(raw);
   const metadataName = metadata?.name || metadata?.Name || metadata?.title;
-  if (metadataName) {
-    if (metadataName.includes(' - Lv.'))
-      return metadataName.substring(0, metadataName.indexOf(' - Lv.'));
-    else if (metadataName.includes('Lv. 2 - '))
-      return metadataName.replace('Lv. 2 - ', '');
-    else if (metadataName.includes('Lv. 1 - '))
-      return metadataName.replace('Lv. 1 - ', '');
-    return metadataName;
-  }
-
-  return raw;
+  return metadataName ? trimLevelName(metadataName) : raw;
 }
 
+const ERA_GOODS_KEY = {
+  BronzeAge: 'ba',
+  IronAge: 'ia',
+  EarlyMiddleAge: 'ema',
+  HighMiddleAge: 'hma',
+  LateMiddleAge: 'lma',
+  ColonialAge: 'cma',
+  IndustrialAge: 'ina',
+  ProgressiveEra: 'pe',
+  ModernEra: 'me',
+  PostModernEra: 'pme',
+  ContemporaryEra: 'ce',
+  TomorrowEra: 'te',
+  FutureEra: 'fe',
+  ArcticFuture: 'af',
+  OceanicFuture: 'of',
+  VirtualFuture: 'vf',
+  SpaceAgeMars: 'sam',
+  SpaceAgeAsteroidBelt: 'saab',
+  SpaceAgeVenus: 'sav',
+  SpaceAgeJupiterMoon: 'sajm',
+  SpaceAgeTitan: 'sat',
+  SpaceAgeSpaceHub: 'sash',
+  StellarAgeDiscovery: 'sad',
+  NoAge: 'noage',
+};
+
 export function fGoodsTally(age, good) {
-  // console.debug(age,good);
-  if (age == 'BronzeAge') Goods.ba += good;
-  else if (age == 'IronAge') Goods.ia += good;
-  else if (age == 'EarlyMiddleAge') Goods.ema += good;
-  else if (age == 'HighMiddleAge') Goods.hma += good;
-  else if (age == 'LateMiddleAge') Goods.lma += good;
-  else if (age == 'ColonialAge') Goods.cma += good;
-  else if (age == 'IndustrialAge') Goods.ina += good;
-  else if (age == 'ProgressiveEra') Goods.pe += good;
-  else if (age == 'ModernEra') Goods.me += good;
-  else if (age == 'PostModernEra') Goods.pme += good;
-  else if (age == 'ContemporaryEra') Goods.ce += good;
-  else if (age == 'TomorrowEra') Goods.te += good;
-  else if (age == 'FutureEra') Goods.fe += good;
-  else if (age == 'ArcticFuture') Goods.af += good;
-  else if (age == 'OceanicFuture') Goods.of += good;
-  else if (age == 'VirtualFuture') Goods.vf += good;
-  else if (age == 'SpaceAgeMars') Goods.sam += good;
-  else if (age == 'SpaceAgeAsteroidBelt') Goods.saab += good;
-  else if (age == 'SpaceAgeVenus') Goods.sav += good;
-  else if (age == 'SpaceAgeJupiterMoon') Goods.sajm += good;
-  else if (age == 'SpaceAgeTitan') Goods.sat += good;
-  else if (age == 'SpaceAgeSpaceHub') Goods.sash += good;
-  else if (age == 'StellarAgeDiscovery') Goods.sad += good;
-  else if (age == 'NoAge') Goods.noage += good;
-  // else console.debug(age, good);
+  const key = ERA_GOODS_KEY[age];
+  if (key) Goods[key] += good;
 }
 
 export function fHideTooltips() {}

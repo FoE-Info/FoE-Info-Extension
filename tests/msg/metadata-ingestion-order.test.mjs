@@ -67,22 +67,26 @@ function fixture(t, id) {
   };
 }
 
-test('a lookup revision alone leaves startup on the previous definition until direct ingestion', async (t) => {
+test('a newer lookup revision triggers startup resolution for a stale in-memory definition', async (t) => {
   const f = fixture(t, 'synthetic_direct');
   await f.lookup('a');
   await f.deliver('a');
   await f.lookup('b');
+  const requested = [];
   const renders = [];
-  f.startup(() => {
-    f.check('a');
-    renders.push('a');
-  }, assert.fail);
-  await f.deliver('b');
-  f.startup(() => {
-    f.check('b');
-    renders.push('b');
-  }, assert.fail);
-  assert.deepEqual(renders, ['a', 'b']);
+  f.startup(
+    () => {
+      renders.push(getCityEntityDef('synthetic_direct')?.entity_levels[0].name);
+    },
+    (ids, done) => {
+      requested.push(ids);
+      return f.deliver('b').then(done);
+    },
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(requested, [['synthetic_direct']]);
+  f.check('b');
+  assert.deepEqual(renders, ['b']);
 });
 
 test('a pending resolver download cannot overwrite a newer direct definition before startup renders', async (t) => {

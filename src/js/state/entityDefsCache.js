@@ -5,6 +5,8 @@
  * Decoupled from index.js orchestrator.
  */
 
+const { staleRevision } = require('./cityMetadataCache.js');
+
 let logger = null;
 try {
   const { createLogger } = require('../utils/logger.js');
@@ -129,7 +131,9 @@ function resolveMissingCityEntitiesFromMap(mapEntities, options = {}) {
 
   const missing = mapEntities
     .map((e) => e && e.cityentity_id)
-    .filter((cid) => cid && !help.getCityEntityDef(cid));
+    .filter(
+      (cid) => cid && (!help.getCityEntityDef(cid) || staleRevision(cid)),
+    );
 
   if (missing.length > 0) {
     logger.debug('Found missing city entities in map', {

@@ -1,6 +1,7 @@
 const { createLogger } = require('../utils/logger.js');
 const { applyCardVisibility } = require('./cardVisibility.js');
 const { applyWorldConfig } = require('../state/storageWorldSettings.js');
+const { setWorld: setMetadataWorld } = require('../state/cityMetadataCache.js');
 const { messageDispatcher } = require('../protocol/MessageDispatcher.js');
 const {
   initNetworkListeners: initNetworkListenersDefault,
@@ -52,6 +53,7 @@ function createWorldSwitcher(deps = {}) {
     if (typeof storage?.setWorld === 'function') {
       storage.setWorld(worldId);
     }
+    setMetadataWorld(worldId);
 
     let worldData = null;
     try {

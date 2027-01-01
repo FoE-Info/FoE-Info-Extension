@@ -11,6 +11,7 @@ const {
   notifyGameVersionChange,
 } = require('./gameVersionTracker.js');
 const { isInventoryAsset } = require('../utils/inventorySignal.js');
+const { setWorld: setMetadataWorld } = require('../state/cityMetadataCache.js');
 
 let logger = null;
 try {
@@ -259,6 +260,7 @@ function detectAndSyncWorldOrigin(reqUrl, deps = {}) {
       if (typeof deps.setGameOrigin === 'function') {
         deps.setGameOrigin(originMatch[1]);
       }
+      setMetadataWorld(detectedWorld);
 
       const storage = deps.storage;
       if (storage) {

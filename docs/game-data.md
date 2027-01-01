@@ -183,3 +183,55 @@ This timestamp measures local fetch time and cannot order CDN releases.
 Same-key lookup conflicts still follow lock acquisition order. Cooperating
 contexts must share a lock manager. Check that in real extension panels
 before inferring browser-wide atomicity. No live conflict was observed.
+
+### Live Brave validation, cross-world isolation and stale memory
+
+Passive CDP inspection of the running Brave Origin Flatpak session verified
+one active game tab and one DevTools window hosting `/devtools.html` and
+`/panel.html` for `FoE-Info (DEV)` 0.0.835 on the same `chrome-extension://`
+origin.
+
+- **Web Locks scope:** Holding an ephemeral probe lock in `/panel.html`
+  blocked `{ ifAvailable: true }` acquisition in `/devtools.html`
+  (`heldMatches: 1`) and serialized a queued request until release
+  (~419 ms wait against a ~459 ms hold). Only one `/panel.html` frame was
+  open; two simultaneous `/panel.html` frames across separate DevTools
+  windows remain to be re-confirmed when two game panels are open.
+- **Top-level lookup format and list memory:** In retained panel HAR, 39 of
+  40 `StaticDataService.getMetadata` descriptors matched
+  `id=<identifier>-<40 hex>`, including `building_entity_lookup`. The
+  retained `building_entity_lookup` body measured 647,639 JSON bytes for
+  2,894 entries (485,574 string chars, ~971 KB UTF-16, one CDN host, all
+  entries matching `cityRevision`) inside a 50.97 MB `JSHeapUsedSize` panel.
+  Capping `earlyLists` at two unmatched lists keeps worst-case retained list
+  memory to roughly 2–3 MB.
+- **Existing storage shape:** Read-only inspection of `chrome.storage.local`
+  found two known worlds, 5,829 `BuildingEntityLookup` entries across one
+  CDN host, no legacy `CityEntityDefs` entries, and 68 valid version-1
+  `metadata:cityEntities` entries, all 68 lacking a `revision` field.
+
+Because real sessions hydrate unversioned disk entries before live lookups
+arrive (and `building_entity_lookup` can download after `StartupService.getData`),
+`cityMetadataCache.js` now tracks loaded in-memory revision provenance.
+[Cross-world and stale-memory tests](../tests/msg/metadata-cross-world-and-stale.test.mjs)
+reproduce and verify:
+
+- Unversioned or older-revision in-memory entities are marked stale once a
+  conflicting recognized live revision arrives (while offline startup without
+  live evidence keeps unversioned entries usable).
+- Startup detection, resolver reads, same-world storage changes and
+  post-startup `metadataUpdated` events refresh stale in-memory definitions
+  without deleting the previous entity, so CDN failure falls back once with
+  the prior definition intact.
+- `entityResolver.js` updates `cleanId` aliases pointing to a replaced
+  entity without clobbering unrelated entities.
+- Once a playable world is detected or switched, `metadata:cityEntities` and
+  `BuildingEntityLookup` persist to `:<world>` keys while continuing to read
+  legacy global keys as fallbacks without migration. Other worlds' scoped
+  storage changes are ignored, and world transitions clear session lookups,
+  deferred buffers, pending debounced patches and in-flight downloads from
+  the prior world.
+
+Reordered top-level descriptors, partial lookup lists, competing live
+revisions across two simultaneously open worlds and live verification after
+loading the updated build remain open.

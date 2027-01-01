@@ -18,60 +18,52 @@ const {
 } = require('../calc/goodsTooltipFormatter.js');
 const { processCityMapEntities } = require('../calc/CityMapEntityProcessor.js');
 
-let element = {};
-try {
-  element = require('../fn/AddElement.mjs');
-} catch {}
-let collapse = {};
-try {
-  collapse = require('../fn/collapse.mjs');
-} catch {}
-let copy = {};
-try {
-  copy = require('../fn/copy.mjs');
-} catch {}
-let helper = {};
-try {
-  helper = require('../fn/helper.mjs');
-} catch {}
-let t = (k, f) => f || k;
-let translateContainer = () => {};
-try {
-  ({ t, translateContainer } = require('../fn/i18n.js'));
-} catch {}
-let formatLiveName = (name) => name;
-try {
-  ({ formatLiveName } = require('../fn/liveNameResolver.js'));
-} catch {}
-
-let recalculateAidStatsBoosts = null;
-try {
-  ({
-    recalculateAidStatsBoosts,
-  } = require('../calc/prod/DailyProductionAidCalculator.js'));
-} catch {}
-
-let parseUserAccount = (u) => u || {};
-try {
-  ({ parseUserAccount } = require('../parsers/accountParser.js'));
-} catch {}
-
-let resolvePlayerScore = () => {};
-try {
-  ({ resolvePlayerScore } = require('../state/playerScoreResolver.js'));
-} catch {}
-
-let yieldToMain = async () => {};
-try {
-  const scheduler = require('../utils/scheduler.js');
-  if (typeof scheduler.yieldToMain === 'function') {
-    yieldToMain = scheduler.yieldToMain;
+const opt = (load, fallback) => {
+  try {
+    return load();
+  } catch {
+    return fallback;
   }
-} catch {}
+};
+const element = opt(() => require('../fn/AddElement.mjs'), {});
+const collapse = opt(() => require('../fn/collapse.mjs'), {});
+const copy = opt(() => require('../fn/copy.mjs'), {});
+const helper = opt(() => require('../fn/helper.mjs'), {});
+const { t = (k, f) => f || k, translateContainer = () => {} } = opt(
+  () => require('../fn/i18n.js'),
+  {},
+);
+const { formatLiveName = (name) => name } = opt(
+  () => require('../fn/liveNameResolver.js'),
+  {},
+);
+const { recalculateAidStatsBoosts = null } = opt(
+  () => require('../calc/prod/DailyProductionAidCalculator.js'),
+  {},
+);
+const { parseUserAccount = (u) => u || {} } = opt(
+  () => require('../parsers/accountParser.js'),
+  {},
+);
+const { resolvePlayerScore = () => {} } = opt(
+  () => require('../state/playerScoreResolver.js'),
+  {},
+);
+const yieldToMain = opt(
+  () => {
+    const fn = require('../utils/scheduler.js').yieldToMain;
+    return typeof fn === 'function' ? fn : async () => {};
+  },
+  async () => {},
+);
 
 const { blueGalaxyState } = require('../state/CityDomainState.js');
 const { City } = require('../state/CityDomainState.js');
 const { metadataStore } = require('../state/MetadataStore.js');
+const {
+  onWorldChange,
+  staleRevision,
+} = require('../state/cityMetadataCache.js');
 const { startupRenderState } = require('../state/StartupRenderState.js');
 const { formatDateTime } = require('../utils/date.js');
 const { createLogger, isDebugEnabled } = require('../utils/logger.js');
@@ -713,7 +705,7 @@ function detectMissingCityEntities(msg, getCityEntityDef) {
   try {
     return msg.responseData.city_map.entities
       .map((e) => e && e.cityentity_id)
-      .filter((cid) => cid && !getCityEntityDef(cid));
+      .filter((cid) => cid && (!getCityEntityDef(cid) || staleRevision(cid)));
   } catch (err) {
     console.warn('Failed to detect missing city entities from map:', err);
     return [];
@@ -722,7 +714,6 @@ function detectMissingCityEntities(msg, getCityEntityDef) {
 
 function scheduleStartupRender({
   msg,
-  timingRun,
   citystats,
   renderLiveCityStats,
   resolveMissingCityEntities,
@@ -736,13 +727,7 @@ function scheduleStartupRender({
   const run = ++activeRenderRun;
   clearTimeout(activeRenderTimer);
   renderPending = false;
-  const gateStart = performance.now();
   const missing = detectMissingCityEntities(msg, getCityEntityDef);
-  const traceGate = (phase, state) =>
-    logger?.info?.(
-      `[TIMING:${phase}] metadata gate ${state} | t = ${performance.now().toFixed(2)}ms | run = ${timingRun} | requestId = ${msg?.requestId} | missingInstances = ${missing.length} | uniqueIds = ${new Set(missing).size} | elapsedMs = ${(performance.now() - gateStart).toFixed(2)}`,
-    );
-  traceGate('P5g', 'scanned original startup city_map');
 
   if (missing.length > 0 && typeof resolveMissingCityEntities === 'function') {
     renderPending = true;
@@ -752,7 +737,6 @@ function scheduleStartupRender({
         options: { loadingText, translateContainer },
       });
     }
-    traceGate('P5g', 'loading placeholder installed; starting resolver');
 
     let resolved = false;
     let fallbackRendered = false;
@@ -760,20 +744,17 @@ function scheduleStartupRender({
       if (fallbackRendered || run !== activeRenderRun) return;
       fallbackRendered = true;
       renderPending = false;
-      traceGate('P6g', 'fallback render');
       if (typeof renderLiveCityStats === 'function') renderLiveCityStats();
     };
     const fallbackTimer = (activeRenderTimer = setTimeout(() => {
       if (resolved || run !== activeRenderRun) return;
       logger?.warn('Metadata resolution timed out for entities:', missing);
-      traceGate('P5g', 'resolver still pending; retaining loading placeholder');
     }, fallbackTimeoutMs));
 
     const handleFailure = (err) => {
       if (resolved || run !== activeRenderRun) return;
       resolved = true;
       clearTimeout(fallbackTimer);
-      traceGate('P6g', 'resolver failed');
       logger?.warn('Failed to resolve missing city entities from map:', err);
       renderFallback();
     };
@@ -784,10 +765,6 @@ function scheduleStartupRender({
         resolved = true;
         clearTimeout(fallbackTimer);
         renderPending = false;
-        traceGate(
-          'P6g',
-          `resolver callback; fallbackRendered = ${fallbackRendered}`,
-        );
         logger?.info(
           `[TIMING:P6] StartupRenderOrchestrator: metadata resolved/ready | t = ${performance.now().toFixed(2)}ms`,
         );
@@ -802,18 +779,14 @@ function scheduleStartupRender({
           if (resolved || run !== activeRenderRun) return;
           resolved = true;
           clearTimeout(fallbackTimer);
-          traceGate('P6g', 'resolver settled without metadata updates');
           renderFallback();
         }, handleFailure);
       }
     } catch (err) {
       handleFailure(err);
     }
-  } else {
-    traceGate('P6g', 'no missing entities; direct render');
-    if (typeof renderLiveCityStats === 'function') {
-      renderLiveCityStats();
-    }
+  } else if (typeof renderLiveCityStats === 'function') {
+    renderLiveCityStats();
   }
 }
 
@@ -825,6 +798,7 @@ function subscribeMetadataRenders({
   onRenderBuildingCollectionTimes,
   onRenderGalaxy,
   onRenderLiveCityStats,
+  onRefreshStaleEntities,
 }) {
   if (
     !metadataStore ||
@@ -835,10 +809,17 @@ function subscribeMetadataRenders({
   }
 
   let metadataRenderTimer = null;
-  return metadataStore.subscribe(() => {
+  let needsStaleCheck = false;
+  return metadataStore.subscribe((event) => {
+    if (event?.type === 'metadataUpdated') needsStaleCheck = true;
     if (metadataRenderTimer) return;
     metadataRenderTimer = setTimeout(async () => {
       metadataRenderTimer = null;
+      const checkStale = needsStaleCheck;
+      needsStaleCheck = false;
+      if (checkStale && typeof onRefreshStaleEntities === 'function') {
+        onRefreshStaleEntities();
+      }
       if (typeof isDebugEnabled === 'function' && isDebugEnabled()) {
         logger?.info(
           `[TIMING:P6s] metadata subscription render timer fired | t = ${performance.now().toFixed(2)}ms | run = ${getTimingRun?.()}`,
@@ -1049,6 +1030,26 @@ function renderBuildingCollectionTimes(options = {}) {
   });
 }
 
+const refreshedStaleTokens = new Set();
+onWorldChange(() => refreshedStaleTokens.clear());
+
+function refreshStaleStartupEntities() {
+  if (renderPending || !lastStartupMsg) return;
+  const stale = detectMissingCityEntities(lastStartupMsg, (cid) =>
+    helper.getCityEntityDef?.(cid),
+  ).filter((cid) => {
+    const rev = staleRevision(cid);
+    const token = rev && cid + ':' + rev;
+    if (!token || refreshedStaleTokens.has(token)) return false;
+    refreshedStaleTokens.add(token);
+    return true;
+  });
+  if (stale.length)
+    resolveMissingCityEntities(stale, () => {
+      if (lastStartupMsg) startupService(lastStartupMsg);
+    });
+}
+
 subscribeMetadataRenders({
   metadataStore,
   isDebugEnabled,
@@ -1057,6 +1058,7 @@ subscribeMetadataRenders({
   onRenderBuildingCollectionTimes: renderBuildingCollectionTimes,
   onRenderGalaxy: () => blueGalaxyState.notify(),
   onRenderLiveCityStats: renderLiveCityStats,
+  onRefreshStaleEntities: refreshStaleStartupEntities,
 });
 
 function createStartupService({
@@ -1076,12 +1078,11 @@ function createStartupService({
         logger: injectedLogger,
         ...opts,
       }),
-    renderLiveCityStats: (ctx) => renderLiveCityStats(ctx),
-    renderBuildingCollectionTimes: (options = {}) =>
-      renderBuildingCollectionTimes(options),
+    renderLiveCityStats,
+    renderBuildingCollectionTimes,
     updateCombatTotals: (targetCity) =>
       updateCombatTotals(targetCity || injectedCity),
-    buildClanGoodsData: () => buildClanGoodsData(),
+    buildClanGoodsData,
     boostServiceAllBoosts,
     startupRenderState: injectedStartupRenderState,
     metadataStore: injectedMetadataStore,

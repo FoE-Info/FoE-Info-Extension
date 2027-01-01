@@ -1,4 +1,11 @@
-const { cachedEntities, liveRevisions } = require('./cityMetadataCache.js');
+const {
+  cachedEntries,
+  entityKey,
+  getWorld,
+  liveRevisions,
+  markRevision,
+  worldKey,
+} = require('./cityMetadataCache.js');
 /**
  * storageMetadataHydrator.js
  *
@@ -9,15 +16,28 @@ const { cachedEntities, liveRevisions } = require('./cityMetadataCache.js');
 
 const { metadataStore: store } = require('./MetadataStore.js');
 
+const ASSIGN_KEYS = [
+  'AllyDefs',
+  'ResearchDefs',
+  'MilitaryDefs',
+  'MetaIds',
+  'playerNameCache',
+  'deletedPlayerIds',
+];
+
 function missingDefs(defs) {
   return Object.fromEntries(
     Object.entries(defs).filter(([key, data]) => {
       const id = data?.id || key;
-      return (
-        !store.peekEntity(id) && !liveRevisions.has('building_entity_' + id)
-      );
+      return !store.peekEntity(id) && !liveRevisions.has(entityKey(id));
     }),
   );
+}
+
+function applyCachedEntries(entries, deps) {
+  if (!entries.length) return;
+  deps.processMetadataData?.(entries.map((entry) => entry.data));
+  for (const entry of entries) markRevision(entry.data.id, entry.revision);
 }
 
 /**
@@ -32,61 +52,37 @@ function missingDefs(defs) {
 function hydrateLookupDefinitions(key, value, deps = {}, metadataStore = null) {
   if (!value || typeof value !== 'object') return false;
 
-  switch (key) {
-    case 'ResourceDefs':
-      deps.setResourceDefs?.(value);
-      return true;
+  if (key === 'ResourceDefs') {
+    deps.setResourceDefs?.(value);
+    return true;
+  }
 
-    case 'BuildingEntityLookup':
-      for (const [id, url] of Object.entries(value)) {
-        const current =
+  if (
+    key === 'BuildingEntityLookup' ||
+    key.startsWith('BuildingEntityLookup:')
+  ) {
+    const scoped = key.length > 20;
+    if (scoped && key.slice(21) !== getWorld()) return true;
+    for (const [id, url] of Object.entries(value)) {
+      if (scoped && liveRevisions.has(entityKey(id))) continue;
+      const current =
+        scoped ? url : (
           metadataStore?.getLookupUrl?.(id) ||
           deps.BuildingEntityLookup?.[id] ||
-          url;
-        if (deps.BuildingEntityLookup) deps.BuildingEntityLookup[id] = current;
-        metadataStore?.registerLookupUrl?.(id, current);
-      }
-      return true;
-
-    case 'AllyDefs':
-      if (deps.AllyDefs) {
-        Object.assign(deps.AllyDefs, value);
-      }
-      return true;
-
-    case 'ResearchDefs':
-      if (deps.ResearchDefs) {
-        Object.assign(deps.ResearchDefs, value);
-      }
-      return true;
-
-    case 'MilitaryDefs':
-      if (deps.MilitaryDefs) {
-        Object.assign(deps.MilitaryDefs, value);
-      }
-      return true;
-
-    case 'MetaIds':
-      if (deps.MetaIds) {
-        Object.assign(deps.MetaIds, value);
-      }
-      return true;
-
-    case 'playerNameCache':
-      if (deps.playerNameCache) {
-        Object.assign(deps.playerNameCache, value);
-      }
-      return true;
-
-    case 'deletedPlayerIds':
-      if (deps.deletedPlayerIds) {
-        Object.assign(deps.deletedPlayerIds, value);
-      }
-      return true;
-
-    default:
-      return false;
+          url
+        );
+      if (deps.BuildingEntityLookup) deps.BuildingEntityLookup[id] = current;
+      metadataStore?.registerLookupUrl?.(id, current);
+    }
+    return true;
   }
+
+  if (ASSIGN_KEYS.includes(key)) {
+    if (deps[key]) Object.assign(deps[key], value);
+    return true;
+  }
+
+  return false;
 }
 
 /**
@@ -98,17 +94,26 @@ function hydrateLookupDefinitions(key, value, deps = {}, metadataStore = null) {
 function hydrateCityEntitiesFromSnapshot(result, deps = {}) {
   if (!result || typeof result !== 'object') return;
 
-  const entityList = cachedEntities(result['metadata:cityEntities'], store);
+  const scopedKey = worldKey('metadata:cityEntities');
+  const primary =
+    scopedKey !== 'metadata:cityEntities' && result[scopedKey] ?
+      cachedEntries(result[scopedKey], store)
+    : [];
+  const seen = new Set(primary.map((entry) => entry.data.id));
+  const fallback = cachedEntries(result['metadata:cityEntities'], store).filter(
+    (entry) => !seen.has(entry.data.id),
+  );
+  const entries = [...primary, ...fallback];
   const hasCityEntityDefs =
     result.CityEntityDefs && typeof result.CityEntityDefs === 'object';
 
   const pendingStartupMsg = deps.getPendingStartupMsg?.();
-  if (!hasCityEntityDefs && !entityList.length && !pendingStartupMsg) return;
+  if (!hasCityEntityDefs && !entries.length && !pendingStartupMsg) return;
 
   if (hasCityEntityDefs) {
     deps.processMetadataData?.(missingDefs(result.CityEntityDefs));
   }
-  if (entityList.length) deps.processMetadataData?.(entityList);
+  applyCachedEntries(entries, deps);
 
   deps.setMetadataLoaded?.(true);
   const lastStartupMsg =
@@ -138,32 +143,29 @@ function hydrateCityEntitiesFromSnapshot(result, deps = {}) {
  * @returns {boolean} True if the key was a city entity change
  */
 function hydrateCityEntitiesFromChange(key, newValue, deps = {}) {
-  if (key === 'CityEntityDefs') {
-    if (newValue && typeof newValue === 'object') {
-      deps.processMetadataData?.(missingDefs(newValue));
-      deps.setMetadataLoaded?.(true);
-      const lastStartupMsg =
-        deps.getLastStartupMsg?.() || deps.getServiceLastStartupMsg?.();
-      if (lastStartupMsg) {
-        deps.startupService?.(lastStartupMsg);
-      }
+  const isLegacy = key === 'CityEntityDefs';
+  const isMeta =
+    key === 'metadata:cityEntities' || key.startsWith('metadata:cityEntities:');
+  if (!isLegacy && !isMeta) return false;
+
+  if (isLegacy) {
+    if (!newValue || typeof newValue !== 'object') return false;
+    deps.processMetadataData?.(missingDefs(newValue));
+  } else {
+    if (key.length > 21 && key !== worldKey('metadata:cityEntities'))
       return true;
-    }
-  } else if (key === 'metadata:cityEntities') {
-    if (newValue?.entries && typeof newValue.entries === 'object') {
-      const entityList = cachedEntities(newValue, store);
-      if (!entityList.length) return true;
-      deps.processMetadataData?.(entityList);
-      deps.setMetadataLoaded?.(true);
-      const lastStartupMsg =
-        deps.getLastStartupMsg?.() || deps.getServiceLastStartupMsg?.();
-      if (lastStartupMsg) {
-        deps.startupService?.(lastStartupMsg);
-      }
-      return true;
-    }
+    if (!newValue?.entries || typeof newValue.entries !== 'object')
+      return false;
+    const entries = cachedEntries(newValue, store);
+    if (!entries.length) return true;
+    applyCachedEntries(entries, deps);
   }
-  return false;
+
+  deps.setMetadataLoaded?.(true);
+  const lastStartupMsg =
+    deps.getLastStartupMsg?.() || deps.getServiceLastStartupMsg?.();
+  if (lastStartupMsg) deps.startupService?.(lastStartupMsg);
+  return true;
 }
 
 module.exports = {

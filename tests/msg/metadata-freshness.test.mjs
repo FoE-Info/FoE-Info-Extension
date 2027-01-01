@@ -14,6 +14,12 @@ for (const [
   { late = false, schema = 1, versioned = false } = {},
 ] of [
   ['changed recognized revision', 1, 'new', { versioned: true }],
+  [
+    'changed recognized revision after startup',
+    1,
+    'new',
+    { late: true, versioned: true },
+  ],
   ['changed lookup before startup', 1, 'old'],
   ['changed lookup after startup', 1, 'old', { late: true }],
   ['exactly seven days', week, 'old'],
@@ -89,10 +95,10 @@ for (const [
       renderLiveCityStats: () => renders.push('fallback'),
     });
     await pending;
-    assert.deepEqual(renders, [expected]);
+    assert.deepEqual(renders, [late ? 'old' : expected]);
     if (late) {
       lookup[id] = newUrl;
-      // Even after disk expiry, the populated in-memory definition wins.
+      // Unrecognized URLs keep the in-memory definition; recognized revisions refresh it.
       now += week;
       await resolve([id]);
     }

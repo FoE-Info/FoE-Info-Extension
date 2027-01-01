@@ -89,12 +89,18 @@ MetadataService. The direct and synthetic routes share the same candidate
 buffer. Storage hydration does not establish a live revision.
 
 [Metadata persistence](game-data.md#lookup-lists-and-storage-races) uses a
-Web Lock per storage key around read, merge and write. The resolver rereads
-disk instead of retaining a private snapshot. Lookup debounce collects only
-locally ingested keys. Storage hydration cannot echo the entire lookup back.
-Unavailable locks or failed reads skip persistence and leave memory usable.
-An incompatible city cache version is left intact. The two keys are separate
-transactions and writers outside this protocol can still race.
+Web Lock per storage key around read, merge and write. When a playable world
+is active, `metadata:cityEntities` and `BuildingEntityLookup` persist to
+`:<world>` keys while keeping legacy global keys intact as read-only
+fallbacks; other worlds' scoped storage events are ignored, and world
+switches clear prior-world lookup state, deferred buffers, pending lookup
+patches and in-flight downloads. The resolver rereads disk instead of
+retaining a private snapshot. Lookup debounce collects only locally ingested
+keys. Storage hydration cannot echo the entire lookup back. Unavailable locks
+or failed reads skip persistence and leave memory usable. An incompatible
+city cache version is left intact. Loaded in-memory revision provenance lets
+startup, resolver, and post-startup `metadataUpdated` handlers refresh stale
+definitions without removing fallback entities on CDN failure.
 
 `msg/StartupService.js` retains the latest startup payload and derived city
 context. After processing city entities, `scheduleStartupRender` checks the

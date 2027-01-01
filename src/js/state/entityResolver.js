@@ -5,6 +5,8 @@
  * for Forge of Empires building and city entity metadata.
  */
 
+const { cleanEntityId } = require('./cityMetadataCache.js');
+
 let logger = null;
 let isDebugEnabled = () => false;
 try {
@@ -40,6 +42,7 @@ function isEntityEqual(a, b) {
 
 function indexEntityAliases(entitiesMap, entity) {
   if (!entitiesMap || !entity || !entity.id) return;
+  const previous = entitiesMap.get(entity.id);
 
   entitiesMap.set(entity.id, entity);
 
@@ -63,21 +66,19 @@ function indexEntityAliases(entitiesMap, entity) {
     const rawEntityId = entity.id.replace(/^building_entity_/, '');
     entitiesMap.set(rawEntityId, entity);
 
-    const cleanId = rawEntityId
-      .replace(/^(W_|R_|X_|L_|D_|B_|M_|S_|P_|G_|Q_)/, '')
-      .replace(/^(MultiAge_|AllAge_)/, '');
+    const cleanId = cleanEntityId(rawEntityId);
     if (cleanId) {
-      if (!entitiesMap.has(cleanId)) entitiesMap.set(cleanId, entity);
-      if (!entitiesMap.has(`building_entity_${cleanId}`))
-        entitiesMap.set(`building_entity_${cleanId}`, entity);
-      if (!entitiesMap.has(`W_MultiAge_${cleanId}`))
-        entitiesMap.set(`W_MultiAge_${cleanId}`, entity);
-      if (!entitiesMap.has(`R_MultiAge_${cleanId}`))
-        entitiesMap.set(`R_MultiAge_${cleanId}`, entity);
-      if (!entitiesMap.has(`M_MultiAge_${cleanId}`))
-        entitiesMap.set(`M_MultiAge_${cleanId}`, entity);
-      if (!entitiesMap.has(`M_AllAge_${cleanId}`))
-        entitiesMap.set(`M_AllAge_${cleanId}`, entity);
+      for (const alias of [
+        cleanId,
+        `building_entity_${cleanId}`,
+        `W_MultiAge_${cleanId}`,
+        `R_MultiAge_${cleanId}`,
+        `M_MultiAge_${cleanId}`,
+        `M_AllAge_${cleanId}`,
+      ]) {
+        const cur = entitiesMap.get(alias);
+        if (!cur || cur === previous) entitiesMap.set(alias, entity);
+      }
     }
   }
 }
@@ -91,10 +92,7 @@ function peekEntity(entitiesMap, id) {
     null;
 
   if (!found && typeof id === 'string') {
-    const cleanId = id
-      .replace(/^building_entity_/, '')
-      .replace(/^(W_|R_|X_|L_|D_|B_|M_|S_|P_|G_|Q_)/, '')
-      .replace(/^(MultiAge_|AllAge_)/, '');
+    const cleanId = cleanEntityId(id);
     if (cleanId) {
       found =
         entitiesMap.get(cleanId) ||

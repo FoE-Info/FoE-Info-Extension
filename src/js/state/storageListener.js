@@ -197,7 +197,8 @@ function handleReceiveStorage(result, deps = {}) {
 
   // Pass 1: Process lookups, definitions, and settings first
   for (const [key, value] of Object.entries(result)) {
-    if (key === 'CityEntityDefs' || key === 'metadata:cityEntities') continue;
+    if (key === 'CityEntityDefs' || key.startsWith('metadata:cityEntities'))
+      continue;
 
     if (key === 'panelSizes') {
       resolved.setToolOptions?.(value);

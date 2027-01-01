@@ -259,10 +259,28 @@ const earlyBodyLimit = 256;
 
 const {
   cityRevision,
+  entityKey,
   liveRevisions,
+  markRevision,
+  onWorldChange,
 } = require('../state/cityMetadataCache.js');
 const lookupKey = 'building_entity_lookup';
 const earlyLists = new Map();
+
+onWorldChange(() => {
+  earlyBodies.clear();
+  earlyLists.clear();
+  metadataStore.lookupUrls.clear();
+  for (const key of Object.keys(BuildingEntityLookup))
+    delete BuildingEntityLookup[key];
+});
+
+function stampBodyRevision(data, url) {
+  const match = cityRevision(url);
+  if (!match || match[1] === lookupKey || !data || Array.isArray(data)) return;
+  const id = getEntityId(data.id);
+  if (id && entityKey(id) === match[1]) markRevision(id, match[2]);
+}
 
 function registerLookup(identifier, url) {
   const rawId = String(identifier).replace(/^building_entity_/, '');
@@ -281,6 +299,7 @@ function registerLookup(identifier, url) {
     if (body) {
       pending.delete(token);
       processMetadataEntry(body);
+      if (key !== lookupKey) markRevision(rawId, match[2]);
     }
   } else {
     liveRevisions.delete(key);
@@ -317,6 +336,7 @@ function processMetadataEntry(msg) {
       msg.responseData.forEach((item) => processMetadataEntry(item));
     } else if (typeof msg.responseData === 'object') {
       processMetadataEntry(msg.responseData);
+      if (msg.isDirectMetadata) stampBodyRevision(msg.responseData, msg.reqUrl);
     }
     return;
   }
@@ -427,21 +447,18 @@ function processMetadataData(data, options = {}) {
       if (data.__class__ || data.id || (data.identifier && data.url)) {
         processMetadataEntry(data);
       } else {
-        for (const key in data) {
-          if (Object.prototype.hasOwnProperty.call(data, key)) {
-            const entry = data[key];
-            if (
-              typeof entry === 'string' &&
-              entry.startsWith('http') &&
-              key.includes('building_entity')
-            ) {
-              registerLookup(key, entry);
-            } else if (Array.isArray(entry)) {
-              for (let i = 0; i < entry.length; i++)
-                processMetadataEntry(entry[i]);
-            } else if (entry && typeof entry === 'object') {
-              processMetadataEntry(entry);
-            }
+        for (const [key, entry] of Object.entries(data)) {
+          if (
+            typeof entry === 'string' &&
+            entry.startsWith('http') &&
+            key.includes('building_entity')
+          ) {
+            registerLookup(key, entry);
+          } else if (Array.isArray(entry)) {
+            for (let i = 0; i < entry.length; i++)
+              processMetadataEntry(entry[i]);
+          } else if (entry && typeof entry === 'object') {
+            processMetadataEntry(entry);
           }
         }
       }
@@ -449,6 +466,7 @@ function processMetadataData(data, options = {}) {
     // A synthetic replay after an await must not roll back a later lookup.
     if (options.metaId === 'building_entity_lookup' && typeof data === 'object')
       handledLookups.add(data);
+    stampBodyRevision(data, options.reqUrl);
   } finally {
     if (!wasBatch) {
       isBatchProcessing = false;
@@ -510,20 +528,10 @@ module.exports = {
   fetchedMetadataUrls: resolver.fetchedMetadataUrls,
   getEntityId,
   getCandidateEntityLookupKeys: resolver.getCandidateEntityLookupKeys,
-  processMetadataEntry,
-  processMetadataData,
-  resolveMissingCityEntities,
-  resolveMissingUnitTypes,
-  resolveResearchMetadata,
-  onMetadataUpdated,
-  notifyMetadataUpdated,
-  triggerMetadataUpdated,
+  ...metadataService,
   VolcanoProvinceDefs,
   WaterfallProvinceDefs,
   BuildingDefs,
-  register,
   metadataService,
 };
 module.exports.default = module.exports;
-module.exports.register = register;
-module.exports.metadataService = metadataService;

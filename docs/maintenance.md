@@ -1,5 +1,44 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 Brave validation, cross-world isolation and stale memory
+
+[Live Brave validation, cross-world isolation and stale memory](game-data.md#live-brave-validation-cross-world-isolation-and-stale-memory)
+records passive CDP checks on the active Brave Origin Flatpak session
+(one game tab, one DevTools window exposing `/devtools.html` and `/panel.html`
+for `FoE-Info (DEV)` 0.0.835 on one `chrome-extension://` origin). An
+ephemeral Web Lock probe confirmed shared lock scope between `/panel.html`
+and `/devtools.html`. Retained panel HAR confirmed `building_entity_lookup`
+uses the `<identifier>-<40 hex>` suffix (39/40 descriptors) and measured
+647,639 JSON bytes for 2,894 entries (~971 KB UTF-16 strings; ~2–3 MB cap
+for two retained lists in a 50.97 MB heap). Read-only storage inspection
+found two known worlds, 5,829 lookup entries across one CDN host and 68
+valid version-1 `metadata:cityEntities` entries, all 68 unversioned.
+
+Four initially failing regression cases reproduced stale in-memory
+definitions after unversioned storage hydration, stale-refresh fallback on
+CDN failure, cross-world storage key collisions and world-switch races.
+Loaded in-memory revision provenance now triggers startup, resolver,
+same-world storage and post-startup `metadataUpdated` refreshes while
+retaining prior definitions as offline fallbacks; `entityResolver.js`
+updates replaced `cleanId` aliases. Active playable worlds isolate
+`metadata:cityEntities:<world>` and `BuildingEntityLookup:<world>` while
+keeping global keys intact as read fallbacks (no migration or reset), and
+world switches clear prior-world lookup state, deferred buffers, pending
+lookup patches and in-flight downloads. Repeated entity-ID, lookup,
+hydrator and era-tally boilerplate and verbose `traceGate` debug strings
+were simplified to stay within the unchanged `app.js` budget.
+
+All 108 focused tests passed. Isolated full verification passed with 2,092
+passing, zero failures and one optional skip. Coverage, reference/callsite/default-arg
+audits, dev and prod builds and bundle budgets passed (`app.js` at 726.8 KB
+against 726.9 KB allowed).
+
+Remaining open: confirm Web Lock sharing across two simultaneously open
+`/panel.html` frames, observe the updated build on a natural startup after
+reload, and investigate reordered top-level descriptors, partial lookup
+lists and dual capture path overlap. No browser reload, storage write or
+gameplay interaction was performed.
+
 ## 2027-01-01 · Phase 3 lookup and storage ordering
 
 [Lookup lists and storage races](game-data.md#lookup-lists-and-storage-races)
