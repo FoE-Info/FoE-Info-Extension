@@ -464,7 +464,7 @@ function createGreatBuildingsService({
       GbDonationService.extractRankingLevel(msg, data, context);
     localSyncRankingPayload(msg, rankingParams, extractedLevel);
 
-    const currentViewerId = activeState?.PlayerID || 0;
+    const currentViewerId = activeState?.MyInfo?.id || MyInfo.id || 0;
     GbDonationService.updateContributionProgress(
       GBselected,
       rankings,
@@ -472,14 +472,24 @@ function createGreatBuildingsService({
       currentViewerId,
     );
 
-    const pId = rankingParams?.playerId || GBselected.player || currentViewerId;
+    const pId =
+      rankingParams?.playerId ??
+      GBselected.player?.player_id ??
+      GBselected.player;
     const eId =
       rankingParams?.entityId || GBselected.id || GBselected.entity_id;
-    if (eId) {
-      const cached = activeGbRegistry.getGreatBuilding(pId, eId);
-      if (cached) {
-        cached.current = GBselected.current;
-        cached.current_progress = GBselected.current;
+    if (eId && pId != null) {
+      // Own city and overview records share progress. Entity-only fallback
+      // matches are useful for display but must never receive a write.
+      const owners =
+        currentViewerId && (pId == 0 || pId == currentViewerId) ?
+          [0, currentViewerId]
+        : [pId];
+      for (const owner of owners) {
+        const cached = activeGbRegistry.getGreatBuilding(owner, eId);
+        if (cached?.player_id == owner && cached.id == eId) {
+          cached.current = GBselected.current;
+        }
       }
     }
 

@@ -28,6 +28,43 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
   });
 
   await t.test(
+    'contribution progress stays with its owner and resets on a new level',
+    () => {
+      const service = gbServicePkg.createGreatBuildingsService({
+        state: { MyInfo: { id: 42 } },
+      });
+      for (const owner of [0, 42]) {
+        registerGreatBuilding(
+          { id: 123, level: 12, current: 100, total: 999, currentTier: 'gold' },
+          owner,
+        );
+      }
+      const contribute = (owner, progress) =>
+        service.contributeForgePoints({
+          requestData: [123, owner, 12, 20],
+          responseData: [
+            { player: { player_id: owner }, forge_points: progress },
+          ],
+        });
+      contribute(42, 120);
+      assert.equal(getGreatBuilding(42, 123).current, 120);
+      assert.equal(getGreatBuilding(0, 123).current, 120);
+      contribute(88, 333);
+      assert.equal(getGreatBuilding(0, 123).current, 120);
+      assert.equal(getGreatBuilding(42, 123).current, 120);
+      registerGreatBuilding({ id: 123, level: 13, current_progress: 0 }, 0);
+      const selected = {};
+      service.syncRankingPayload(
+        { responseData: [] },
+        { playerId: 42, entityId: 123 },
+        13,
+        selected,
+      );
+      assert.equal(selected.current, 0);
+    },
+  );
+
+  await t.test(
     'own rankings keep the overview tier when city snapshots omit it',
     async () => {
       const { MessageDispatcher } =
