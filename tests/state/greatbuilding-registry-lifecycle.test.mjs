@@ -25,6 +25,8 @@ import test from 'node:test';
 const require = createRequire(import.meta.url);
 const registry = require('../../src/js/state/GreatBuildingRegistry.js');
 const bridge = require('../../src/js/ui/networkBridge.js');
+const metadataStorePkg = require('../../src/js/state/MetadataStore.js');
+const metadataStore = metadataStorePkg.metadataStore || metadataStorePkg;
 
 const { registerGreatBuilding, getGreatBuilding, reset, getRegistry } =
   registry;
@@ -48,7 +50,10 @@ const entityAt = (i) => ({
 });
 
 test('GreatBuildingRegistry lifecycle: bound, aliasing, world reset', async (t) => {
-  t.beforeEach(() => reset());
+  t.beforeEach(() => {
+    reset();
+    metadataStore.reset();
+  });
 
   await t.test('preserves tier when a partial update is registered', () => {
     const entity = { ...entityAt(1), currentTier: { value: 'gold' } };
@@ -56,6 +61,46 @@ test('GreatBuildingRegistry lifecycle: bound, aliasing, world reset', async (t) 
     registerGreatBuilding({ id: entity.id, level: 20 }, 1001);
     assert.equal(getGreatBuilding(1001, entity.id).currentTier.value, 'gold');
   });
+
+  await t.test('infers gold or copper tier from metadata and level', () => {
+    metadataStore.registerEntity({
+      id: slug,
+      type: 'greatbuilding',
+      maxTier: { value: 'gold' },
+      bonuses: [{ tier: { value: 'copper' } }, { tier: { value: 'gold' } }],
+    });
+
+    const copper = registerGreatBuilding(
+      { id: 910001, cityentity_id: slug, type: 'greatbuilding', level: 99 },
+      1001,
+    );
+    const gold = registerGreatBuilding(
+      { id: 910002, cityentity_id: slug, type: 'greatbuilding', level: 100 },
+      1001,
+    );
+
+    assert.equal(copper.currentTier.value, 'copper');
+    assert.equal(gold.currentTier.value, 'gold');
+  });
+
+  await t.test(
+    'backfills tier when metadata arrives after the city entity',
+    () => {
+      registerGreatBuilding(
+        { id: 910003, cityentity_id: slug, type: 'greatbuilding', level: 100 },
+        1001,
+      );
+      assert.equal(getGreatBuilding(1001, 910003).currentTier, undefined);
+
+      metadataStore.registerEntity({
+        id: slug,
+        type: 'greatbuilding',
+        maxTier: { value: 'gold' },
+      });
+
+      assert.equal(getGreatBuilding(1001, 910003).currentTier.value, 'gold');
+    },
+  );
 
   await t.test(
     'does not inherit another player’s tier for a shared entity id',

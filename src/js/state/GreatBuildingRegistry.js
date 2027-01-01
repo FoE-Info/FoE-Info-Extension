@@ -9,6 +9,9 @@
 const metadataStorePkg = require('./MetadataStore.js');
 const metadataStore = metadataStorePkg.metadataStore || metadataStorePkg;
 const { getGreatBuildingName } = require('../calc/utils/gbNames.js');
+const {
+  resolveGreatBuildingTier,
+} = require('../calc/GreatBuildingCalculator.js');
 const BigNumber = require('bignumber.js');
 
 /**
@@ -83,6 +86,19 @@ function evictIfNeeded() {
   }
 }
 
+function refreshDerivedTier(record) {
+  if (!record || record.currentTier?.value || record.currentTier) return record;
+  const cityEntityId =
+    record.cityentity_id ||
+    record.city_entity_id ||
+    record.cityEntityId ||
+    record.id;
+  const metaDef = metadataStore.getEntity(cityEntityId);
+  const resolved = resolveGreatBuildingTier(record, metaDef);
+  if (resolved) record.currentTier = { value: resolved };
+  return record;
+}
+
 /** Look up a record by eid alone, through the derived index. */
 function pickByEid(eid, { bumpRecency = true } = {}) {
   const bucket = byEid.get(String(eid));
@@ -90,14 +106,18 @@ function pickByEid(eid, { bumpRecency = true } = {}) {
   // Prefer an owner-0 record like the pre-normalization `0_${eId}` alias did.
   for (const k of bucket) {
     if (k.startsWith('0_') && gbRegistry.has(k)) {
-      return bumpRecency ? touch(k, gbRegistry.get(k)) : gbRegistry.get(k);
+      return refreshDerivedTier(
+        bumpRecency ? touch(k, gbRegistry.get(k)) : gbRegistry.get(k),
+      );
     }
   }
   const latest = [...bucket].reverse().find((k) => gbRegistry.has(k));
   if (latest === undefined) return null;
-  return bumpRecency ?
+  return refreshDerivedTier(
+    bumpRecency ?
       touch(latest, gbRegistry.get(latest))
-    : gbRegistry.get(latest);
+    : gbRegistry.get(latest),
+  );
 }
 
 /**
@@ -239,6 +259,16 @@ function registerGreatBuilding(entity, playerId) {
     : existing.connected !== undefined ? existing.connected
     : true;
 
+  const explicitTier =
+    entity.currentTier ??
+    (ownerPart(existing.player_id) === ownerPart(pId) ?
+      existing.currentTier
+    : undefined);
+  const resolvedTier =
+    explicitTier ? null : resolveGreatBuildingTier({ level }, metaDef);
+  const currentTier =
+    explicitTier ?? (resolvedTier ? { value: resolvedTier } : undefined);
+
   const normalized = {
     ...existing,
     id: eId,
@@ -253,11 +283,7 @@ function registerGreatBuilding(entity, playerId) {
     current,
     total,
     connected,
-    currentTier:
-      entity.currentTier ??
-      (ownerPart(existing.player_id) === ownerPart(pId) ?
-        existing.currentTier
-      : undefined),
+    currentTier,
     raw: entity,
   };
 
@@ -340,7 +366,9 @@ function getGreatBuilding(playerId, entityId) {
   ) {
     const compositeKey = canonicalKey(playerId, entityId);
     if (gbRegistry.has(compositeKey)) {
-      return touch(compositeKey, gbRegistry.get(compositeKey));
+      return refreshDerivedTier(
+        touch(compositeKey, gbRegistry.get(compositeKey)),
+      );
     }
     return pickByEid(entityId);
   }
