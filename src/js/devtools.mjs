@@ -196,16 +196,17 @@ browser.devtools.network.onRequestFinished.addListener((request) => {
     if (postText === '{}' || postText === '[]') {
       postText = null;
     }
+    const postData = postText ? { text: postText } : null;
     return {
       url: reqUrl,
       method: request.request?.method || 'GET',
       headers,
-      postData: { text: postText },
+      postData,
       request: {
         url: reqUrl,
         method: request.request?.method || 'GET',
         headers,
-        postData: { text: postText },
+        postData,
       },
     };
   };

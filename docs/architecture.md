@@ -68,13 +68,17 @@ priority-sorted order, isolates message failures, and yields periodically. Batch
 priority is distinct from the listener's packet admission order.
 
 `protocol/dedupCache.js` defaults to a one-second window and 500 entries. Its key
-combines URL, decoded body length, a body sample (first and last 100 characters
-for bodies over 200 characters), and the first 120 characters of request data.
-Replay suppression compares bounded samples, so equal-length bodies with
-matching samples can collide without full-payload equality. Cache insertion precedes
+combines URL, decoded body length, a deterministic 64-bit (dual 32-bit) hash of
+the full decoded body, and the length and hash of the normalized request payload.
+DevTools GET/empty-body extraction (`devtools.mjs`) and `protocol/requestPayload.js`
+normalize absent request bodies to `null` so MAIN-world and DevTools paths
+produce identical keys for GET CDN metadata requests. Cache insertion precedes
 JSON parsing, so even a parse failure can suppress an immediate matching replay.
 A cache hit does not extend its timestamp, and capacity eviction removes the
-first key in insertion order.
+first key in insertion order. Same-world page reloads via `devtools.network.onNavigated`
+advance the dispatch generation, clear the dedup cache, clear session metadata
+buffers/revisions, and invalidate in-flight resolver downloads while retaining
+same-world fallback lookups and definitions.
 
 ## Startup Metadata and Render Coordination
 

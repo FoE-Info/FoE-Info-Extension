@@ -266,13 +266,17 @@ const {
 } = require('../state/cityMetadataCache.js');
 const lookupKey = 'building_entity_lookup';
 const earlyLists = new Map();
+let lastTopLevelReqId = 0;
 
-onWorldChange(() => {
+onWorldChange((next, prev) => {
   earlyBodies.clear();
   earlyLists.clear();
-  metadataStore.lookupUrls.clear();
-  for (const key of Object.keys(BuildingEntityLookup))
-    delete BuildingEntityLookup[key];
+  lastTopLevelReqId = 0;
+  if (prev && next !== prev) {
+    metadataStore.lookupUrls.clear();
+    for (const key of Object.keys(BuildingEntityLookup))
+      delete BuildingEntityLookup[key];
+  }
 });
 
 function stampBodyRevision(data, url) {
@@ -326,6 +330,15 @@ function processMetadataEntry(msg) {
   if (!msg || typeof msg !== 'object') return;
 
   if (msg.responseData) {
+    if (
+      !msg.isDirectMetadata &&
+      typeof msg.requestId === 'number' &&
+      msg.requestId > 0 &&
+      Array.isArray(msg.responseData)
+    ) {
+      if (msg.requestId < lastTopLevelReqId) return;
+      lastTopLevelReqId = msg.requestId;
+    }
     if (
       msg.isDirectMetadata &&
       (handledLookups.has(msg.responseData) ||

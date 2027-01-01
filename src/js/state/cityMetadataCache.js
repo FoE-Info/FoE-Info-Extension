@@ -6,6 +6,7 @@ const liveRevisions = new Map();
 const loadedRevisions = new Map();
 const worldListeners = new Set();
 let activeWorld = null;
+let sessionGen = 0;
 
 const entityKey = (id) =>
   'building_entity_' + String(id).replace(/^building_entity_/, '');
@@ -21,6 +22,7 @@ const cityRevision = (url) =>
   /[?&]id=(building_entity_[^&#]+)-([a-f\d]{40})(?:&|$)/i.exec(url);
 
 const getWorld = () => activeWorld;
+const getSession = () => sessionGen;
 const worldKey = (base, world = activeWorld) =>
   world ? base + ':' + world : base;
 const onWorldChange = (fn) => (
@@ -28,15 +30,16 @@ const onWorldChange = (fn) => (
   () => worldListeners.delete(fn)
 );
 
-function setWorld(world) {
+function setWorld(world, reload) {
   const next =
     typeof world === 'string' && /^[a-z]+[1-9][0-9]*$/i.test(world.trim()) ?
       world.trim().toLowerCase()
     : null;
-  if (next === activeWorld) return false;
+  if (next === activeWorld && !(reload && next)) return false;
   const prev = activeWorld;
   activeWorld = next;
-  if (prev && next) {
+  if ((prev && next) || (reload && next)) {
+    sessionGen += 1;
     liveRevisions.clear();
     for (const fn of worldListeners) fn(next, prev);
   }
@@ -111,6 +114,7 @@ module.exports = {
   cleanEntityId,
   cityRevision,
   getWorld,
+  getSession,
   worldKey,
   onWorldChange,
   setWorld,

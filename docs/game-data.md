@@ -235,3 +235,47 @@ reproduce and verify:
 Reordered top-level descriptors, partial lookup lists, competing live
 revisions across two simultaneously open worlds and live verification after
 loading the updated build remain open.
+
+### Reload reset, descriptor ordering and deduplication · 2027-01-01
+
+A passive HAR scan of the active Brave FoE-Info panel (2,168 total entries;
+66 `/game/json` requests, 8 with readable bodies; 620 GET CDN metadata
+requests including 4 `building_entity_lookup` requests) established:
+
+- Readable `/game/json` batches carried strictly monotonic `requestId` values
+  (`1..2`, `3`, `5`, `6`, `7`, `11`, `12..13`, `14`; 0 regressions), with one
+  `StaticDataService.getMetadata` batch at `requestId: 2` (synthetic direct CDN
+  routing uses `requestId: 0`).
+- Read-only inspection of the live `DedupCache` (251 entries: 60 `/game/json`,
+  191 metadata, 0 `wss:` keys) showed zero `{"text":null}` keys while the panel
+  was backgrounded (MAIN-world intake only) and highlighted that `wss:` frames
+  were not entering `DedupCache`, warranting future passive inspection of the
+  live WebSocket URL path against `isFoeWebSocketUrl`.
+
+Five initially failing regression cases reproduced and verified fixes for:
+
+- **Full-body and request-payload hashing (`dedupCache.js`):** Equal-length
+  responses differing only in the middle and request payloads differing past
+  120 characters no longer collide.
+- **Dual-path GET deduplication (`devtools.mjs`, `requestPayload.js`):**
+  DevTools previously wrapped empty GET bodies as `{ postData: { text: null } }`,
+  causing `extractRequestPayload` to return `{ text: null }` while MAIN-world
+  passed `null` and bypassing deduplication on GET CDN metadata fetches. Both
+  paths now normalize empty GET payloads to `null`.
+- **Same-world reload reset (`networkBridge.js`, `cityMetadataCache.js`,
+  `MetadataService.js`, `MetadataResolver.js`):** `devtools.network.onNavigated`
+  to the same world now advances dispatch generation, clears `DedupCache`,
+  increments the metadata session generation, clears `liveRevisions`,
+  `earlyBodies`, `earlyLists`, pending debounced lookup patches and stale-refresh
+  tokens, and discards pre-reload in-flight resolver downloads while keeping
+  same-world fallback lookups and entities intact.
+- **Top-level descriptor ordering (`MetadataService.js`):** Within a session,
+  an out-of-order `StaticDataService.getMetadata` RPC response with a lower
+  positive `requestId` cannot overwrite a newer top-level descriptor batch; the
+  watermark resets on reload and world switches.
+
+Still open: confirm two-panel Web Lock sharing when two game panels are open,
+measure live capture overlap with the FoE-Info panel focused (and inspect the
+live WebSocket endpoint path), check whether FoE ever emits partial
+`building_entity_lookup` payloads, and observe the updated build after
+reloading the unpacked extension.

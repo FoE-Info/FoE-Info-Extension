@@ -40,6 +40,7 @@ const {
   cleanEntityId,
   cacheEntries,
   cachedEntity,
+  getSession,
   getWorld,
   markRevision,
   onWorldChange,
@@ -162,6 +163,7 @@ async function resolveMissingCityEntities(
   if (!ids || ids.length === 0) return;
   const uniqueIds = [...new Set(ids)];
   const startWorld = getWorld();
+  const startSession = getSession();
   const cacheKey = worldKey(PERSISTENT_METADATA_KEY, startWorld);
   const toFetch = [];
   const newlyFetched = {};
@@ -245,7 +247,8 @@ async function resolveMissingCityEntities(
           if (res.ok) {
             const json = await res.json();
             if (json) {
-              if (getWorld() !== startWorld) return false;
+              if (getWorld() !== startWorld || getSession() !== startSession)
+                return false;
               const current = definition(item.id);
               if (
                 current &&
@@ -284,7 +287,8 @@ async function resolveMissingCityEntities(
   await persistMetadataBatch(
     newlyFetched,
     (id) => {
-      if (getWorld() !== startWorld) return false;
+      if (getWorld() !== startWorld || getSession() !== startSession)
+        return false;
       const source = sources.get(id);
       return source.url === lookupUrl(id) && source.entity === definition(id);
     },

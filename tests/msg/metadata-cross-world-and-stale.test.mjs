@@ -7,15 +7,27 @@ import {
   scheduleStartupRender,
   startupService,
 } from '../../src/js/msg/StartupService.js';
-import { MessageDispatcher } from '../../src/js/protocol/MessageDispatcher.js';
-import { detectAndSyncWorldOrigin } from '../../src/js/protocol/networkListener.js';
+import {
+  MessageDispatcher,
+  messageDispatcher,
+} from '../../src/js/protocol/MessageDispatcher.js';
+import {
+  detectAndSyncWorldOrigin,
+  processContentDirect,
+  resetDispatchOrdering,
+  stampNextDispatchToken,
+} from '../../src/js/protocol/networkListener.js';
 import * as cityCache from '../../src/js/state/cityMetadataCache.js';
 import { metadataStore } from '../../src/js/state/MetadataStore.js';
 import {
   handleReceiveStorage,
   handleStorageChange,
 } from '../../src/js/state/storageListener.js';
-import { createWorldSwitcher } from '../../src/js/ui/networkBridge.js';
+import {
+  bindNetworkBridge,
+  createWorldSwitcher,
+} from '../../src/js/ui/networkBridge.js';
+import intakePolicy from '../../src/js/utils/intakePolicy.js';
 
 const revUrl = (key, ch) =>
   'https://example.invalid/metadata?id=' + key + '-' + ch.repeat(40);
@@ -519,4 +531,212 @@ test('late building_entity_lookup arriving after startupService refreshes stale 
   assert.deepEqual(fetched, [urlB]);
   assert.equal(getCityEntityDef(id)?.name, 'PostLookupFreshB');
   assert.equal(cityCache.staleRevision(id), null);
+});
+
+test('same-world onNavigated reload resets session generation, metadata buffers, dedup cache, and in-flight downloads', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => {
+    resetDispatchOrdering();
+    messageDispatcher.clearDedupCache();
+  });
+
+  const id = 'W_MultiAge_SameWorldReload1';
+  const identifier = 'building_entity_' + id;
+  const store = installMockChrome(t);
+
+  let navListener = null;
+  const browserObj = {
+    devtools: {
+      inspectedWindow: { eval: (_s, cb) => cb('en7.forgeofempires.com') },
+      network: {
+        onNavigated: {
+          addListener(fn) {
+            navListener = fn;
+          },
+        },
+      },
+    },
+  };
+
+  bindNetworkBridge({
+    browser: browserObj,
+    storage: {
+      setWorld() {},
+      registerKnownWorld() {},
+      getWorldSettings: async () => ({}),
+      isPlayableWorld: (w) => /^en[1-9][0-9]*$/.test(w),
+    },
+    state: {},
+    setOptions() {},
+    setGameOrigin() {},
+    getInspectedWorldId: () => 'en7',
+    setInspectedWorldId() {},
+    getGameVersion: () => 0,
+    setGameVersion() {},
+    onGameVersionChange() {},
+    networkListeners() {},
+  });
+  await Promise.resolve();
+
+  const dispatcher = new MessageDispatcher();
+  metadata.register(dispatcher);
+  const urlA = revUrl(identifier, 'a');
+  const urlB = revUrl(identifier, 'b');
+
+  // Pre-reload session establishes live revision A and starts an in-flight download + pending lookup persist.
+  await dispatcher.dispatchRaw(
+    revUrl('building_entity_lookup', 'a'),
+    JSON.stringify([{ identifier, url: urlA }]),
+  );
+  assert.equal(cityCache.liveRevisions.get(identifier), 'a'.repeat(40));
+
+  // Populate shared dedupCache before reload.
+  const startupUrl = 'https://en7.forgeofempires.com/game/json?h=abc';
+  assert.equal(
+    messageDispatcher.isDuplicate(startupUrl, '[{"requestId":1}]', null, 1000),
+    false,
+  );
+
+  // Start a slow resolver download and a queued pre-reload dispatch.
+  const fetchStarted = Promise.withResolvers();
+  const fetchResponse = Promise.withResolvers();
+  t.mock.method(globalThis, 'fetch', (url) => {
+    fetchStarted.resolve(url);
+    return fetchResponse.promise;
+  });
+  const pendingDownload = metadata.resolveMissingCityEntities([id]);
+  assert.equal(await fetchStarted.promise, urlA);
+
+  const preReloadGen = intakePolicy.currentDispatchGeneration();
+  const blocker = Promise.withResolvers();
+  const seenAfterReload = [];
+  const occupying = processContentDirect(
+    startupUrl,
+    '[{"requestId":1}]',
+    '',
+    [],
+    null,
+    {
+      messageDispatcher: {
+        dispatchRaw: async () => {
+          await blocker.promise;
+          return { batchResult: { results: [] } };
+        },
+      },
+    },
+    stampNextDispatchToken(preReloadGen),
+  );
+  const queuedPreReload = processContentDirect(
+    startupUrl,
+    '[{"requestId":2}]',
+    '',
+    [],
+    null,
+    {
+      messageDispatcher: {
+        dispatchRaw: async (u) => {
+          seenAfterReload.push(u);
+          return { batchResult: { results: [] } };
+        },
+      },
+    },
+    stampNextDispatchToken(preReloadGen),
+  );
+
+  // Trigger a SAME-WORLD reload on en7.
+  navListener('https://en7.forgeofempires.com/game/index');
+
+  // 1. Dispatch generation advanced -> queued pre-reload dispatch is dropped.
+  blocker.resolve();
+  const queuedResult = await queuedPreReload;
+  await occupying;
+  assert.equal(queuedResult?.dropped, true);
+  assert.deepEqual(seenAfterReload, []);
+
+  // 2. Shared dedup cache cleared -> fast reload startup is not suppressed.
+  assert.equal(
+    messageDispatcher.isDuplicate(startupUrl, '[{"requestId":1}]', null, 1100),
+    false,
+  );
+
+  // 3. Old liveRevisions cleared (so a new body rev B before lookup is not vetoed by pre-reload rev A),
+  //    while same-world BuildingEntityLookup fallback stays intact.
+  assert.equal(cityCache.liveRevisions.has(identifier), false);
+  assert.equal(metadataStore.getLookupUrl(id), urlA);
+
+  // 4. Pre-reload debounced lookup persist was cancelled.
+  t.mock.timers.tick(2000);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(store.disk['BuildingEntityLookup:en7'], undefined);
+
+  // 5. Pre-reload in-flight download resolves late -> discarded, not applied or persisted.
+  fetchResponse.resolve({
+    ok: true,
+    json: async () => ({ id, name: 'PreReloadStaleA' }),
+  });
+  await pendingDownload;
+  assert.equal(metadataStore.peekEntity(id), null);
+  assert.equal(store.disk['metadata:cityEntities:en7'], undefined);
+
+  // 6. Post-reload session can immediately ingest rev B cleanly.
+  await dispatcher.dispatchRaw(
+    urlB,
+    JSON.stringify({ id, name: 'PostReloadB' }),
+  );
+  assert.equal(getCityEntityDef(id)?.name, 'PostReloadB');
+});
+
+test('out-of-order lower requestId top-level StaticDataService.getMetadata does not roll back newer descriptors', async (t) => {
+  installMockChrome(t);
+  cityCache.setWorld('en7', true);
+
+  const dispatcher = new MessageDispatcher();
+  metadata.register(dispatcher);
+
+  const lookupA = revUrl('building_entity_lookup', 'a');
+  const lookupB = revUrl('building_entity_lookup', 'b');
+
+  // Newer top-level descriptor batch (requestId 10) arrives first.
+  await dispatcher.dispatchBatch([
+    {
+      requestClass: 'StaticDataService',
+      requestMethod: 'getMetadata',
+      requestId: 10,
+      responseData: [{ identifier: 'building_entity_lookup', url: lookupB }],
+    },
+  ]);
+  assert.equal(
+    cityCache.liveRevisions.get('building_entity_lookup'),
+    'b'.repeat(40),
+  );
+
+  // Older top-level descriptor batch (requestId 2) arrives late -> must be ignored.
+  await dispatcher.dispatchBatch([
+    {
+      requestClass: 'StaticDataService',
+      requestMethod: 'getMetadata',
+      requestId: 2,
+      responseData: [{ identifier: 'building_entity_lookup', url: lookupA }],
+    },
+  ]);
+  assert.equal(
+    cityCache.liveRevisions.get('building_entity_lookup'),
+    'b'.repeat(40),
+  );
+  assert.equal(metadataStore.getLookupUrl('building_entity_lookup'), lookupB);
+
+  // After a same-world reload, a fresh session's requestId 2 is accepted again.
+  cityCache.setWorld('en7', true);
+  await dispatcher.dispatchBatch([
+    {
+      requestClass: 'StaticDataService',
+      requestMethod: 'getMetadata',
+      requestId: 2,
+      responseData: [{ identifier: 'building_entity_lookup', url: lookupA }],
+    },
+  ]);
+  assert.equal(
+    cityCache.liveRevisions.get('building_entity_lookup'),
+    'a'.repeat(40),
+  );
 });

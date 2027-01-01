@@ -3,6 +3,7 @@ const { applyCardVisibility } = require('./cardVisibility.js');
 const { applyWorldConfig } = require('../state/storageWorldSettings.js');
 const { setWorld: setMetadataWorld } = require('../state/cityMetadataCache.js');
 const { messageDispatcher } = require('../protocol/MessageDispatcher.js');
+const { advanceDispatchGeneration } = require('../utils/intakePolicy.js');
 const {
   initNetworkListeners: initNetworkListenersDefault,
 } = require('../protocol/networkListener.js');
@@ -46,14 +47,18 @@ function resolveDep(config, key, loader, exportName) {
 function createWorldSwitcher(deps = {}) {
   let generation = 0;
 
-  async function switchToWorld(worldId) {
+  async function switchToWorld(worldId, reload) {
     const gen = ++generation;
     const storage = deps.storage;
 
     if (typeof storage?.setWorld === 'function') {
       storage.setWorld(worldId);
     }
-    setMetadataWorld(worldId);
+    if (reload) {
+      advanceDispatchGeneration(worldId);
+      messageDispatcher?.clearDedupCache?.();
+    }
+    setMetadataWorld(worldId, reload);
 
     let worldData = null;
     try {
@@ -150,6 +155,12 @@ function bindNetworkBridge(config = {}) {
   };
   const worldSwitcher = createWorldSwitcher(applierDeps);
   const { switchToWorld } = worldSwitcher;
+  const activateWorld = (world, host, reload) => {
+    setInspectedWorldId(world);
+    setGameOrigin?.(`https://${host}`);
+    storage?.registerKnownWorld?.(world);
+    switchToWorld(world, reload);
+  };
 
   try {
     if (browserObj?.devtools?.inspectedWindow?.eval) {
@@ -159,12 +170,7 @@ function bindNetworkBridge(config = {}) {
           if (hostname && typeof hostname === 'string') {
             const match = hostname.match(/([a-z0-9]+)\.forgeofempires\.com/i);
             if (match && match[1]) {
-              const world = match[1].toLowerCase();
-              setInspectedWorldId(world);
-              setGameOrigin?.(`https://${hostname}`);
-              storage?.registerKnownWorld?.(world);
-              // Applies the world's complete saved configuration.
-              switchToWorld(world);
+              activateWorld(match[1].toLowerCase(), hostname);
             }
           }
         },
@@ -187,14 +193,11 @@ function bindNetworkBridge(config = {}) {
             typeof storage?.isPlayableWorld === 'function' &&
             storage.isPlayableWorld(match[1])
           ) {
-            const world = match[1].toLowerCase();
-            setInspectedWorldId(world);
-            setGameOrigin?.(`https://${match[1]}.forgeofempires.com`);
-            storage.registerKnownWorld(world);
-            // Applies the target world's complete saved configuration
-            // (donation options, webhooks, collapses) instead of
-            // only setting the world id.
-            switchToWorld(world);
+            activateWorld(
+              match[1].toLowerCase(),
+              `${match[1]}.forgeofempires.com`,
+              true,
+            );
           }
         }
       });

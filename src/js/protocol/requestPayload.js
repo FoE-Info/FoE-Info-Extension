@@ -32,12 +32,11 @@ function extractRequestPayload(request) {
 
   let requestPayload = null;
   try {
+    const rawPost = request.request?.postData ?? request.postData;
     const postText =
-      request.request?.postData?.text ||
-      request.postData?.text ||
-      (typeof request.request?.postData === 'string' ? request.request.postData
-      : typeof request.postData === 'string' ? request.postData
-      : null);
+      request.request?.postData?.text ??
+      request.postData?.text ??
+      (typeof rawPost === 'string' ? rawPost : null);
 
     if (typeof postText === 'string') {
       try {
@@ -61,20 +60,17 @@ function extractRequestPayload(request) {
     }
 
     if (!requestPayload) {
-      if (Array.isArray(request.request?.postData)) {
-        requestPayload = request.request.postData;
-      } else if (
-        typeof request.request?.postData === 'object' &&
-        request.request.postData !== null
-      ) {
-        requestPayload = request.request.postData;
-      } else if (Array.isArray(request.postData)) {
-        requestPayload = request.postData;
-      } else if (
-        typeof request.postData === 'object' &&
-        request.postData !== null
-      ) {
-        requestPayload = request.postData;
+      const emptyTextWrapper =
+        rawPost &&
+        typeof rawPost === 'object' &&
+        !Array.isArray(rawPost) &&
+        'text' in rawPost &&
+        Object.keys(rawPost).length === 1 &&
+        (rawPost.text == null || rawPost.text === '');
+      if (Array.isArray(rawPost)) {
+        requestPayload = rawPost;
+      } else if (rawPost && typeof rawPost === 'object' && !emptyTextWrapper) {
+        requestPayload = rawPost;
       } else if (Array.isArray(request.requestPayload)) {
         requestPayload = request.requestPayload;
       }
@@ -83,11 +79,6 @@ function extractRequestPayload(request) {
     logger?.debug('Ignoring unparseable request payload descriptor');
   }
 
-  if (requestPayload) {
-    logger?.debug('Extracted request payload', {
-      shape: Array.isArray(requestPayload) ? 'array' : typeof requestPayload,
-    });
-  }
   return requestPayload;
 }
 

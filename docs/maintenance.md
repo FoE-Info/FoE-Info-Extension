@@ -1,5 +1,37 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 reload reset, descriptor ordering and dedup hardening
+
+[Reload reset, descriptor ordering and deduplication](game-data.md#reload-reset-descriptor-ordering-and-deduplication--2027-01-01)
+records passive HAR evidence from the active Brave panel (8 readable
+`/game/json` batches with strictly monotonic `requestId` progression `1..14`,
+`StaticDataService.getMetadata` at `requestId: 2`, and 620 GET CDN metadata
+requests) plus a read-only `DedupCache` snapshot (251 entries, 0 `wss:` keys).
+
+Five initially failing regression cases reproduced and verified fixes for:
+equal-length middle-diff body collisions and >120-char request-payload
+collisions in `dedupCache.js` (replaced sampled slices with a 64-bit
+dual-32-bit hash); GET CDN deduplication misses between DevTools
+(`{ text: null }`) and MAIN-world (`null`) in `devtools.mjs` and
+`requestPayload.js`; same-world `onNavigated` reloads failing to advance
+dispatch generation, clear `DedupCache`, clear session metadata state, or
+discard pre-reload in-flight resolver downloads; and out-of-order lower
+`requestId` top-level `StaticDataService.getMetadata` batches rolling back
+newer descriptors.
+
+All 99 focused tests passed. Isolated full verification passed with 2,097
+passing, zero failures and one optional skip. Coverage, lint, Prettier,
+typecheck, reference/callsite/default-arg audits, dev and prod builds and
+bundle budgets passed (`app.js` at 726.8 KB against 726.9 KB allowed).
+
+Remaining open: confirm Web Lock sharing across two simultaneously open
+`/panel.html` frames, measure dual capture overlap with the panel focused and
+check why live WebSocket frames produced 0 `wss:` dedup entries, confirm
+whether partial `building_entity_lookup` lists occur in live gameplay, and
+verify the updated build on a natural startup after reloading the unpacked
+extension. No browser reload, storage write or gameplay interaction was
+performed.
+
 ## 2027-01-01 · Phase 3 Brave validation, cross-world isolation and stale memory
 
 [Live Brave validation, cross-world isolation and stale memory](game-data.md#live-brave-validation-cross-world-isolation-and-stale-memory)

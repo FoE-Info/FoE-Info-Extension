@@ -5,6 +5,17 @@ try {
   logger = createLogger('DedupCache');
 } catch {}
 
+function hashText(str) {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}`;
+}
+
 class DedupCache {
   constructor({ windowMs = 1000, maxSize = 500 } = {}) {
     this.windowMs = typeof windowMs === 'number' ? windowMs : 1000;
@@ -24,43 +35,23 @@ class DedupCache {
       now = requestPayload;
       requestPayload = null;
     }
-    const len = typeof textBody === 'string' ? textBody.length : 0;
-    const sample =
-      typeof textBody === 'string' ?
-        textBody.length > 200 ?
-          `${textBody.slice(0, 100)}:${textBody.slice(-100)}`
-        : textBody
+    const body = typeof textBody === 'string' ? textBody : '';
+    const reqStr =
+      typeof requestPayload === 'string' ? requestPayload
+      : requestPayload ? JSON.stringify(requestPayload)
       : '';
-    const reqSample =
-      typeof requestPayload === 'string' ? requestPayload.slice(0, 120)
-      : requestPayload ? JSON.stringify(requestPayload).slice(0, 120)
-      : '';
-    const key = `${reqUrl}:${len}:${sample}:${reqSample}`;
+    const key = `${reqUrl}:${body.length}:${hashText(body)}:${reqStr.length}:${reqStr ? hashText(reqStr) : ''}`;
 
     if (this._cache.has(key)) {
       const lastTime = this._cache.get(key);
       if (now - lastTime < this.windowMs) {
-        logger?.debug('Dedup cache hit', {
-          reqUrl,
-          ageMs: now - lastTime,
-          size: this._cache.size,
-        });
         return true;
       }
     }
     this._cache.set(key, now);
-    logger?.debug('Dedup cache insert', {
-      reqUrl,
-      len,
-      size: this._cache.size,
-    });
     if (this._cache.size > this.maxSize) {
       const firstKey = this._cache.keys().next().value;
       this._cache.delete(firstKey);
-      logger?.debug('Dedup cache eviction', {
-        evictedKeyLength: firstKey.length,
-        size: this._cache.size,
-      });
     }
     return false;
   }
