@@ -51,11 +51,8 @@ test('OtherPlayerService Protocol & Lifecycle Suite', async (t) => {
   await t.test(
     'otherPlayerService: renders visit player and isolates state',
     () => {
-      const fixture1Path = path.join(
-        FIXTURES_DIR,
-        'hood_1_Crispy_Frisbee.json',
-      );
-      const fixture2Path = path.join(FIXTURES_DIR, 'hood_2_aquarius1960.json');
+      const fixture1Path = path.join(FIXTURES_DIR, 'hood-01.json');
+      const fixture2Path = path.join(FIXTURES_DIR, 'hood-02.json');
 
       if (!fs.existsSync(fixture1Path) || !fs.existsSync(fixture2Path)) {
         t.skip('Fixtures not found');
@@ -70,14 +67,14 @@ test('OtherPlayerService Protocol & Lifecycle Suite', async (t) => {
       // 1. Visit Player 1
       otherPlayerService(f1.payload);
       const p1Html = visitDiv.innerHTML;
-      assert.ok(p1Html.includes('Crispy Frisbee'));
-      assert.ok(!p1Html.includes('aquarius1960'));
+      assert.ok(p1Html.includes('SyntheticHood01'));
+      assert.ok(!p1Html.includes('SyntheticHood02'));
 
       // 2. Visit Player 2
       otherPlayerService(f2.payload);
       const p2Html = visitDiv.innerHTML;
-      assert.ok(p2Html.includes('aquarius1960'));
-      assert.ok(!p2Html.includes('Crispy Frisbee'));
+      assert.ok(p2Html.includes('SyntheticHood02'));
+      assert.ok(!p2Html.includes('SyntheticHood01'));
 
       // 3. Re-visit Player 1 (verify exact match with first visit, no compounding)
       otherPlayerService(f1.payload);

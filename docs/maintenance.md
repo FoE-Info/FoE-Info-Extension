@@ -1,5 +1,35 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 anonymize visited-city test fixtures
+
+Audited `tests/fixtures/visits/` (previously 47 tracked files, 13.9 MB,
+containing real player/city/guild names, 37 non-empty `profile_text` strings,
+46 non-empty `clan.description` strings and 25,775 entity `player_id` values).
+Retired 25 unreferenced legacy captures (`hood_6..10`, `friends_1..10`,
+`guild_1..10`) and replaced the 21 referenced captures plus `_summary.json`
+with 22 anonymized files (`hood-01.json`..`hood-05.json`,
+`visit-city-01.json`..`visit-city-16.json`, 6.1 MB) using synthetic player,
+city and guild names, synthetic IDs across both player and entity records,
+empty `profile_text` / `clan.description`, and sanitized
+`foeInfoRendered.visitText` while preserving city building geometry and
+offline-corpus benchmark parity (`visit-city-01`..`03`).
+
+Updated `tests/fn/har-visited-cities.test.mjs`,
+`tests/fn/VisitedCityStatsCalculator.test.mjs` and
+`tests/msg/other-player-service.test.mjs`, and added a privacy regression
+guard in `tests/fn/har-visited-cities.test.mjs` asserting synthetic naming,
+synthetic ID ranges and empty profile/guild descriptions across every file in
+`tests/fixtures/visits/`. Focused tests passed (24 passing, 1 optional
+offline-corpus skip). Isolated full verification passed with 2,101 passing,
+zero failures and one optional skip; coverage, lint, Prettier, typecheck,
+reference/callsite/default-arg audits, dev and prod builds and bundle budgets
+passed.
+
+Remaining fixture hygiene scope: `tests/fixtures/rpc/` (including
+`tests/fixtures/rpc/har/economy/conversations.json`, currently referenced only
+by `scripts/ingest-hars-to-metadata.mjs` and no tests) still contains
+identifying player and guild names and should be audited separately.
+
 ## 2027-01-01 · Phase 3 eliminate direct CDN metadata double-dispatch
 
 `src/js/protocol/directMetadata.js` previously synthesized a

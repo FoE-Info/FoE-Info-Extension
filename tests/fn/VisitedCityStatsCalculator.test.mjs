@@ -40,9 +40,9 @@ test('VisitedCityStatsCalculator Suite', async (t) => {
   await t.test(
     'idempotence: identical output on consecutive runs (no accumulator leakage)',
     () => {
-      const fixturePath = path.join(FIXTURES_DIR, 'hood_1_Crispy_Frisbee.json');
+      const fixturePath = path.join(FIXTURES_DIR, 'hood-01.json');
       if (!fs.existsSync(fixturePath)) {
-        t.skip('Fixture hood_1_Crispy_Frisbee.json not found');
+        t.skip('Fixture hood-01.json not found');
         return;
       }
 
@@ -134,7 +134,7 @@ test('VisitedCityStatsCalculator Suite', async (t) => {
     async () => {
       const { renderCityStats } =
         await import('../../src/js/fn/renderCityStats.js');
-      const fixturePath = path.join(FIXTURES_DIR, 'hood_1_Crispy_Frisbee.json');
+      const fixturePath = path.join(FIXTURES_DIR, 'hood-01.json');
       if (!fs.existsSync(fixturePath)) return;
 
       const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
@@ -432,7 +432,7 @@ test('VisitedCityStatsCalculator Suite', async (t) => {
   ].find((p) => fs.existsSync(p));
 
   await t.test(
-    'verifies authentic Guild Goods for Radika (32,440), II-IIyPer-79 (32,740), and robinmagister (23,380)',
+    'verifies benchmark Guild Goods for synthetic cities 01 (32,440), 02 (32,740), and 03 (23,380)',
     {
       skip:
         offlineEntitiesDir ? false : (
@@ -440,17 +440,17 @@ test('VisitedCityStatsCalculator Suite', async (t) => {
         ),
     },
     () => {
-      const radikaFixturePath = path.resolve(
+      const city01FixturePath = path.resolve(
         __dirname,
-        '../fixtures/visits/visit-Radika.json',
+        '../fixtures/visits/visit-city-01.json',
       );
-      const iiyperFixturePath = path.resolve(
+      const city02FixturePath = path.resolve(
         __dirname,
-        '../fixtures/visits/visit-ii-iiyper-79.json',
+        '../fixtures/visits/visit-city-02.json',
       );
-      const robinFixturePath = path.resolve(
+      const city03FixturePath = path.resolve(
         __dirname,
-        '../fixtures/visits/visit-robinmagister.json',
+        '../fixtures/visits/visit-city-03.json',
       );
       const entitiesDir = offlineEntitiesDir;
 
@@ -481,38 +481,38 @@ test('VisitedCityStatsCalculator Suite', async (t) => {
         return store;
       }
 
-      // Radika verification (Target: 32,440)
-      const radikaData = loadVisitData(radikaFixturePath);
-      if (radikaData?.city_map?.entities) {
-        const store = createPopulatedStore(radikaData.city_map.entities);
+      // Benchmark city 01 verification (Target: 32,440)
+      const city01Data = loadVisitData(city01FixturePath);
+      if (city01Data?.city_map?.entities) {
+        const store = createPopulatedStore(city01Data.city_map.entities);
         const calc = new VisitedCityStatsCalculator(store);
         const stats = calc.calculateVisitedCityStats({
-          entities: radikaData.city_map.entities,
-          playerEra: radikaData.other_player.era,
+          entities: city01Data.city_map.entities,
+          playerEra: city01Data.other_player.era,
         });
         assert.equal(stats.goods.treasury.toNumber(), 32440);
       }
 
-      // II-IIyPer-79 verification (Target: 32,740)
-      const iiyperData = loadVisitData(iiyperFixturePath);
-      if (iiyperData?.city_map?.entities) {
-        const store = createPopulatedStore(iiyperData.city_map.entities);
+      // Benchmark city 02 verification (Target: 32,740)
+      const city02Data = loadVisitData(city02FixturePath);
+      if (city02Data?.city_map?.entities) {
+        const store = createPopulatedStore(city02Data.city_map.entities);
         const calc = new VisitedCityStatsCalculator(store);
         const stats = calc.calculateVisitedCityStats({
-          entities: iiyperData.city_map.entities,
-          playerEra: iiyperData.other_player.era,
+          entities: city02Data.city_map.entities,
+          playerEra: city02Data.other_player.era,
         });
         assert.equal(stats.goods.treasury.toNumber(), 32740);
       }
 
-      // robinmagister verification (Target: Treasury 23,380, FP 51,471, Units 3,306, SASH ~4,822-4,830)
-      const robinData = loadVisitData(robinFixturePath);
-      if (robinData?.city_map?.entities) {
-        const store = createPopulatedStore(robinData.city_map.entities);
+      // Benchmark city 03 verification (Target: Treasury 23,380, FP 51,471, Units 3,306, SASH ~4,822-4,830)
+      const city03Data = loadVisitData(city03FixturePath);
+      if (city03Data?.city_map?.entities) {
+        const store = createPopulatedStore(city03Data.city_map.entities);
         const calc = new VisitedCityStatsCalculator(store);
         const stats = calc.calculateVisitedCityStats({
-          entities: robinData.city_map.entities,
-          playerEra: robinData.other_player.era,
+          entities: city03Data.city_map.entities,
+          playerEra: city03Data.other_player.era,
         });
         assert.equal(stats.goods.treasury.toNumber(), 23380);
         assert.equal(stats.fp.total.toNumber(), 51471);
