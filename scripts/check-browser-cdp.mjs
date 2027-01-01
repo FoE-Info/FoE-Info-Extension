@@ -1,42 +1,55 @@
 #!/usr/bin/env node
 
 /**
- * Report whether a browser is attachable over CDP.
+ * Report whether a Chromium-based browser is attachable over CDP.
  *
  * Read-only: opens a WebSocket, sends Browser.getVersion and
  * Target.getTargets, then disconnects. Never navigates, never creates or
  * closes a tab, never takes focus.
  *
- *   npm run browser:check            # brave only (the default)
- *   npm run browser:check -- all     # every known browser
- *   npm run browser:check -- chrome
+ *   npm run browser:check              # auto-detect running Chromium browser
+ *   npm run browser:check -- chrome    # Chrome specifically
+ *   npm run browser:check -- edge      # Edge specifically
+ *   npm run browser:check -- brave     # Brave / Brave Origin specifically
+ *   npm run browser:check -- chromium  # Chromium specifically
+ *   npm run browser:check -- all       # probe every known browser
  *
- * Brave is the default because that is what development runs through. Probing
- * a browser that is not running just produces a spurious failure and, with a
- * live session open, an unnecessary access prompt.
+ * Environment overrides (any OS / browser):
+ *   CDP_URL=http://127.0.0.1:9222 (or ws://127.0.0.1:<port>/devtools/browser/...)
+ *   CDP_PORT=9222
+ *   CDP_ACTIVE_PORT_FILE=/path/to/DevToolsActivePort
  */
-import { BROWSERS, CdpError, check } from './lib/cdp.mjs';
+import {
+  BROWSER_ORDER,
+  CdpError,
+  check,
+  formatSetupHelp,
+  getBrowserSpec,
+} from './lib/cdp.mjs';
 
 const requested = process.argv.slice(2).filter((a) => !a.startsWith('-'));
 const targets =
-  requested[0] === 'all' ? Object.keys(BROWSERS)
+  requested[0] === 'all' ? BROWSER_ORDER
   : requested[0] ? [requested[0]]
-  : ['brave'];
+  : ['auto'];
 
 let failed = false;
 
 for (const name of targets) {
-  if (!BROWSERS[name]) {
-    console.error(
-      `  unknown browser '${name}' (have: ${Object.keys(BROWSERS).join(', ')})`,
-    );
+  let spec;
+  try {
+    spec = getBrowserSpec(name);
+  } catch (err) {
+    console.error(`  ${err.message}`);
     process.exit(1);
   }
-  const label = BROWSERS[name].label.padEnd(7);
+  const label = spec.label.padEnd(16);
   try {
     const result = await check(name);
     const via =
-      result.via === 'discovery' ? 'http discovery' : 'DevToolsActivePort';
+      result.via === 'discovery' ? 'http discovery'
+      : result.via === 'env' ? 'CDP_URL'
+      : 'DevToolsActivePort';
     const pages = result.pages < 0 ? '?' : result.pages;
     console.log(
       `  PASS  ${label} ${result.product}  port via ${via}, ${pages} page(s)`,
@@ -50,13 +63,6 @@ for (const name of targets) {
 }
 
 if (failed) {
-  console.error(
-    '\n  A browser may not be running, or its remote-debugging toggle is off.\n' +
-      '  brave : brave://inspect  -> Remote debugging  (port pinned to 9222 by\n' +
-      '          ~/.var/app/com.brave.Browser/config/brave-flags.conf)\n' +
-      '  chrome: chrome://inspect -> Remote debugging  (port chosen by the toggle;\n' +
-      '          Chromium 136+ ignores --remote-debugging-port on a default profile)\n' +
-      '  Flags are read at browser start — restart the browser after editing them.',
-  );
+  console.error(`\n  ${formatSetupHelp()}`);
   process.exit(1);
 }

@@ -119,7 +119,7 @@ function createHostMessageHandler({ getPanelWindow, onReady } = {}) {
   };
 }
 
-// Brave embeds the host and panel as siblings under a devtools:// frame.
+// Chromium DevTools embeds the host and panel as siblings under devtools://.
 // Reading location can throw for the parent and unrelated extension frames.
 function isHost(panel, source, origin) {
   try {

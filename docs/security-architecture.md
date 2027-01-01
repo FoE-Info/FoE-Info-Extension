@@ -14,7 +14,7 @@ request/response traffic. The panel (`src/js/protocol/devtoolsBridge.js`)
 authenticates the host by verifying the exact extension origin, exact
 `/devtools.html` URL, matching `devtools.inspectedWindow.tabId`, and either a
 parent or same-parent sibling frame relationship (handling both embedded and
-Brave sibling DevTools layouts), then binds that verified window. The host
+Chromium sibling DevTools layouts), then binds that verified window. The host
 accepts `READY` only from the window provided by `devtools.panels.onShown` on
 the exact extension origin, retains no replay backlog, and bounds delivered
 envelopes to a one-second expiry timestamp. The channel string alone cannot

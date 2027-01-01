@@ -1,5 +1,40 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Cross-platform Chromium CDP tooling and docs cleanup
+
+Removed Linux Flatpak / Brave-only assumptions from shared developer tooling
+and guides so contributors on Windows, macOS, and Linux (Chrome, Edge, Brave,
+or Chromium) can use the same debugging workflow:
+
+- **Cross-platform CDP discovery (`scripts/lib/cdp.mjs`):** Added loopback-only
+  env overrides (`CDP_URL`, `CDP_ACTIVE_PORT_FILE`, `CDP_PORT`), `'auto'`
+  default browser detection, and OS-aware `DevToolsActivePort` candidate paths
+  for `win32` (`%LOCALAPPDATA%`), `darwin` (`~/Library/Application Support`),
+  and `linux` (native `~/.config` plus Flatpak profiles, including
+  `com.brave.Origin`).
+- **Updated browser helper scripts (`scripts/check-browser-cdp.mjs`,
+  `scripts/record-live-rpc.mjs`, `scripts/attach-devtools.mjs`):** Switched
+  defaults from hardcoded `brave` to `auto`, unified `record-live-rpc.mjs` onto
+  `scripts/lib/cdp.mjs` (with `realpathSync` CLI detection for Windows paths),
+  and made `ydotool` in `attach-devtools.mjs` an optional Linux-only shortcut
+  with manual `F12` / `Ctrl+Shift+I` / `Cmd+Option+I` wait fallback on Windows
+  and macOS.
+- **Browser-neutral docs & comments (`docs/browser-debugging.md`,
+  `docs/architecture.md`, `docs/security-architecture.md`,
+  `src/js/protocol/devtoolsBridge.js`):** Reframed the sibling DevTools iframe
+  behavior as Chromium DevTools architecture (observed in Brave) and replaced
+  Brave-Flatpak-specific setup steps with generic Chromium CDP guidance across
+  Windows, macOS, and Linux. Historical observation logs continue recording the
+  exact browser/OS where each live check was captured.
+
+Added cross-platform unit tests (`tests/scripts/cdp.test.mjs`) and verified
+read-only `npm run browser:check` live (`Chromium (auto)` passed via HTTP
+discovery). Isolated full verification passed with 2,109 tests passing, 0
+failed, and 1 optional corpus skip, including coverage, lint, Prettier,
+typecheck, contracts, reference/callsite/default-arg audits, both builds, and
+bundle budgets. Live verification on Windows/Chrome/Edge remains open until
+tested on those platforms.
+
 ## 2027-01-01 · Phase 3 disable `/socket/` WebSocket intake and retire `FriendsTavernService`
 
 Narrowed runtime intake and service registration to features with verified UI

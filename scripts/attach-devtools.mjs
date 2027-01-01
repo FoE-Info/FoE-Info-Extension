@@ -2,24 +2,36 @@
 
 /**
  * Attach FoE-Info to DevTools before opening the requested game world.
- * Uses an existing tab in the user's running Brave profile: en0 first, DevTools
- * and FoE-Info confirmation second, then en7/en16. No tabs are created or closed.
+ * Uses an existing tab in the user's running Chromium profile: en0 first,
+ * DevTools and FoE-Info confirmation second, then en7/en16. No tabs are
+ * created or closed.
  */
 import { execFileSync } from 'node:child_process';
-import { activateTarget, BROWSERS, listTargets, send } from './lib/cdp.mjs';
+import {
+  activateTarget,
+  getBrowserSpec,
+  listTargets,
+  send,
+} from './lib/cdp.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const BROWSER = 'brave';
 
 function parseArgs(args) {
-  const options = { world: 'en7', tabId: null, reloadExtension: false };
+  const options = {
+    browser: 'auto',
+    world: 'en7',
+    tabId: null,
+    reloadExtension: false,
+  };
   for (const arg of args) {
     if (arg === '--help' || arg === '-h') options.help = true;
     else if (arg === '--reload-extension') options.reloadExtension = true;
     else {
+      const browser = arg.match(/^--browser=(.+)$/);
       const world = arg.match(/^--world=(.+)$/);
       const tabId = arg.match(/^--tab-id=(.+)$/);
-      if (world) options.world = world[1].trim().toLowerCase();
+      if (browser) options.browser = browser[1].trim().toLowerCase();
+      else if (world) options.world = world[1].trim().toLowerCase();
       else if (tabId) options.tabId = tabId[1].trim();
       else throw new Error(`unknown option: ${arg}`);
     }
@@ -53,10 +65,10 @@ function worldOf(raw) {
   }
 }
 
-async function waitForTarget(targetId, predicate, timeoutMs = 15000) {
+async function waitForTarget(browser, targetId, predicate, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const target = (await listTargets(BROWSER)).find(
+    const target = (await listTargets(browser)).find(
       (entry) => entry.id === targetId && predicate(entry),
     );
     if (target) return target;
@@ -83,11 +95,13 @@ async function waitForDocument(target, timeoutMs = 30000) {
   return false;
 }
 
-async function navigate(target, url) {
+async function navigate(browser, target, url) {
   await send(target.webSocketDebuggerUrl, 'Page.navigate', { url });
   const loadedTarget = await waitForTarget(
+    browser,
     target.id,
     (entry) => entry.type === 'page' && worldOf(entry.url) === worldOf(url),
+    15000,
   );
   if (!loadedTarget || !(await waitForDocument(loadedTarget))) {
     throw new Error(`page did not finish loading: ${url}`);
@@ -95,8 +109,8 @@ async function navigate(target, url) {
   return loadedTarget;
 }
 
-async function maybeReloadExtension() {
-  const targets = await listTargets(BROWSER);
+async function maybeReloadExtension(browser) {
+  const targets = await listTargets(browser);
   const panelTargets = targets.filter(
     (target) => target.type === 'iframe' && target.url?.includes('/panel.html'),
   );
@@ -117,7 +131,7 @@ async function maybeReloadExtension() {
       if (response?.result?.value === true) {
         console.log('Extension reload requested on en0.');
         for (let attempt = 0; attempt < 75; attempt++) {
-          const current = await listTargets(BROWSER);
+          const current = await listTargets(browser);
           if (
             current.some(
               (target) =>
@@ -147,17 +161,25 @@ function findDevToolsTarget(targets, pageUrl) {
   );
 }
 
-function pressF12() {
-  const env = {
-    ...process.env,
-    // The installed system service uses ydotoold's default socket path.
-    YDOTOOL_SOCKET: process.env.YDOTOOL_SOCKET || '/tmp/.ydotool_socket',
-  };
-  execFileSync('ydotool', ['key', '88:1', '88:0'], {
-    stdio: 'ignore',
-    timeout: 1500,
-    env,
-  });
+function tryOpenDevToolsShortcut() {
+  if (process.platform !== 'linux') {
+    return false;
+  }
+  try {
+    const env = {
+      ...process.env,
+      // Optional Linux Wayland helper when ydotoold is running.
+      YDOTOOL_SOCKET: process.env.YDOTOOL_SOCKET || '/tmp/.ydotool_socket',
+    };
+    execFileSync('ydotool', ['key', '88:1', '88:0'], {
+      stdio: 'ignore',
+      timeout: 1500,
+      env,
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function showFoEInfoPanel(devtoolsTarget) {
@@ -186,20 +208,23 @@ async function showFoEInfoPanel(devtoolsTarget) {
 }
 
 function printHelp() {
-  console.log(`Usage: npm run browser:attach -- [--world=en7|en16] [--tab-id=ID] [--reload-extension]
+  console.log(`Usage: npm run browser:attach -- [--browser=auto|chrome|edge|brave|chromium] [--world=en7|en16] [--tab-id=ID] [--reload-extension]
 
-Uses Brave's existing default profile and an existing FoE tab. The selected
-tab is routed through en0, DevTools opens, FoE-Info must be confirmed in
-DevTools, and only then is that same tab routed to en7 or en16. No new tabs or
-browser profiles are created; no tabs are closed. --reload-extension is optional.`);
+Uses an existing FoE tab in your running Chromium browser profile (honors
+CDP_URL, CDP_PORT, and CDP_ACTIVE_PORT_FILE). The selected tab is routed
+through en0, DevTools attaches (open manually with F12 / Ctrl+Shift+I or
+Cmd+Option+I if not already open), FoE-Info is confirmed in DevTools, and only
+then is that same tab routed to en7 or en16. No new tabs or profiles are
+created; no tabs are closed. --reload-extension is optional.`);
 }
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return printHelp();
 
-  console.log(`Browser: ${BROWSERS[BROWSER].label} (existing default profile)`);
-  const initialTargets = await listTargets(BROWSER);
+  const spec = getBrowserSpec(options.browser);
+  console.log(`Browser: ${spec.label} (existing profile)`);
+  const initialTargets = await listTargets(options.browser);
   const gameTabs = initialTargets.filter(
     (target) => target.type === 'page' && isFoEPageUrl(target.url),
   );
@@ -223,30 +248,32 @@ async function main() {
   console.log(`Reusing FoE tab ${gameTab.id}.`);
   const en0Url = 'https://en0.forgeofempires.com/';
   const en0Tab =
-    worldOf(gameTab.url) === 'en0' ? gameTab : await navigate(gameTab, en0Url);
+    worldOf(gameTab.url) === 'en0' ? gameTab : (
+      await navigate(options.browser, gameTab, en0Url)
+    );
   if (!(await waitForDocument(en0Tab))) {
     throw new Error('en0 did not finish loading; game tab left on en0');
   }
   console.log('Existing tab is on en0.');
 
-  if (options.reloadExtension) await maybeReloadExtension();
+  if (options.reloadExtension) await maybeReloadExtension(options.browser);
 
-  let targets = await listTargets(BROWSER);
+  let targets = await listTargets(options.browser);
   let devtoolsTarget = findDevToolsTarget(targets, en0Tab.url);
   if (!devtoolsTarget) {
-    await activateTarget(BROWSER, en0Tab.id);
+    await activateTarget(options.browser, en0Tab.id);
     await sleep(250);
-    try {
-      pressF12();
-    } catch (error) {
-      throw new Error(
-        `could not open DevTools on en0 (${error.message}); game tab left on en0`,
-        { cause: error },
+    const shortcutSent = tryOpenDevToolsShortcut();
+    if (!shortcutSent) {
+      const hint =
+        process.platform === 'darwin' ? 'Cmd+Option+I' : 'F12 or Ctrl+Shift+I';
+      console.log(
+        `Waiting up to 20s for DevTools on en0 — press ${hint} in the browser window.`,
       );
     }
-    const deadline = Date.now() + 10000;
+    const deadline = Date.now() + (shortcutSent ? 10000 : 20000);
     while (Date.now() < deadline) {
-      targets = await listTargets(BROWSER);
+      targets = await listTargets(options.browser);
       devtoolsTarget = findDevToolsTarget(targets, en0Tab.url);
       if (devtoolsTarget) break;
       await sleep(200);
@@ -267,7 +294,7 @@ async function main() {
 
   let panelReady = false;
   for (let attempt = 0; attempt < 50; attempt++) {
-    targets = await listTargets(BROWSER);
+    targets = await listTargets(options.browser);
     if (targets.some((target) => target.url?.includes('/panel.html'))) {
       panelReady = true;
       break;

@@ -267,7 +267,7 @@ test('devtoolsBridge - structured panel channel', async (t) => {
   });
 });
 
-test('Brave sibling host authenticates on late install and re-show', () => {
+test('Chromium sibling host authenticates on late install and re-show', () => {
   const panel = createMockWindow();
   const host = createMockWindow();
   const wrongTab = createMockWindow();

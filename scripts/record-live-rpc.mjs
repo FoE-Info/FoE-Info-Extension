@@ -22,9 +22,11 @@
  *
  * ## Usage
  *
- *   node scripts/record-live-rpc.mjs [brave|chrome] [seconds] [--urls]
+ *   node scripts/record-live-rpc.mjs [auto|chrome|edge|brave|chromium] [seconds] [--urls]
  *
- * Start it before the operator's already-planned activity. It streams game
+ * Supports CDP_URL, CDP_PORT, and CDP_ACTIVE_PORT_FILE env overrides on
+ * Windows, macOS, and Linux. Start it before the operator's already-planned
+ * activity. It streams game
  * page request/response metadata, XHR/fetch bodies, WebSocket lifecycle and
  * frame payloads, console output and runtime errors as JSON Lines. It also
  * observes FoE-Info extension contexts (including the panel and service worker)
@@ -35,48 +37,25 @@
  *
  * Game tabs are observed read-only; see docs/browser-debugging.md.
  */
-import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-
-const ACTIVE_PORT_FILES = {
-  brave: join(
-    homedir(),
-    '.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser/DevToolsActivePort',
-  ),
-  chrome: join(
-    homedir(),
-    '.var/app/com.google.Chrome/config/google-chrome/DevToolsActivePort',
-  ),
-};
+import { realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getBrowserSpec, resolveBrowserWs } from './lib/cdp.mjs';
 
 export const GAME_URL = /forgeofempires\.com\/game/;
 
-/** Resolve the browser-level WebSocket URL, preferring live discovery. */
-export async function resolveEndpoint(browser) {
-  const file = ACTIVE_PORT_FILES[browser];
-  if (!file)
-    throw new Error(
-      `unknown browser '${browser}' (have: ${Object.keys(ACTIVE_PORT_FILES).join(', ')})`,
-    );
-  const [port, path] = readFileSync(file, 'utf8').trim().split('\n');
-  const origin = `http://127.0.0.1:${port}`;
-  // DevToolsActivePort carries a per-launch UUID and goes stale across restarts.
-  // Brave serves /json/version; Chrome's toggle-started server does not, which
-  // is why the file is still consulted.
-  try {
-    const res = await fetch(`${origin}/json/version`, {
-      headers: { Origin: origin },
-    });
-    if (res.ok) return (await res.json()).webSocketDebuggerUrl;
-  } catch {
-    /* fall through to the file */
-  }
-  return `ws://127.0.0.1:${port}${path}`;
+/** Resolve the browser-level WebSocket URL via shared cross-platform CDP discovery. */
+export async function resolveEndpoint(browser = 'auto') {
+  const spec = getBrowserSpec(browser);
+  const { url } = await resolveBrowserWs({
+    ...spec,
+    allowDefaultPortFallback: spec.name !== 'auto',
+  });
+  return url;
 }
 
 export async function record({
-  browser = 'brave',
+  browser = 'auto',
   seconds = 30,
   printUrls = false,
   onEvent = () => {},
@@ -372,7 +351,7 @@ export async function record({
 async function main() {
   const args = process.argv.slice(2);
   const browser =
-    args.find((a) => !a.startsWith('--') && !/^\d+$/.test(a)) || 'brave';
+    args.find((a) => !a.startsWith('--') && !/^\d+$/.test(a)) || 'auto';
   const seconds = Number(args.find((a) => /^\d+$/.test(a)) || 30);
   const printUrls = args.includes('--urls');
   const result = await record({
@@ -384,7 +363,19 @@ async function main() {
   console.log(JSON.stringify({ summary: result }));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const isDirectCli = () => {
+  if (!process.argv[1]) return false;
+  try {
+    return (
+      realpathSync(fileURLToPath(import.meta.url)) ===
+      realpathSync(resolve(process.argv[1]))
+    );
+  } catch {
+    return false;
+  }
+};
+
+if (isDirectCli()) {
   main().catch((e) => {
     console.error(String(e.message || e));
     process.exit(1);
