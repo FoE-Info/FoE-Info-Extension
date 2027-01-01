@@ -628,10 +628,7 @@ function evaluateGbDonationPlaces(options = {}) {
         tabOptions,
       );
     } else {
-      const outcomeLine =
-        outcome === 'safe' ?
-          `<span data-i18n="safe_net">Safe</span>: 0 <span data-i18n="net">NET</span>`
-        : `<span data-i18n="profit">Profit</span>: ${netValue} (${Percent}%)`;
+      const outcomeLine = `<span data-i18n="profit">Profit</span>: ${netValue} (${Percent}%)`;
       olddonationHTML += `<p class="${outcomeClass}">${placeOrdinal} <span data-i18n="place">Place</span><br><span data-i18n="lock">Lock</span>: ${Donation}FP<br>${outcomeLine}<br>`;
       newdonationHTML += tabSafe(
         p,

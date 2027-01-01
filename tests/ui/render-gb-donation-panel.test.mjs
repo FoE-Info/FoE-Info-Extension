@@ -285,3 +285,36 @@ test('support request line exists only when its spot list contains eligible posi
     } else assert.doesNotMatch(container.innerHTML, /Overlord Arc|1\.9<\/div>/);
   }
 });
+
+test('own and visited buildings use the same Arc reward minus lock', async () => {
+  const { evaluateGbDonationPlaces } = (
+    await import('../../src/js/ui/gbDonationPanel.js')
+  ).default;
+  const render = (total, reward, currentPercent, owner = 42) =>
+    evaluateGbDonationPlaces({
+      GBselected: { total, current: 0, player: { player_id: owner } },
+      PlayerName: owner === 42 ? 'LinusXD' : 'Other',
+      MyInfo: { id: 42, name: 'LinusXD' },
+      GBrewards: [reward, 0, 0, 0, 0],
+      City: { ArcBonus: 92 },
+      currentPercent,
+      isPlacePassableFn: () => true,
+    });
+  for (const owner of [42, 88]) {
+    const cf = render(1066, 286, 190, owner);
+    assert.equal(
+      cf.olddonationHTML.replace(/<br>/g, '\n').replace(/<[^>]+>/g, ''),
+      '1st Place\nLock: 533FP\nProfit: 16 (3%)\n1.9: 543FP\nBE: 549FP',
+    );
+    assert.match(cf.newdonationHTML, /\[\+16 FP\]/);
+    assert.match(
+      render(1097, 286, 190, owner).olddonationHTML,
+      /Profit<\/span>: 0 \(0%\)/,
+    );
+    for (const rate of [190, 192]) {
+      const galaxy = render(1768, 309, rate, owner);
+      assert.match(galaxy.olddonationHTML, /Loss<\/span>: 291/);
+      assert.match(galaxy.newdonationHTML, /\[-291 FP\]/);
+    }
+  }
+});
