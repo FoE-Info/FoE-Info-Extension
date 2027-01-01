@@ -4,11 +4,16 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { isInventoryAsset } from '../../src/js/utils/inventorySignal.js';
 
-test('DevTools delivers URL-only Inventory hints without reading asset bodies', async () => {
+test('DevTools forwards live inventory hints and discards stale HTTP work', async () => {
   const source = fs
     .readFileSync('src/js/devtools.mjs', 'utf8')
     .replace(/^import[\s\S]*?;\n/gm, '');
-  let shown, ready, requestFinished;
+  let shown,
+    ready,
+    requestFinished,
+    hidden,
+    navigated,
+    now = 0;
   const delivered = [];
   const panelWindow = { postMessage() {} };
   const context = vm.createContext({
@@ -21,10 +26,19 @@ test('DevTools delivers URL-only Inventory hints without reading asset bodies', 
                 shown = fn;
               },
             },
-            onHidden: { addListener() {} },
+            onHidden: {
+              addListener(fn) {
+                hidden = fn;
+              },
+            },
           }),
         },
         network: {
+          onNavigated: {
+            addListener(fn) {
+              navigated = fn;
+            },
+          },
           onRequestFinished: {
             addListener(fn) {
               requestFinished = fn;
@@ -35,10 +49,11 @@ test('DevTools delivers URL-only Inventory hints without reading asset bodies', 
     },
     window: { addEventListener() {}, removeEventListener() {} },
     EXT_NAME: 'Test',
-    performance: { now: () => 0 },
+    performance: { now: () => now },
+    Date: { now: () => now },
     console,
     isInventoryAsset,
-    evaluateRequestOrigin: () => ({ accepted: false }),
+    evaluateRequestOrigin: () => ({ accepted: true }),
     createLogger: () => ({ info() {}, debug() {} }),
     isDebugEnabled: () => false,
     createHostMessageHandler: ({ onReady }) => {
@@ -67,11 +82,87 @@ test('DevTools delivers URL-only Inventory hints without reading asset bodies', 
     },
   });
   assert.equal(delivered.length, 0);
+  const reads = [];
+  const rpc = () =>
+    requestFinished({
+      request: {
+        url: 'https://en7.forgeofempires.com/game/json',
+        headers: [
+          { name: 'Cookie', value: 'synthetic' },
+          { name: 'Client-Identification', value: 'version' },
+        ],
+      },
+      getContent(cb) {
+        if (!cb) throw Error('callback required');
+        reads.push(cb);
+      },
+    });
+  rpc();
   shown(panelWindow);
+  rpc();
   ready(panelWindow);
+  assert.equal(delivered.length, 0);
+  assert.equal(reads.length, 0);
+  requestFinished({ request: { url } });
   assert.equal(delivered.length, 1);
   assert.equal(delivered[0].url, url);
   assert.equal(delivered[0].body, null);
   requestFinished({ request: { url } });
   assert.equal(delivered.length, 2);
+  rpc();
+  hidden();
+  rpc();
+  shown(panelWindow);
+  ready(panelWindow);
+  assert.equal(reads.length, 1);
+  reads.shift()('hidden');
+  rpc();
+  navigated();
+  reads.shift()('previous page');
+  rpc();
+  now += 1000;
+  reads.shift()('expired');
+  assert.equal(delivered.length, 2);
+  rpc();
+  reads.shift()('fresh');
+  assert.equal(delivered.length, 3);
+  assert.equal(delivered[2].body, 'fresh');
+  assert.equal(delivered[2].expiresAt, now + 1000);
+  assert.deepEqual(
+    delivered[2].headers.map((h) => h.name),
+    ['Client-Identification'],
+  );
+
+  // webextension-polyfill rejects getContent(callback) before reading a body.
+  const promiseRead = () =>
+    requestFinished({
+      request: { url: 'https://en7.forgeofempires.com/game/json' },
+      getContent(...args) {
+        if (args.length) throw Error('Expected at most 0 arguments');
+        return Promise.resolve(['e30=', 'base64']);
+      },
+    });
+  promiseRead();
+  await Promise.resolve();
+  assert.equal(delivered[3].body, 'e30=');
+  assert.equal(delivered[3].encoding, 'base64');
+  promiseRead();
+  navigated();
+  await Promise.resolve();
+  assert.equal(delivered.length, 4);
+
+  // Non-throwing callback-only getContent(cb) bindings still deliver once.
+  let quietCbCalls = 0;
+  requestFinished({
+    request: { url: 'https://en7.forgeofempires.com/game/json' },
+    getContent(cb) {
+      if (typeof cb === 'function') {
+        quietCbCalls++;
+        cb('{"quiet":true}', '');
+      }
+    },
+  });
+  assert.equal(quietCbCalls, 1);
+  assert.equal(delivered.length, 5);
+  assert.equal(delivered[4].body, '{"quiet":true}');
 });

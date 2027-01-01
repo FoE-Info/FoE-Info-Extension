@@ -39,7 +39,7 @@ function extensionOrigin() {
   return null;
 }
 
-function postToWindow(targetWindow, type, payload = {}) {
+function postToWindow(targetWindow, type, payload = {}, expiresAt) {
   if (!targetWindow || typeof targetWindow.postMessage !== 'function') {
     return false;
   }
@@ -51,7 +51,10 @@ function postToWindow(targetWindow, type, payload = {}) {
     return false;
   }
   try {
-    targetWindow.postMessage({ source: CHANNEL, type, payload }, targetOrigin);
+    targetWindow.postMessage(
+      { source: CHANNEL, type, payload, expiresAt },
+      targetOrigin,
+    );
     return true;
   } catch (err) {
     logger.warn('postMessage failed', err);
@@ -60,19 +63,29 @@ function postToWindow(targetWindow, type, payload = {}) {
 }
 
 function postNetworkEntry(targetWindow, entry = {}) {
-  return postToWindow(targetWindow, MESSAGE_TYPES.RAW_NETWORK_ENTRY, {
-    url: entry.url,
-    headers: entry.headers,
-    body: entry.body,
-    encoding: entry.encoding,
-    request: entry.request,
-  });
+  return postToWindow(
+    targetWindow,
+    MESSAGE_TYPES.RAW_NETWORK_ENTRY,
+    {
+      url: entry.url,
+      headers: entry.headers,
+      body: entry.body,
+      encoding: entry.encoding,
+      request: entry.request,
+    },
+    entry.expiresAt,
+  );
 }
 
-function postRequestFinished(targetWindow, request) {
-  return postToWindow(targetWindow, MESSAGE_TYPES.REQUEST_FINISHED, {
-    request,
-  });
+function postRequestFinished(targetWindow, request, expiresAt) {
+  return postToWindow(
+    targetWindow,
+    MESSAGE_TYPES.REQUEST_FINISHED,
+    {
+      request,
+    },
+    expiresAt,
+  );
 }
 
 /**
@@ -90,6 +103,8 @@ function createHostMessageHandler({ getPanelWindow, onReady } = {}) {
     const data = event?.data;
     if (!data || data.source !== CHANNEL) return;
     if (data.type !== MESSAGE_TYPES.READY) return;
+    const origin = extensionOrigin();
+    if (!origin || event.origin !== origin) return;
     const panelWindow =
       typeof getPanelWindow === 'function' ? getPanelWindow() : null;
     if (!panelWindow || event.source !== panelWindow) {
@@ -104,35 +119,51 @@ function createHostMessageHandler({ getPanelWindow, onReady } = {}) {
   };
 }
 
-/**
- * Panel (index.js) side. Installs the message listener, routes envelopes to the
- * supplied handlers, answers host pings, and announces readiness to the parent
- * DevTools window.
- */
+// Brave embeds the host and panel as siblings under a devtools:// frame.
+// Reading location can throw for the parent and unrelated extension frames.
+function isHost(panel, source, origin) {
+  try {
+    const tab = panel.chrome?.devtools?.inspectedWindow?.tabId;
+    return Boolean(
+      origin &&
+      source &&
+      source !== panel &&
+      panel.parent &&
+      (source === panel.parent || source.parent === panel.parent) &&
+      source.location.href === origin + '/devtools.html' &&
+      Number.isInteger(tab) &&
+      tab === source.chrome.devtools.inspectedWindow.tabId,
+    );
+  } catch {
+    return false;
+  }
+}
+
 function installPanelBridge(targetWindow, handlers = {}) {
   if (!targetWindow || typeof targetWindow.addEventListener !== 'function') {
     return () => {};
   }
 
-  const announceReady = () => {
-    const parent = targetWindow.parent;
-    if (parent && parent !== targetWindow) {
-      postToWindow(parent, MESSAGE_TYPES.READY);
-    }
+  const origin = extensionOrigin();
+  let host = null;
+  const announceReady = (source) => {
+    if ((host && source !== host) || !isHost(targetWindow, source, origin))
+      return;
+    host = source;
+    postToWindow(host, MESSAGE_TYPES.READY);
   };
 
   const onMessage = (event) => {
     const data = event?.data;
-    if (!data || data.source !== CHANNEL) return;
-    // The only legitimate sender is the DevTools page that embeds this panel
-    // iframe. `event.source` is set by the browser and cannot be spoofed by the
-    // sender, so this is the authenticated half of the relationship — a
-    // same-channel string from any other window is not evidence of anything.
-    const parent = targetWindow.parent;
-    if (parent && parent !== targetWindow && event.source !== parent) {
-      logger.debug('ignoring bridge message from a non-parent window');
+    if (event.origin !== origin || data?.source !== CHANNEL) return;
+    if (data.type === MESSAGE_TYPES.HOST_PING) {
+      announceReady(event.source);
       return;
     }
+    if (event.source !== host || !isHost(targetWindow, host, origin)) return;
+    // postMessage can wait behind panel work even after a timely body read.
+    if (!Number.isFinite(data.expiresAt) || Date.now() >= data.expiresAt)
+      return;
     const payload = data.payload || {};
     if (data.type === MESSAGE_TYPES.RAW_NETWORK_ENTRY) {
       if (typeof handlers.handleRawNetworkEntry === 'function') {
@@ -148,13 +179,17 @@ function installPanelBridge(targetWindow, handlers = {}) {
       if (typeof handlers.handleRequestFinished === 'function') {
         handlers.handleRequestFinished(payload.request);
       }
-    } else if (data.type === MESSAGE_TYPES.HOST_PING) {
-      announceReady();
     }
   };
 
   targetWindow.addEventListener('message', onMessage);
-  announceReady();
+  // onShown can ping before the bundle installs this listener.
+  const parent = targetWindow.parent;
+  announceReady(parent);
+  const frames = parent?.frames;
+  for (let i = 0; !host && i < frames?.length; i++) {
+    announceReady(frames[i]);
+  }
 
   return () => targetWindow.removeEventListener('message', onMessage);
 }

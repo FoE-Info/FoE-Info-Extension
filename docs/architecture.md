@@ -2,9 +2,14 @@
 
 FoE-Info is a Chrome Manifest V3 (MV3) extension for Forge of Empires. It observes the game's live InnoGames JSON-RPC traffic and parses it into economic, combat, guild, and city state views, with no game mutation, request injection, or botting.
 
-Traffic reaches the pipeline over two read-only intake paths, both feeding the same dispatcher:
+Two read-only intake paths target the same dispatcher. The
+[DevTools sibling bridge fix](maintenance.md#2027-01-01--phase-3-devtools-sibling-handshake-and-no-backlog-delivery)
+repaired host/panel authentication when Brave hosts `devtools.html` and
+`panel.html` as siblings, updated `request.getContent()` handling for
+`webextension-polyfill`'s zero-argument Promise API, and removed the DevTools
+host backlog in favor of a shared one-second delivery deadline.
 
-1. The DevTools network listener (`src/js/devtools.mjs`) is the documented primary path. It consumes the inspected tab's network events.
+1. The DevTools network listener (`src/js/devtools.mjs`) is the documented primary path. It consumes the inspected tab's network events while the panel is shown and ready, dropping pre-readiness, post-navigation, hidden-panel, and expired reads rather than buffering a replay backlog.
 2. The MAIN-world content-script observer (`src/js/protocol/xhrInterceptor.js` + `src/js/protocol/contentBridge.mjs`) is injected at `document_start` into `https://*.forgeofempires.com/game/*` in every build target. It wraps the page's `XMLHttpRequest`/`fetch`/`WebSocket` interfaces to observe traffic the DevTools listener may miss, and forwards envelopes through the ISOLATED-world bridge.
 
 Neither path issues a game request or injects a DOM node. The [security architecture](security-architecture.md) describes what each path observes and authenticates.

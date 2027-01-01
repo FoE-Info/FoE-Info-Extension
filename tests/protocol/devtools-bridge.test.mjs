@@ -64,6 +64,8 @@ function createMockWindow() {
   const posted = [];
   const win = {
     posted,
+    location: { href: EXTENSION_ORIGIN + '/devtools.html' },
+    chrome: { devtools: { inspectedWindow: { tabId: 42 } } },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
@@ -76,8 +78,12 @@ function createMockWindow() {
     postMessage(data) {
       posted.push(data);
     },
-    dispatch(data, source) {
-      const event = { data, source };
+    dispatch(data, source, origin = EXTENSION_ORIGIN) {
+      const event = {
+        data: { expiresAt: Date.now() + 1000, ...data },
+        source,
+        origin,
+      };
       (listeners.get('message') || []).forEach((fn) => fn(event));
     },
   };
@@ -111,6 +117,7 @@ test('devtoolsBridge - structured panel channel', async (t) => {
 
   await t.test('routes raw network entries to the handler', () => {
     const panel = createMockWindow();
+    panel.parent = createMockWindow();
     const received = [];
     installPanelBridge(panel, {
       handleRawNetworkEntry: (url, headers, body, encoding, request) => {
@@ -130,7 +137,7 @@ test('devtoolsBridge - structured panel channel', async (t) => {
           request: { url: 'x' },
         },
       },
-      null,
+      panel.parent,
     );
 
     assert.equal(received.length, 1);
@@ -206,11 +213,19 @@ test('devtoolsBridge - structured panel channel', async (t) => {
     });
 
     handler({
+      origin: EXTENSION_ORIGIN,
       data: { source: CHANNEL, type: MESSAGE_TYPES.READY },
       source: {},
     });
     assert.equal(ready, 0);
     handler({
+      origin: 'https://example.invalid',
+      data: { source: CHANNEL, type: MESSAGE_TYPES.READY },
+      source: panel,
+    });
+    assert.equal(ready, 0);
+    handler({
+      origin: EXTENSION_ORIGIN,
       data: { source: CHANNEL, type: MESSAGE_TYPES.READY },
       source: panel,
     });
@@ -232,6 +247,7 @@ test('devtoolsBridge - structured panel channel', async (t) => {
 
       const impostor = createMockWindow();
       handler({
+        origin: EXTENSION_ORIGIN,
         data: { source: CHANNEL, type: MESSAGE_TYPES.READY },
         source: impostor,
       });
@@ -249,4 +265,64 @@ test('devtoolsBridge - structured panel channel', async (t) => {
     assert.equal(panel.posted[0].type, MESSAGE_TYPES.RAW_NETWORK_ENTRY);
     assert.equal(panel.posted[0].payload.url, 'u');
   });
+});
+
+test('Brave sibling host authenticates on late install and re-show', () => {
+  const panel = createMockWindow();
+  const host = createMockWindow();
+  const wrongTab = createMockWindow();
+  wrongTab.chrome.devtools.inspectedWindow.tabId++;
+  const wrongPage = createMockWindow();
+  wrongPage.location.href = EXTENSION_ORIGIN + '/options.html';
+  const inaccessible = {
+    get location() {
+      throw Error('cross-origin');
+    },
+  };
+  const parent = { frames: [inaccessible, wrongTab, wrongPage, host, panel] };
+  for (const frame of parent.frames) frame.parent = parent;
+  let received = 0;
+  installPanelBridge(panel, {
+    handleRawNetworkEntry() {
+      received++;
+    },
+  });
+  assert.equal(host.posted.length, 1);
+  const ping = { source: CHANNEL, type: MESSAGE_TYPES.HOST_PING };
+  const raw = { source: CHANNEL, type: MESSAGE_TYPES.RAW_NETWORK_ENTRY };
+  panel.dispatch(ping, host);
+  assert.equal(host.posted.length, 2);
+  for (const other of [
+    null,
+    wrongPage,
+    wrongTab,
+    inaccessible,
+    createMockWindow(),
+    { ...host },
+  ]) {
+    panel.dispatch(ping, other);
+    panel.dispatch(raw, other);
+  }
+  panel.dispatch(raw, host, 'https://example.invalid');
+  assert.equal(received, 0);
+  panel.dispatch({ ...raw, expiresAt: Date.now() - 1 }, host);
+  panel.dispatch({ ...raw, expiresAt: undefined }, host);
+  assert.equal(received, 0);
+  panel.dispatch(raw, host);
+  assert.equal(received, 1);
+  host.location.href = EXTENSION_ORIGIN + '/options.html';
+  panel.dispatch(raw, host);
+  assert.equal(received, 1);
+});
+
+test('a sibling ping can establish readiness after panel installation', () => {
+  const panel = createMockWindow();
+  const host = createMockWindow();
+  panel.parent = host.parent = { frames: [] };
+  installPanelBridge(panel);
+  const ping = { source: CHANNEL, type: MESSAGE_TYPES.HOST_PING };
+  panel.dispatch(ping, host, 'https://example.invalid');
+  assert.equal(host.posted.length, 0);
+  panel.dispatch(ping, host);
+  assert.equal(host.posted.length, 1);
 });

@@ -12,13 +12,17 @@ import {
 // dependency subgraph just to evaluate one URL predicate.
 import { evaluateRequestOrigin } from './utils/intakePolicy.js';
 import { isInventoryAsset } from './utils/inventorySignal.js';
-import { createLogger, isDebugEnabled } from './utils/logger.js';
+import { createLogger } from './utils/logger.js';
 
 const devtoolsLogger = createLogger('DevTools');
 
 let panelWindow = null;
 let panelReady = false;
-let pendingEntries = [];
+// Never retain a backlog. MAIN may already have dispatched the same response.
+let generation = 0;
+browser.devtools.network.onNavigated?.addListener(() => {
+  generation++;
+});
 
 function isRelevantRequest(request) {
   if (!request || !request.request || !request.request.url) return false;
@@ -40,79 +44,12 @@ function deliverEntry(entry) {
     return false;
   }
   if (entry.body || isInventoryAsset(entry.url)) {
-    return postNetworkEntry(panelWindow, {
-      url: entry.url,
-      headers: entry.headers,
-      body: entry.body,
-      encoding: entry.encoding,
-      request: entry.request,
-    });
+    return postNetworkEntry(panelWindow, entry);
   }
   if (entry.request) {
-    return postRequestFinished(panelWindow, entry.request);
+    return postRequestFinished(panelWindow, entry.request, entry.expiresAt);
   }
   return false;
-}
-
-function bufferEntry(entry) {
-  if (isDebugEnabled()) {
-    devtoolsLogger.debug('Buffering pending network entry:', {
-      url: entry.url || entry.request?.request?.url,
-      pendingCount: pendingEntries.length + 1,
-    });
-  }
-  pendingEntries.push(entry);
-  if (pendingEntries.length > 500) pendingEntries.shift();
-}
-
-function forwardOrBufferEntry(entry) {
-  if (
-    panelWindow &&
-    typeof panelWindow.postMessage === 'function' &&
-    panelReady &&
-    (entry.body || entry.request || isInventoryAsset(entry.url))
-  ) {
-    try {
-      if (isDebugEnabled()) {
-        devtoolsLogger.debug('Forwarding network entry to panel:', {
-          url: entry.url,
-          bodyLength: entry.body?.length,
-        });
-      }
-      if (!deliverEntry(entry)) {
-        panelWindow = null;
-        panelReady = false;
-        bufferEntry(entry);
-      }
-    } catch (e) {
-      console.error('Error forwarding network entry to panel:', e);
-      panelWindow = null;
-      panelReady = false;
-      bufferEntry(entry);
-    }
-    return;
-  }
-  bufferEntry(entry);
-}
-
-function flushPending() {
-  if (
-    !panelWindow ||
-    typeof panelWindow.postMessage !== 'function' ||
-    !panelReady ||
-    pendingEntries.length === 0
-  ) {
-    return;
-  }
-  const toProcess = pendingEntries;
-  pendingEntries = [];
-  toProcess.forEach((entry) => {
-    try {
-      deliverEntry(entry);
-    } catch (e) {
-      console.error('Error in flushPending:', e);
-    }
-  });
 }
 
 let hostMessageHandler = null;
@@ -120,11 +57,7 @@ if (typeof window !== 'undefined') {
   hostMessageHandler = createHostMessageHandler({
     getPanelWindow: () => panelWindow,
     onReady: (source) => {
-      if (source && typeof source.postMessage === 'function') {
-        panelWindow = source;
-        panelReady = true;
-        flushPending();
-      }
+      panelReady = source === panelWindow;
     },
   });
   window.addEventListener('message', hostMessageHandler);
@@ -138,6 +71,7 @@ browser.devtools.panels.create(EXT_NAME, null, 'panel.html').then((panel) => {
     devtoolsLogger.info(
       `[TIMING:P1] DevTools panel.onShown fired | t = ${performance.now().toFixed(2)}ms`,
     );
+    generation++;
     panelWindow = win;
     panelReady = false;
     // Re-handshake on every show: the panel page persists across hide/show, so
@@ -145,6 +79,7 @@ browser.devtools.panels.create(EXT_NAME, null, 'panel.html').then((panel) => {
     postToWindow(win, MESSAGE_TYPES.HOST_PING);
   });
   panel.onHidden.addListener(() => {
+    generation++;
     panelWindow = null;
     panelReady = false;
   });
@@ -156,18 +91,22 @@ if (typeof window !== 'undefined') {
       window.removeEventListener('message', hostMessageHandler);
       hostMessageHandler = null;
     }
+    generation++;
     panelWindow = null;
     panelReady = false;
-    pendingEntries = [];
   });
 }
 
 // Pass network entries directly to the panel via the structured channel
 browser.devtools.network.onRequestFinished.addListener((request) => {
+  if (!panelReady || !panelWindow) return;
+  // Share a single deadline across the body read and the panel message queue.
+  const expiresAt = Date.now() + 1000;
   const inventoryUrl = request?.request?.url;
   if (isInventoryAsset(inventoryUrl)) {
     // Only the URL is needed as an opening hint; never read atlas bodies.
-    forwardOrBufferEntry({
+    deliverEntry({
+      expiresAt,
       url: inventoryUrl,
       headers: [],
       body: null,
@@ -184,8 +123,12 @@ browser.devtools.network.onRequestFinished.addListener((request) => {
     );
   }
 
+  const admitted = generation;
   const reqUrl = request.request?.url;
-  const headers = request.request?.headers || [];
+  // Version detection is the only consumer of request headers.
+  const headers = (request.request?.headers || []).filter(
+    (h) => h?.name?.toLowerCase() === 'client-identification',
+  );
 
   const extractEntryRequest = () => {
     let postText =
@@ -211,25 +154,36 @@ browser.devtools.network.onRequestFinished.addListener((request) => {
     };
   };
 
-  try {
-    let handled = false;
-    const handleContent = (content, encoding) => {
-      if (handled) return;
-      handled = true;
-      forwardOrBufferEntry({
-        url: reqUrl,
-        headers,
-        body: content,
-        encoding: encoding || '',
-        request: extractEntryRequest(),
-      });
-    };
+  let handled = false;
+  const handleContent = (content, encoding) => {
+    if (handled) return;
+    handled = true;
+    // Bound asynchronous body reads to the dispatcher's one-second window.
+    if (admitted !== generation || Date.now() >= expiresAt) return;
+    deliverEntry({
+      expiresAt,
+      url: reqUrl,
+      headers,
+      body: content,
+      encoding: encoding || '',
+      request: extractEntryRequest(),
+    });
+  };
 
+  try {
     let res;
+    let calledWithCallback = false;
     try {
-      res = request.getContent(handleContent);
+      // webextension-polyfill enforces zero arguments and returns a Promise.
+      res = request.getContent();
     } catch {
-      handleContent(null, '');
+      // Native callback-only bindings reject a missing callback synchronously.
+      calledWithCallback = true;
+      res = request.getContent(handleContent);
+    }
+
+    if (!calledWithCallback && !(res && typeof res.then === 'function')) {
+      res = request.getContent(handleContent);
     }
 
     if (res && typeof res.then === 'function') {
@@ -244,12 +198,6 @@ browser.devtools.network.onRequestFinished.addListener((request) => {
         });
     }
   } catch {
-    forwardOrBufferEntry({
-      url: reqUrl,
-      headers,
-      body: null,
-      encoding: '',
-      request: extractEntryRequest(),
-    });
+    handleContent(null, '');
   }
 });

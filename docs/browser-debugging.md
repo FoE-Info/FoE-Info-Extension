@@ -51,6 +51,27 @@ Check all matches against the batch completion time. Older matches can belong
 to another startup and their bodies may be unavailable. Report ambiguous timing
 or missing bodies explicitly. Never fetch the URL to fill a gap.
 
+### Measuring HTTP overlap
+
+Verify each DEV panel's manifest, inspected tab ID and frame relationship to
+its own extension's `devtools.html`. Observe for a bounded interval and remove
+listeners in a finally block. Track visibility changes separately from
+`panels.onHidden`. They need not be equivalent.
+
+- Count `FOE_INFO_NET_DATA` only for the inspected sender tab. Separately count
+  `foe-info-devtools` / `raw-network-entry` window messages by source relationship.
+  Count only trusted HTTPS game JSON and CDN metadata bodies. Exclude sockets,
+  inventory hints and empty-body fallbacks from body comparisons.
+- Match opposite paths one-to-one within a panel using transient URL and
+  decoded-body fingerprints. Report the pairing window, unmatched totals and
+  delays only for matched pairs. A five-second observation tolerance exceeds
+  the one-second dispatcher window. Delivery alone cannot prove a cache hit.
+- Independently compare retained DevTools bodies with a copy of the panel's
+  dedup keys in memory, including normalized request data. Consume each
+  matching key once. Report empty or unavailable bodies separately. Never
+  call `isDuplicate` as a probe because it writes to the cache. Keep URLs,
+  payloads, keys and fingerprints inside the inspected context.
+
 ### Navigation requires separate approval
 
 `browser:attach` uses the running Brave instance and its default profile so

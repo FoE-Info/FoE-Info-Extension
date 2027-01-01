@@ -1,5 +1,80 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 DevTools sibling handshake and no-backlog delivery
+
+Repaired the DevTools host/panel handshake, `request.getContent()` Promise API
+handling, and stale replay exposure identified during the Brave overlap
+investigation:
+
+- **Sibling-frame host authentication (`src/js/protocol/devtoolsBridge.js`):**
+  `installPanelBridge` now authenticates a host window via exact extension
+  origin, exact `/devtools.html` URL, matching `devtools.inspectedWindow.tabId`,
+  and either a parent or same-parent sibling frame relationship, then binds
+  that verified window (supporting both late install via `parent.frames` scan
+  and post-install `HOST_PING` re-handshakes while rejecting spoofs from wrong
+  origin, wrong page, wrong tab, or inaccessible/unbound windows). The host
+  continues to accept `READY` only from the `panels.onShown` window on the
+  exact extension origin.
+- **No replay backlog and shared 1-second freshness window (`src/js/devtools.mjs`,
+  `src/js/protocol/devtoolsBridge.js`):** Removed `pendingEntries` buffering
+  and `flushPending()`; DevTools now starts reading bodies only when the panel
+  is shown and ready, advances a host `generation` counter on `onShown`,
+  `onHidden`, `unload`, and `devtools.network.onNavigated` to discard stale
+  in-flight reads, and stamps every envelope with a single `expiresAt` deadline
+  (`Date.now() + 1000`) enforced both after body retrieval and on panel receipt.
+  Pre-readiness DevTools-only responses are intentionally not replayed later,
+  preventing duplicate additive events or stale overwrites past the 1-second
+  dispatcher dedup window.
+- **`webextension-polyfill` `getContent()` compatibility (`src/js/devtools.mjs`):**
+  `webextension-polyfill` wraps `onRequestFinished` entries with `minArgs: 0,
+maxArgs: 0` returning a Promise, so passing a callback synchronously threw
+  before reading response bodies. `devtools.mjs` now calls `request.getContent()`
+  with zero arguments first (handling `[content, encoding]` or single-value
+  resolutions) and falls back to `request.getContent(handleContent)` for native
+  callback-only bindings.
+
+Focused protocol and intake tests (51/51) plus `contracts:diff`,
+`audit:callsites`, and `audit:default-args` passed. Isolated full verification
+passed with 2,105 tests passing, 0 failed, and 1 optional corpus skip,
+including coverage, lint, Prettier, typecheck, contracts, RPC/i18n checks,
+both builds, and bundle budgets. Live Brave overlap re-measurement after
+reloading the updated DEV build remains open; existing unpacked build,
+sessions, and extension storage were left untouched.
+
+## 2027-01-01 · Phase 3 dual HTTP capture overlap
+
+Two running FoE-Info DEV panels in Brave exposed a broken DevTools handshake.
+During a 60-second passive window both panels changed visibility. Same-tab
+MAIN runtime messages delivered 9 and 5 game JSON bodies plus 138 and 170 CDN
+metadata bodies respectively. Neither panel received a parent-sourced raw
+DevTools entry. A second, partially overlapping 70-second probe also counted
+non-parent raw envelopes. It saw one MAIN game body and zero raw envelopes
+from either source window. Do not sum the windows.
+
+A separate three-minute retained HAR scan matched 14/14 non-empty game bodies
+and 308/308 metadata bodies to distinct live dispatcher cache keys, including
+the request component. One further game entry had no readable body. This
+establishes overlapping available data in this sample. It cannot establish
+arrival latency, actual duplicate suppression or coverage of other sessions.
+Earlier zero duplicate dispatch counts do not prove two functioning paths.
+
+Both panels had a devtools-scheme parent and a same-extension sibling
+`devtools.html` with the same inspected tab ID. Both loaded message handlers
+contained the parent check. An offline probe of the actual bridge sent a ping
+and synthetic raw entry. A parent host got two READYs (initial and ping) and
+one delivery. A sibling got neither READY nor delivery. All 30 existing bridge,
+inventory forwarding, teardown and dedup tests passed despite that gap.
+
+**Next fix** — test sibling handshake and spoof rejection together. Authenticate
+the extension origin, exact host page and inspected tab, bind the verified
+source and retain the host's onShown window check. Test late panel startup,
+hide/show and navigation before enabling a flush. The host can buffer 500
+entries, including bodies already processed via MAIN. Flushing after the
+one-second dedup window could repeat additive events or restore stale state.
+Actual queue occupancy was not measured. Keep both paths pending a safe replay
+policy and repeat the [overlap check](browser-debugging.md#measuring-http-overlap)
+after repair. No runtime or installed build changes in this investigation.
+
 ## 2027-01-01 · Phase 3 panel bundle headroom
 
 The production artifact at `2757c74` measured 744,304 bytes against a

@@ -10,8 +10,15 @@ read-only observation channels; neither writes to the game.
 `devtools.html` / `devtools.js` create the FoE-Info panel inside the browser's
 DevTools dock. `src/js/protocol/networkListener.js` subscribes to DevTools
 network events for the inspected tab and consumes the game's own JSON-RPC
-request/response traffic. This is the primary, documented path and the one the
-product is designed around.
+request/response traffic. The panel (`src/js/protocol/devtoolsBridge.js`)
+authenticates the host by verifying the exact extension origin, exact
+`/devtools.html` URL, matching `devtools.inspectedWindow.tabId`, and either a
+parent or same-parent sibling frame relationship (handling both embedded and
+Brave sibling DevTools layouts), then binds that verified window. The host
+accepts `READY` only from the window provided by `devtools.panels.onShown` on
+the exact extension origin, retains no replay backlog, and bounds delivered
+envelopes to a one-second expiry timestamp. The channel string alone cannot
+authenticate a sender.
 
 The DevTools listener and MAIN-world XHR bridge also observe the URL of the trusted InnoGames CDN
 `shop_inventory` UI atlas as a first-opening hint for Goods Inventory. They
@@ -30,8 +37,8 @@ content scripts into `https://*.forgeofempires.com/game/*` pages:
 - `contentBridge.js` runs in the **ISOLATED** world at `document_start` and
   forwards the intercepted envelopes to the extension.
 
-Both channels feed the same dispatcher, so a loaded game tab with the
-extension enabled updates state whether or not DevTools is open. `README.md`
+Both channels target the panel dispatcher. Capture in the page does not
+establish delivery to an open panel or state updates with DevTools closed. `README.md`
 and `docs/architecture.md` describe the same two read-only paths; this document is
 the authoritative description of what each path observes and authenticates,
 and of the privilege scope below.
