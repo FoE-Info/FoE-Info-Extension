@@ -255,3 +255,81 @@ test('city metadata invokes onUpdate when all entities are loaded from persisten
   );
   assert.deepEqual(loaded, [cachedId]);
 });
+
+test('a superseded download without a replacement settles and permits later recovery', async (t) => {
+  const id = 'changed_during_decode';
+  const lookup = { [id]: 'https://example.invalid/old' };
+  const loaded = [];
+  let updates = 0;
+  t.mock.method(globalThis, 'fetch', async (url) => ({
+    ok: true,
+    json: async () => {
+      lookup[id] = 'https://example.invalid/new';
+      return { id, name: url };
+    },
+  }));
+  const run = () =>
+    resolver.resolveMissingCityEntities(
+      [id],
+      () => updates++,
+      lookup,
+      {},
+      (data) => loaded.push(data.name),
+    );
+  await run();
+  assert.deepEqual(loaded, []);
+  assert.equal(updates, 0);
+  await run();
+  assert.deepEqual(loaded, [lookup[id]]);
+  assert.equal(updates, 1);
+});
+
+test('batch persistence skips definitions replaced while another download finishes', async (t) => {
+  const previous = globalThis.chrome;
+  let written;
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async () => ({}),
+        set: async (value) => {
+          written = value;
+        },
+      },
+    },
+  };
+  t.after(() => {
+    if (previous === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previous;
+  });
+  const defs = {};
+  const lookup = {
+    fast_entity: 'https://example.invalid/fast',
+    slow_entity: 'https://example.invalid/slow',
+  };
+  const ready = Promise.withResolvers();
+  t.mock.method(globalThis, 'fetch', async (url) => ({
+    ok: true,
+    json: async () => {
+      if (url === lookup.slow_entity) {
+        await ready.promise;
+        defs.fast_entity = { id: 'fast_entity', name: 'replacement' };
+        return { id: 'slow_entity' };
+      }
+      return { id: 'fast_entity' };
+    },
+  }));
+  await resolver.resolveMissingCityEntities(
+    Object.keys(lookup),
+    null,
+    lookup,
+    defs,
+    (data) => {
+      defs[data.id] = data;
+      if (data.id === 'fast_entity') ready.resolve();
+    },
+  );
+  assert.deepEqual(Object.keys(written['metadata:cityEntities'].entries), [
+    'slow_entity',
+  ]);
+  assert.equal(defs.fast_entity.name, 'replacement');
+});

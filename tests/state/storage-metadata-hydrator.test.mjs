@@ -149,6 +149,7 @@ test('hydrateCityEntitiesFromSnapshot processes persistent entities and startup 
       version: 1,
       entries: {
         b2: {
+          fetchedAt: Date.now(),
           data: { id: 'b2', name: 'Hut' },
         },
       },
@@ -204,8 +205,12 @@ test('hydrateCityEntitiesFromChange handles CityEntityDefs and metadata:cityEnti
     hydrateCityEntitiesFromChange(
       'metadata:cityEntities',
       {
+        version: 1,
         entries: {
-          b_stable: { data: { id: 'b_stable', name: 'Stable' } },
+          b_stable: {
+            fetchedAt: Date.now(),
+            data: { id: 'b_stable', name: 'Stable' },
+          },
         },
       },
       deps,
@@ -217,4 +222,43 @@ test('hydrateCityEntitiesFromChange handles CityEntityDefs and metadata:cityEnti
     ['setMetadataLoaded', true],
     ['startupService', mockStartupMsg],
   ]);
+});
+
+test('snapshot and change hydration agree on mixed cache entries and the seven-day boundary', (t) => {
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const limit = now - 7 * 86400000;
+  const entries = Object.fromEntries(
+    [limit, limit - 1, undefined, now + 1, String(now), now].map(
+      (fetchedAt, id) => [id, { fetchedAt, data: { id } }],
+    ),
+  );
+  const key = 'metadata:cityEntities';
+  const cache = { version: 1, entries };
+  const calls = [];
+  const deps = { processMetadataData: (data) => calls.push(data) };
+  hydrateCityEntitiesFromSnapshot({ [key]: cache }, deps);
+  hydrateCityEntitiesFromChange(key, cache, deps);
+  const valid = [{ id: 0 }, { id: 5 }];
+  assert.deepEqual(calls, [valid, valid]);
+});
+
+test('an unusable cache releases pending startup without ingesting invalid data', () => {
+  const msg = { requestId: 1 };
+  const calls = [];
+  hydrateCityEntitiesFromSnapshot(
+    {
+      'metadata:cityEntities': {
+        version: 1,
+        entries: { missing: { data: { id: 'missing' } } },
+      },
+    },
+    {
+      getPendingStartupMsg: () => msg,
+      processMetadataData: assert.fail,
+      startupService: (value) => calls.push(value),
+      setPendingStartupMsg: (value) => calls.push(value),
+    },
+  );
+  assert.deepEqual(calls, [msg, null]);
 });

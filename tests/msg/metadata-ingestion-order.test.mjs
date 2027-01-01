@@ -85,8 +85,7 @@ test('a lookup revision alone leaves startup on the previous definition until di
   assert.deepEqual(renders, ['a', 'b']);
 });
 
-// Characterization only. A late response currently supersedes newer data.
-test('a pending resolver download can overwrite a newer direct definition before startup renders', async (t) => {
+test('a pending resolver download cannot overwrite a newer direct definition before startup renders', async (t) => {
   const id = 'synthetic_pending';
   const f = fixture(t, id);
   const previous = globalThis.chrome;
@@ -127,12 +126,9 @@ test('a pending resolver download can overwrite a newer direct definition before
   response.resolve({ ok: true, json: async () => f.entity('a') });
   await pending;
   assert.equal(metadataStore.getLookupUrl(id), newUrl);
-  f.check('a');
-  assert.equal(
-    disk['metadata:cityEntities'].entries[id].data.entity_levels[0].name,
-    'a',
-  );
-  assert.deepEqual(renders, ['a']);
+  f.check('b');
+  assert.equal(disk['metadata:cityEntities'], undefined);
+  assert.deepEqual(renders, ['b']);
 });
 
 test('a late direct body can replace a newer definition despite the current lookup', async (t) => {
@@ -178,7 +174,7 @@ test('one direct definition reaches both registered handlers but publishes one e
 // Storage hydration is a separate entry point from resolver cache reads.
 for (const source of ['snapshot', 'change']) {
   for (const invalid of ['expired', 'incompatible']) {
-    test(`${source} hydration accepts an ${invalid} cache entry over a direct definition`, async (t) => {
+    test(`${source} hydration rejects an ${invalid} cache entry over a direct definition`, async (t) => {
       const id = 'synthetic_' + source + '_' + invalid;
       const f = fixture(t, id);
       await f.lookup('b');
@@ -201,13 +197,13 @@ for (const source of ['snapshot', 'change']) {
       const key = 'metadata:cityEntities';
       if (source === 'snapshot') handleReceiveStorage({ [key]: cache }, deps);
       else handleStorageChange({ [key]: { newValue: cache } }, 'local', deps);
-      f.check('a');
+      f.check('b');
       const rendered = [];
       f.startup(
         () => rendered.push(getCityEntityDef(id)?.entity_levels[0].name),
         assert.fail,
       );
-      assert.deepEqual(rendered, ['a']);
+      assert.deepEqual(rendered, ['b']);
     });
   }
 }

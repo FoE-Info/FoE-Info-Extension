@@ -102,48 +102,42 @@ the test provides its lookup last. No suffix ordering is assumed.
 | Arrival order                                              | Observed outcome                                                                                                                                                            |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Lookup A, definition A, lookup B, startup                  | The gate finds A and renders without resolving. Delivering B updates the helper and store aliases. A subsequent startup sees B.                                             |
-| Resolver starts A, lookup B, direct B, resolver finishes A | B is visible before completion. A then replaces it in memory and mock storage. Startup's completion callback sees A while the lookup still points to B.                     |
+| Resolver starts A, lookup B, direct B, resolver finishes A | Before Phase 3, A replaced B in memory and mock storage. The regression now requires B at startup and no write of A.                                                        |
 | Lookup A, lookup B, direct B, direct A                     | The late body replaces B in memory even though the lookup still points to B.                                                                                                |
 | One direct body with both handlers registered              | Both handlers receive the parsed suffix. One entity change is published for this fixture. This does not measure renders or duplicate delivery across browser capture paths. |
 
 The direct router passes metaHash to both the direct handler and a synthetic
 StaticDataService.getMetadata message. MetadataService routes by data shape.
-The city entity write does not check the suffix. MetadataResolver also processes
-a successful download and queues its data for persistence without rechecking
-the selected URL. A startup run guard protects render completion, not these
-writes. The tests observe callbacks and in-memory aliases, not a real panel.
-They document current behavior for a future fix, not desired stale-write policy.
+Direct ingestion still accepts out-of-order bodies. Resolver downloads now
+recheck their lookup before ingestion. These tests observe callbacks and
+in-memory aliases, not a real panel.
 
-### Storage loading bypasses resolver checks
+### Phase 3 cache and download safeguards
 
-The seven-day limit and version check above apply to resolver reads only.
-The panel also loads a full local storage snapshot and subscribes to storage
-changes. Both paths feed storageMetadataHydrator, which forwards every entry
-containing data to processMetadataData without checking version or fetchedAt.
-The resulting in-memory definition can satisfy startup before resolution runs.
+Previously, initial storage and storage-change handlers forwarded every entry
+with data. An eight-day-old version 1 entry and a fresh version 2 entry each
+overwrote a direct definition in both paths. All four regression cases now
+retain the direct definition through startup.
 
-Four synthetic cases sent an eight-day-old schema 1 entry or a current schema 2
-entry through handleReceiveStorage and handleStorageChange. In each case the
-entry replaced a directly ingested definition in helper and store lookups.
-The next startup gate rendered the stored value without invoking resolution.
-This reproduces inconsistent cache acceptance independently of CDN versioning.
-It does not establish how often a live session encounters these inputs.
+[Shared cache policy](../src/js/state/cityMetadataCache.js) applies to
+metadata:cityEntities. Version 1 requires an entries object. Each accepted
+entry needs an object payload and a finite positive numeric fetchedAt within
+the last seven days, including the exact age boundary. Missing, future and
+non-numeric timestamps are rejected. Legacy CityEntityDefs remains separate.
+Reads do not rewrite storage. Normal batch writes prune invalid entries.
+A pending startup can continue with an empty accepted set.
 
-### Next validation
+[Resolver tests](../tests/msg/metadata-recovery.test.mjs) cover a lookup
+change during decode and a definition replacement while another download
+holds up a batch. A discarded response does not trigger an automatic retry.
+Startup can use an intervening definition or fall back to available data.
+A subsequent resolution can request the current URL.
 
-Prioritize consistent cache acceptance across the resolver, snapshot and
-change handlers. Preserve legacy CityEntityDefs handling separately. Check
-missing timestamps, mixed valid and expired entries, an empty accepted set,
-offline fallback and pending startup completion. Existing
-[storage tests](../tests/state/storage-metadata-hydrator.test.mjs) expect
-entries without timestamps to load and one omits the schema version as well.
-Decide how to handle those inputs explicitly. These fixtures alone do not prove
-that a released version wrote that format. Do not delete stored data.
+### Remaining validation
 
-Then isolate the resolver race where the selected URL changes during an
-outstanding download. Test both a successful replacement and an unavailable
-replacement, retaining usable offline data. Check persistent writes as well
-as render callbacks. For direct delivery, establish how to distinguish an
-obsolete body from a new body arriving before its lookup. A simple mismatch
-rejection could drop valid new data. Compare future naturally received lookup
-revisions and corresponding definitions before adopting a CDN invalidation rule.
+Valid unexpired entries lack revision provenance and can still differ from
+live data. A changed lookup alone does not invalidate existing definitions.
+For direct delivery, establish how to distinguish an obsolete body from a
+new body arriving before its lookup. A simple mismatch rejection could drop
+valid new data. Compare future naturally received revisions and definitions
+before adopting a CDN invalidation rule.

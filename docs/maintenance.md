@@ -1,5 +1,23 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 city metadata safeguards
+
+[Cache and download policy](game-data.md#phase-3-cache-and-download-safeguards)
+now covers snapshot, change, resolver and persistence paths. The valid schema
+and inclusive seven-day lifetime are unchanged. Entries missing timestamps
+are ignored. Legacy CityEntityDefs remains independent. No migration or reset.
+
+Six regression cases failed before implementation. All 64 focused metadata
+and storage tests passed after the change. The first production build exceeded
+the app budget. Consolidating city download timing into a batch summary removed
+per-request URLs and restored compliance without increasing the budget.
+Clean-clone verification passed with 2,070 tests passing, zero failures and
+one offline corpus skip. Coverage, both builds and bundle budgets passed.
+
+Still open are out-of-order direct bodies, currently valid cache entries with
+unknown upstream revisions and cross-context storage races. Verify startup in
+a naturally occurring session running this build before claiming live results.
+
 ## 2027-01-01 · Phase 2 versioning and ingestion
 
 [Metadata versioning and ingestion](game-data.md#metadata-versioning-and-ingestion--2027-01-01)

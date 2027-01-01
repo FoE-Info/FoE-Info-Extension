@@ -1,3 +1,4 @@
+const { cachedEntities } = require('./cityMetadataCache.js');
 /**
  * storageMetadataHydrator.js
  *
@@ -104,34 +105,22 @@ function hydrateLookupDefinitions(key, value, deps = {}, metadataStore = null) {
 function hydrateCityEntitiesFromSnapshot(result, deps = {}) {
   if (!result || typeof result !== 'object') return;
 
-  const persistentMeta = result['metadata:cityEntities'];
-  const hasPersistentEntities =
-    persistentMeta?.entries && typeof persistentMeta.entries === 'object';
+  const entityList = cachedEntities(result['metadata:cityEntities']);
   const hasCityEntityDefs =
     result.CityEntityDefs && typeof result.CityEntityDefs === 'object';
 
-  if (!hasCityEntityDefs && !hasPersistentEntities) return;
+  const pendingStartupMsg = deps.getPendingStartupMsg?.();
+  if (!hasCityEntityDefs && !entityList.length && !pendingStartupMsg) return;
 
   if (hasCityEntityDefs) {
     deps.processMetadataData?.(result.CityEntityDefs);
   }
-  if (hasPersistentEntities) {
-    const entityList = [];
-    for (const entry of Object.values(persistentMeta.entries)) {
-      if (entry?.data) {
-        entityList.push(entry.data);
-      }
-    }
-    if (entityList.length > 0) {
-      deps.processMetadataData?.(entityList);
-    }
-  }
+  if (entityList.length) deps.processMetadataData?.(entityList);
 
   deps.setMetadataLoaded?.(true);
   logger.debug('City entities loaded from storage:', {
     fromDefs: hasCityEntityDefs ? Object.keys(result.CityEntityDefs).length : 0,
-    fromPersistent:
-      hasPersistentEntities ? Object.keys(persistentMeta.entries).length : 0,
+    fromPersistent: entityList.length,
   });
 
   const lastStartupMsg =
@@ -141,7 +130,6 @@ function hydrateCityEntitiesFromSnapshot(result, deps = {}) {
     deps.resolveMissingCityEntitiesFromMap?.(targetMapEntities);
   }
 
-  const pendingStartupMsg = deps.getPendingStartupMsg?.();
   const startupMsgToProcess = pendingStartupMsg || lastStartupMsg;
   if (startupMsgToProcess) {
     deps.setLastStartupMsg?.(startupMsgToProcess);
@@ -175,13 +163,9 @@ function hydrateCityEntitiesFromChange(key, newValue, deps = {}) {
     }
   } else if (key === 'metadata:cityEntities') {
     if (newValue?.entries && typeof newValue.entries === 'object') {
-      const entityList = [];
-      for (const entry of Object.values(newValue.entries)) {
-        if (entry?.data) entityList.push(entry.data);
-      }
-      if (entityList.length > 0) {
-        deps.processMetadataData?.(entityList);
-      }
+      const entityList = cachedEntities(newValue);
+      if (!entityList.length) return true;
+      deps.processMetadataData?.(entityList);
       deps.setMetadataLoaded?.(true);
       const lastStartupMsg =
         deps.getLastStartupMsg?.() || deps.getServiceLastStartupMsg?.();

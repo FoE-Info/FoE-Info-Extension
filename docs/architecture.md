@@ -78,6 +78,13 @@ first key in insertion order.
 
 ## Startup Metadata and Render Coordination
 
+The resolver and both storage hydration paths use the
+[city cache policy](game-data.md#phase-3-cache-and-download-safeguards).
+After asynchronous decoding, the resolver yields to an intervening definition
+and discards results whose lookup URL changed. It checks the selected URL and
+definition identity again before merging a batch into persistent storage.
+These guards apply to resolver downloads. Direct CDN dispatch remains separate.
+
 `msg/StartupService.js` retains the latest startup payload and derived city
 context. After processing city entities, `scheduleStartupRender` checks the
 original city map for missing entity definitions. Missing definitions install a

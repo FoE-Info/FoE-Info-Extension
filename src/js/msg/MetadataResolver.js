@@ -34,8 +34,11 @@ function markMetadataUrlFetched(url) {
 
 const pendingMetadataUrls = new Map();
 const PERSISTENT_METADATA_KEY = 'metadata:cityEntities';
-const PERSISTENT_METADATA_VERSION = 1;
-const PERSISTENT_METADATA_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+const {
+  PERSISTENT_METADATA_VERSION,
+  cacheEntries,
+  cachedEntity,
+} = require('../state/cityMetadataCache.js');
 let persistentMetadataCache = null;
 let persistentMetadataStorage = null;
 
@@ -56,10 +59,7 @@ async function loadPersistentMetadata() {
     const result = await storage.get(PERSISTENT_METADATA_KEY);
     const stored = result?.[PERSISTENT_METADATA_KEY];
     persistentMetadataStorage = storage;
-    persistentMetadataCache =
-      stored?.version === PERSISTENT_METADATA_VERSION ?
-        stored.entries || {}
-      : {};
+    persistentMetadataCache = cacheEntries(stored);
   } catch (error) {
     logger?.warn('Failed to load persistent metadata cache:', error);
     persistentMetadataStorage = storage;
@@ -68,24 +68,20 @@ async function loadPersistentMetadata() {
   return persistentMetadataCache;
 }
 
-async function persistMetadataBatch(entries) {
+async function persistMetadataBatch(entries, stillCurrent = null) {
   const storage = getMetadataStorage();
   if (!storage?.set || !entries || Object.keys(entries).length === 0) return;
   const cache = await loadPersistentMetadata();
+  // Other downloads in this batch may have delayed the storage write.
+  if (stillCurrent) {
+    for (const id of Object.keys(entries))
+      if (!stillCurrent(id)) delete entries[id];
+    if (!Object.keys(entries).length) return;
+  }
   Object.assign(cache, entries);
-
-  // Prune expired entries in place before persisting.  We deliberately keep
-  // PERSISTENT_METADATA_VERSION untouched: a version bump would invalidate the
-  // whole cache for every user on their next persist, while this pruning only
-  // drops entries that are already stale and rejected by getCachedMetadata.
   const now = Date.now();
   for (const id of Object.keys(cache)) {
-    const entry = cache[id];
-    if (
-      !entry?.fetchedAt ||
-      now - entry.fetchedAt > PERSISTENT_METADATA_MAX_AGE
-    )
-      delete cache[id];
+    if (!cachedEntity(cache[id], now)) delete cache[id];
   }
 
   try {
@@ -117,17 +113,6 @@ function persistBuildingEntityLookupDebounced(lookup, delayMs = 2000) {
       });
     }
   }, delayMs);
-}
-
-function getCachedMetadata(cache, id) {
-  const entry = cache?.[id];
-  if (!entry?.data) return null;
-  if (
-    !entry.fetchedAt ||
-    Date.now() - entry.fetchedAt > PERSISTENT_METADATA_MAX_AGE
-  )
-    return null;
-  return entry.data;
 }
 
 function shareDownload(url, download) {
@@ -177,25 +162,8 @@ async function resolveMissingCityEntities(
   const uniqueIds = [...new Set(ids)];
   const toFetch = [];
   const newlyFetched = {};
-  const persistentCache = await loadPersistentMetadata();
-  let cacheLoaded = false;
-  let anyNewlyExisting = false;
-
-  for (const rawId of uniqueIds) {
-    if (!rawId) continue;
-    const existing = CityEntityDefs[rawId] || metadataStore.getEntity(rawId);
-    if (existing) {
-      anyNewlyExisting = true;
-      continue;
-    }
-
-    const cached = getCachedMetadata(persistentCache, rawId);
-    if (cached) {
-      processMetadataData(cached);
-      cacheLoaded = true;
-      continue;
-    }
-
+  const sources = new Map();
+  function lookupUrl(rawId) {
     let foundUrl =
       BuildingEntityLookup[rawId] ||
       BuildingEntityLookup[`building_entity_${rawId}`] ||
@@ -214,6 +182,30 @@ async function resolveMissingCityEntities(
       }
     }
 
+    return foundUrl;
+  }
+  const definition = (id) => CityEntityDefs[id] || metadataStore.getEntity(id);
+
+  const persistentCache = await loadPersistentMetadata();
+  let cacheLoaded = false;
+  let anyNewlyExisting = false;
+
+  for (const rawId of uniqueIds) {
+    if (!rawId) continue;
+    const existing = definition(rawId);
+    if (existing) {
+      anyNewlyExisting = true;
+      continue;
+    }
+
+    const cached = cachedEntity(persistentCache[rawId]);
+    if (cached) {
+      processMetadataData(cached);
+      cacheLoaded = true;
+      continue;
+    }
+
+    const foundUrl = lookupUrl(rawId);
     if (foundUrl && !fetchedMetadataUrls.has(foundUrl)) {
       toFetch.push({ id: String(rawId), url: foundUrl });
     }
@@ -226,61 +218,52 @@ async function resolveMissingCityEntities(
     return;
   }
 
-  logger?.info(
-    `[TIMING:P5] resolveMissingCityEntities start | t = ${performance.now().toFixed(2)}ms | itemsToFetch = ${toFetch.length}`,
-  );
-
+  const started = performance.now();
   const results = await Promise.allSettled(
     toFetch.map((item) =>
       shareDownload(item.url, async () => {
-        const fetchStart = performance.now();
-        logger?.info(
-          `[TIMING:P5] CDN fetch START for ${item.id} | t = ${fetchStart.toFixed(2)}ms | url = ${item.url}`,
-        );
         try {
           const res = await fetch(item.url);
-          const fetchEnd = performance.now();
-          const dur = (fetchEnd - fetchStart).toFixed(2);
           if (res.ok) {
             const json = await res.json();
             if (json) {
+              // A direct response or a new lookup can arrive during fetch or decode.
+              if (definition(item.id)) return false;
+              if (lookupUrl(item.id) !== item.url) return false;
               if (!json.id) json.id = item.id;
               processMetadataData(json);
+              sources.set(item.id, {
+                url: item.url,
+                entity: definition(item.id),
+              });
               newlyFetched[item.id] = { fetchedAt: Date.now(), data: json };
-              logger?.info(
-                `[TIMING:P5] CDN fetch SUCCESS for ${item.id} | duration = ${dur}ms | t = ${fetchEnd.toFixed(2)}ms`,
-              );
               return true;
             }
           }
-          logger?.warn(
-            `[TIMING:P5] CDN fetch FAIL(${res.status}) for ${item.id} | duration = ${dur}ms | t = ${fetchEnd.toFixed(2)}ms`,
-          );
-        } catch (e) {
-          const fetchEnd = performance.now();
-          const dur = (fetchEnd - fetchStart).toFixed(2);
-          logger?.warn(
-            `[TIMING:P5] CDN fetch ERROR for ${item.id} | duration = ${dur}ms | t = ${fetchEnd.toFixed(2)}ms:`,
-            e,
-          );
+          logger?.warn('City metadata unavailable', res.status);
+        } catch {
+          logger?.warn('City metadata download or processing failed');
         }
         return false;
       }),
     ),
   );
 
-  const anyLoaded = results.some(
-    (r) => r.status === 'fulfilled' && r.value === true,
-  );
   const resolvedCount = results.filter(
     (r) => r.status === 'fulfilled' && r.value === true,
   ).length;
   logger?.info(
-    `[TIMING:P5] resolveMissingCityEntities finish | itemsIn = ${toFetch.length} | itemsResolved = ${resolvedCount}`,
+    `[TIMING:P5] City metadata ${resolvedCount}/${toFetch.length} in ${Math.round(performance.now() - started)}ms`,
   );
-  await persistMetadataBatch(newlyFetched);
+  await persistMetadataBatch(newlyFetched, (id) => {
+    const source = sources.get(id);
+    return source.url === lookupUrl(id) && source.entity === definition(id);
+  });
   if (
-    (anyLoaded || cacheLoaded || anyNewlyExisting) &&
+    (resolvedCount ||
+      cacheLoaded ||
+      anyNewlyExisting ||
+      toFetch.some((item) => definition(item.id))) &&
     typeof onUpdate === 'function'
   ) {
     onUpdate();
