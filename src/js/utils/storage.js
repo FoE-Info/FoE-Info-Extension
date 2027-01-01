@@ -32,6 +32,16 @@ function isWorldScopedKey(name) {
   return name.startsWith('collapse');
 }
 
+function isUncachedMetadataKey(key) {
+  return (
+    key === 'CityEntityDefs' ||
+    key === 'metadata:cityEntities' ||
+    key.startsWith('metadata:cityEntities:') ||
+    key === 'BuildingEntityLookup' ||
+    key.startsWith('BuildingEntityLookup:')
+  );
+}
+
 /**
  * Logs a world-settings persistence failure without swallowing the rejection:
  * the returned promise still rejects, so awaiting callers can observe the
@@ -52,7 +62,10 @@ function updateCache(obj) {
       if (cleanKey.startsWith('world:')) {
         storageCache[cleanKey] = obj[key];
         memoryWorldCache[cleanKey.slice(6)] = obj[key];
-      } else if (!isWorldScopedKey(cleanKey)) {
+      } else if (
+        !isWorldScopedKey(cleanKey) &&
+        !isUncachedMetadataKey(cleanKey)
+      ) {
         storageCache[cleanKey] = obj[key];
       }
     }
@@ -62,7 +75,9 @@ function updateCache(obj) {
 function setStorage(name, value) {
   const cleanKey = sanitizeKey(name === 'toolOptions' ? 'panelSizes' : name);
   if (!cleanKey) return;
-  storageCache[cleanKey] = value;
+  if (!isUncachedMetadataKey(cleanKey)) {
+    storageCache[cleanKey] = value;
+  }
 
   const currentWorld = getCurrentWorld();
   if (name === 'hiddenInvestments') {
@@ -129,7 +144,9 @@ function getStorage(name, callback) {
     .get(cleanKey)
     .then((result) => {
       const stored = result ? result[cleanKey] : null;
-      if (stored !== undefined) storageCache[cleanKey] = stored;
+      if (stored !== undefined && !isUncachedMetadataKey(cleanKey)) {
+        storageCache[cleanKey] = stored;
+      }
       const finalVal = stored !== undefined ? stored : (val ?? null);
       if (typeof callback === 'function') callback(null, finalVal);
       return finalVal;
@@ -233,6 +250,7 @@ module.exports = {
   setCollapse,
   getCollapse,
   isWorldScopedKey,
+  isUncachedMetadataKey,
   remove: removeStorage,
   updateCache,
   sanitizeKey,

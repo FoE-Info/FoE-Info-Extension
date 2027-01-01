@@ -548,3 +548,44 @@ test('initial settings hydration cannot restore debug mode or override an explic
   assert.equal(logger.isDebugEnabled(), true);
   logger.setDebugEnabled(false, { persist: false });
 });
+
+test('handleReceiveStorage debug log summarizes snapshot instead of retaining bulky metadata objects', async () => {
+  const logger = await import('../../src/js/utils/logger.js');
+  const origDebug = console.debug;
+  const logged = [];
+  console.debug = (...args) => logged.push(args);
+  try {
+    logger.setDebugEnabled(true, { persist: false });
+    const bulkyEntities = {
+      version: 1,
+      entries: { b1: { data: { id: 'b1' } } },
+    };
+    const bulkyLookup = { b1: 'https://example.invalid/b1' };
+    handleReceiveStorage(
+      {
+        'world:en7': { webhooks: { discord: 'https://secret.test/hook' } },
+        'metadata:cityEntities:en7': bulkyEntities,
+        'BuildingEntityLookup:en7': bulkyLookup,
+      },
+      { storage: { updateCache() {}, getCurrentWorld: () => 'en7' } },
+    );
+
+    for (const args of logged) {
+      const serialized = JSON.stringify(args);
+      assert.equal(
+        serialized.includes('https://secret.test/hook'),
+        false,
+        'webhook URL must never appear in debug logs',
+      );
+      for (const arg of args) {
+        if (arg && typeof arg === 'object') {
+          assert.notEqual(arg['metadata:cityEntities:en7'], bulkyEntities);
+          assert.notEqual(arg['BuildingEntityLookup:en7'], bulkyLookup);
+        }
+      }
+    }
+  } finally {
+    console.debug = origDebug;
+    logger.setDebugEnabled(false, { persist: false });
+  }
+});

@@ -172,7 +172,10 @@ function buildWorldSnapshotData(result, currentWorld) {
  */
 function handleReceiveStorage(result, deps = {}) {
   if (!result || typeof result !== 'object') return;
-  logger.debug('result', redactWorldData(result));
+  logger.debug('Storage snapshot received', {
+    keyCount: Object.keys(result).length,
+    worlds: Object.keys(result).filter((k) => k.startsWith('world:')),
+  });
 
   const resolved = resolveDeps(deps);
   const storage = resolved.storage || defaultStorage;

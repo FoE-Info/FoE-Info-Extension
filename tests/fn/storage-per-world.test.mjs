@@ -21,6 +21,7 @@ const {
   setCollapse,
   getCollapse,
   remove: removeStorage,
+  updateCache,
   _clearMemoryCacheForTesting,
 } = pkg;
 
@@ -406,6 +407,70 @@ test('panel sizes are shared across worlds while old world-specific sizes are ig
     setWorld('en7');
     await saveWorldSettings('en7', { toolOptions: { armySize: 362 } });
     assert.equal(await getStorage('toolOptions'), null);
+  } finally {
+    delete globalThis.browser;
+    _clearMemoryCacheForTesting();
+  }
+});
+
+test('bulky metadata and lookup keys are excluded from in-memory storageCache', async () => {
+  const mock = createMockBrowserStorage();
+  globalThis.browser = mock;
+  _clearMemoryCacheForTesting();
+  try {
+    const metadataKeys = [
+      'CityEntityDefs',
+      'metadata:cityEntities',
+      'metadata:cityEntities:en7',
+      'metadata:cityEntities:en16',
+      'BuildingEntityLookup',
+      'BuildingEntityLookup:en7',
+      'BuildingEntityLookup:en16',
+    ];
+
+    const snapshot = {
+      playerNameCache: { 1: 'Alice' },
+      panelSizes: { armySize: 240 },
+    };
+    for (const key of metadataKeys) {
+      snapshot[key] = { marker: key };
+    }
+
+    updateCache(snapshot);
+    assert.deepEqual(getSync('playerNameCache'), { 1: 'Alice' });
+    assert.deepEqual(getSync('panelSizes'), { armySize: 240 });
+    for (const key of metadataKeys) {
+      assert.equal(
+        getSync(key),
+        null,
+        `updateCache must not retain ${key} in storageCache`,
+      );
+    }
+
+    // setStorage still persists to browser.storage.local without caching in RAM.
+    setStorage('metadata:cityEntities:en7', { version: 1, entries: { a: 1 } });
+    setStorage('BuildingEntityLookup:en7', { a: 'https://cdn.test/a' });
+    await flush();
+    assert.deepEqual(mock.store['metadata:cityEntities:en7'], {
+      version: 1,
+      entries: { a: 1 },
+    });
+    assert.deepEqual(mock.store['BuildingEntityLookup:en7'], {
+      a: 'https://cdn.test/a',
+    });
+    assert.equal(getSync('metadata:cityEntities:en7'), null);
+    assert.equal(getSync('BuildingEntityLookup:en7'), null);
+
+    // getStorage still returns stored values without populating storageCache.
+    assert.deepEqual(await getStorage('metadata:cityEntities:en7'), {
+      version: 1,
+      entries: { a: 1 },
+    });
+    assert.deepEqual(await getStorage('BuildingEntityLookup:en7'), {
+      a: 'https://cdn.test/a',
+    });
+    assert.equal(getSync('metadata:cityEntities:en7'), null);
+    assert.equal(getSync('BuildingEntityLookup:en7'), null);
   } finally {
     delete globalThis.browser;
     _clearMemoryCacheForTesting();

@@ -1,5 +1,38 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Panel memory profile and `storageCache` metadata exclusion
+
+Read-only V8 heap snapshot and storage profiling on an active `FoE-Info (DEV)`
+panel (Chromium 159 / Brave Origin Flatpak, `65.2 MB` live post-GC heap; DOM is
+lightweight at `152` elements, `355` Blink nodes, `118` JS event listeners)
+separated DEV/debug retention from production panel heap usage:
+
+- **DEV / debug-mode retention (~25–28 MB):** `DevTools console` Global Handles
+  held `18.8 MB` across `147` bridge message objects plus `~2.4 MB` of logged
+  arrays/startup payloads and `3.6 MB` in `DevTools debugger` script source;
+  DEV-only `window.foeRpcLog` held `3.1 MB` JSON (`42` entries). With
+  `debugEnabled` active, `storageListener.js` also passed the full `12.6 MB`
+  `storage.local.get(null)` snapshot object to `console.debug`.
+- **Production JS state (~28.5 MB live heap):**
+  - `storageCache` (`src/js/utils/storage.js`): `12.8 MB` (`metadata:cityEntities:<world>`
+    `7.8 MB` + `3.0 MB`, `BuildingEntityLookup:<world>` `1.0 MB` + `1.0 MB`
+    across all worlds, duplicating disk storage with zero `storageCache` readers).
+  - `AllyDefs` (`src/js/msg/MetadataService.js` + `metadataStore.allies`): `5.0 MB`
+    (zero runtime readers in `src/js/`; `AllyService` reads boosts from RPC).
+  - `metadataStore.entities`: `4.4 MB` (active world city entity definitions).
+  - `CastleDefs` (`src/js/msg/MetadataService.js`): `4.0 MB` (zero runtime
+    readers in `src/js/`; `CastleBoostCalculator` uses `STAGE_BOOST_MAP`).
+  - `BuildingEntityLookup`: `0.8 MB`; `ResearchDefs`: `0.6 MB`.
+- **P0 fix (`src/js/utils/storage.js`, `src/js/state/storageListener.js`):**
+  Excluded `CityEntityDefs`, `metadata:cityEntities*`, and
+  `BuildingEntityLookup*` from `storageCache` across `updateCache`,
+  `setStorage`, and `getStorage` (preserving disk reads/writes unchanged), and
+  replaced raw snapshot dumping in `handleReceiveStorage` debug logs with a
+  key-count / world-key summary.
+- **Remaining follow-up:** Decide whether to drop or project unread `AllyDefs`
+  (`5.0 MB`) and `CastleDefs` (`4.0 MB`) in `MetadataService.js`, and re-profile
+  the live panel heap after rebuilding `FoE-Info (DEV)`.
+
 ## 2027-01-01 · Live dual-capture verification and native `getContent()` object fix
 
 A 221-second passive dual-capture check across two reloaded `FoE-Info (DEV)`
