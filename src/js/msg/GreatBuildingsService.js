@@ -258,6 +258,7 @@ function syncRankingPayload(
         selectedOwner != ownerId))
   ) {
     target.currentTier = undefined;
+    target.currentTierDerived = undefined;
     target.id = eId;
     target.entity_id = eId;
     if (extractedLevel !== undefined && !Number.isNaN(extractedLevel)) {
@@ -295,10 +296,15 @@ function syncRankingPayload(
   if (
     Array.isArray(liveRankings) &&
     (!hasKnownGreatBuildingTier(target) ||
-      target.currentTier === inferredCopper)
+      target.currentTier === inferredCopper ||
+      (target.currentTierDerived === true &&
+        target.currentTier?.value === 'copper'))
   ) {
     const tier = inferRankingTier(liveRankings);
-    if (tier) target.currentTier = tier;
+    if (tier) {
+      target.currentTier = tier;
+      target.currentTierDerived = tier === inferredCopper;
+    }
   }
 
   if (

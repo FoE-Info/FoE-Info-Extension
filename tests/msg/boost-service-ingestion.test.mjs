@@ -134,11 +134,36 @@ test('BoostService City Ingestion Suite', async (t) => {
           {
             id: 314235042,
             type: 'contribution_boost_gold',
-            value: 3,
+            value: 4,
             origin: 'research',
-            originId: 'boost#contribution_boost_gold#3#0',
+            originId: 'boost#contribution_boost_gold#4#0',
             targetedFeature: 'all',
             __class__: 'Boost',
+          },
+          {
+            type: 'contribution_boost_gold',
+            value: 3,
+            origin: 'research',
+          },
+          {
+            type: 'contribution_boost_gold',
+            value: 3,
+            origin: 'research',
+          },
+          {
+            type: 'contribution_boost_gold',
+            value: 3,
+            origin: 'research',
+          },
+          {
+            type: 'contribution_boost_gold',
+            value: 3,
+            origin: 'research',
+          },
+          {
+            type: 'contribution_boost_gold',
+            value: 25,
+            origin: 'event',
           },
           {
             type: 'contribution_boost',
@@ -148,12 +173,24 @@ test('BoostService City Ingestion Suite', async (t) => {
         ],
       };
 
-      const target = { ArcBonusGold: 10 };
+      const target = { ArcBonusGold: 10, ResearchGoldBonus: 50 };
       applyBoostsToCity(msg, target);
 
       assert.equal(target.ArcBonusGold, 10);
-      assert.equal(target.ResearchGoldBonus, 3);
+      assert.equal(target.ResearchGoldBonus, 16);
       assert.equal(target.ArcBonus, 90);
+    },
+  );
+
+  await t.test(
+    'preserves ResearchService total when no research gold boost is in payload',
+    () => {
+      const target = { ResearchGoldBonus: 16 };
+      applyBoostsToCity(
+        { responseData: [{ type: 'contribution_boost_gold', value: 25, origin: 'event' }] },
+        target,
+      );
+      assert.equal(target.ResearchGoldBonus, 16);
     },
   );
 

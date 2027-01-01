@@ -87,7 +87,12 @@ function evictIfNeeded() {
 }
 
 function refreshDerivedTier(record) {
-  if (!record || record.currentTier?.value || record.currentTier) return record;
+  if (
+    !record ||
+    (record.currentTier && record.currentTierDerived !== true)
+  ) {
+    return record;
+  }
   const cityEntityId =
     record.cityentity_id ||
     record.city_entity_id ||
@@ -95,7 +100,10 @@ function refreshDerivedTier(record) {
     record.id;
   const metaDef = metadataStore.getEntity(cityEntityId);
   const resolved = resolveGreatBuildingTier(record, metaDef);
-  if (resolved) record.currentTier = { value: resolved };
+  if (resolved) {
+    record.currentTier = { value: resolved };
+    record.currentTierDerived = true;
+  }
   return record;
 }
 
@@ -196,18 +204,20 @@ function registerGreatBuilding(entity, playerId) {
 
   if (eId === undefined || eId === null) return null;
 
-  const cityEntityId =
-    entity.cityentity_id ||
-    entity.city_entity_id ||
-    entity.cityEntityId ||
-    entity.id;
-
-  const metaDef = metadataStore.getEntity(cityEntityId);
   // Same composite key shape pre-normalization lookups used, so both write
   // and read side share one string; ownerPart keeps '0' and 0 unified.
   const canonical = canonicalKey(pId, eId);
   const existing =
     gbRegistry.get(canonical) ?? pickByEid(eId, { bumpRecency: false }) ?? {};
+  const cityEntityId =
+    entity.cityentity_id ||
+    entity.city_entity_id ||
+    entity.cityEntityId ||
+    existing.cityentity_id ||
+    existing.city_entity_id ||
+    existing.cityEntityId ||
+    entity.id;
+  const metaDef = metadataStore.getEntity(cityEntityId);
 
   const level =
     entity.level !== undefined ? Number(entity.level)
@@ -259,15 +269,24 @@ function registerGreatBuilding(entity, playerId) {
     : existing.connected !== undefined ? existing.connected
     : true;
 
+  const sameOwner = ownerPart(existing.player_id) === ownerPart(pId);
   const explicitTier =
-    entity.currentTier ??
-    (ownerPart(existing.player_id) === ownerPart(pId) ?
+    (entity.currentTierDerived === true ? undefined : entity.currentTier) ??
+    (sameOwner && existing.currentTierDerived !== true ?
       existing.currentTier
     : undefined);
   const resolvedTier =
     explicitTier ? null : resolveGreatBuildingTier({ level }, metaDef);
   const currentTier =
-    explicitTier ?? (resolvedTier ? { value: resolvedTier } : undefined);
+    explicitTier ??
+    (resolvedTier ? { value: resolvedTier }
+    : sameOwner && existing.currentTierDerived ?
+      existing.currentTier
+    : undefined);
+  const currentTierDerived =
+    !explicitTier &&
+    (resolvedTier !== null ||
+      (sameOwner && existing.currentTierDerived === true));
 
   const normalized = {
     ...existing,
@@ -284,6 +303,7 @@ function registerGreatBuilding(entity, playerId) {
     total,
     connected,
     currentTier,
+    currentTierDerived,
     raw: entity,
   };
 

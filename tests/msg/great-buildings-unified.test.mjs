@@ -4,6 +4,9 @@ import test from 'node:test';
 test('Great Buildings Unified Panel & Registry Suite', async (t) => {
   const gbRegistryPkg =
     await import('../../src/js/state/GreatBuildingRegistry.js');
+  const metadataStorePkg = await import('../../src/js/state/MetadataStore.js');
+  const metadataStore =
+    (metadataStorePkg.default || metadataStorePkg).metadataStore;
   const { calculateLevelCost, registerGreatBuilding, getGreatBuilding, reset } =
     gbRegistryPkg.default || gbRegistryPkg;
 
@@ -279,6 +282,16 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
       assert.match(gbTierBadge(select(rows, copper)), />Gold</);
       assert.match(
         gbTierBadge(
+          select(rows, {
+            id: 37,
+            currentTier: { value: 'copper' },
+            currentTierDerived: true,
+          }),
+        ),
+        />Gold</,
+      );
+      assert.match(
+        gbTierBadge(
           select([...five, { rank: 6, reward: { blueprintRewards: [{}] } }]),
         ),
         />Gold</,
@@ -351,6 +364,46 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
         undefined,
         selected,
       );
+      assert.equal(selected.currentTier.value, 'gold');
+    },
+  );
+
+  await t.test(
+    'allows live gold rankings to correct a metadata-derived copper tier',
+    (t) => {
+      metadataStore.reset();
+      t.after(() => metadataStore.reset());
+      metadataStore.registerEntity({
+        id: 'X_FutureEra_Landmark1',
+        type: 'greatbuilding',
+        maxTier: { value: 'gold' },
+      });
+      registerGreatBuilding(
+        {
+          id: 778,
+          player_id: 1001,
+          cityentity_id: 'X_FutureEra_Landmark1',
+          type: 'greatbuilding',
+          level: 99,
+        },
+        1001,
+      );
+
+      const selected = { id: 0 };
+      greatBuildingsService.syncRankingPayload(
+        {
+          responseData: {
+            rankings: [1, 2, 3, 4, 5, 6].map((rank) => ({
+              rank,
+              reward: { strategy_point_amount: 100 },
+            })),
+          },
+        },
+        { entityId: 778, playerId: 1001 },
+        undefined,
+        selected,
+      );
+
       assert.equal(selected.currentTier.value, 'gold');
     },
   );

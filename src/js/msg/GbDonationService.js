@@ -188,8 +188,12 @@ function syncGbSelected(gbSelected, data) {
       incomingPlayer != selectedPlayer)
   ) {
     gbSelected.currentTier = undefined;
+    gbSelected.currentTierDerived = undefined;
   }
-  if (data.currentTier !== undefined) gbSelected.currentTier = data.currentTier;
+  if (data.currentTier !== undefined) {
+    gbSelected.currentTier = data.currentTier;
+    gbSelected.currentTierDerived = data.currentTierDerived === true;
+  }
   if (data.id !== undefined) gbSelected.id = data.id;
   if (data.entity_id !== undefined) gbSelected.entity_id = data.entity_id;
   if (data.cityentity_id !== undefined)
