@@ -97,10 +97,7 @@ test('GreatBuildingRegistry lifecycle: bound, aliasing, world reset', async (t) 
     assert.equal(level99.currentTier.value, 'copper');
     assert.equal(level99.currentTierDerived, true);
 
-    const level100 = registerGreatBuilding(
-      { id: 910004, level: 100 },
-      1001,
-    );
+    const level100 = registerGreatBuilding({ id: 910004, level: 100 }, 1001);
     assert.equal(level100.currentTier.value, 'gold');
     assert.equal(level100.currentTierDerived, true);
 
@@ -115,8 +112,7 @@ test('GreatBuildingRegistry lifecycle: bound, aliasing, world reset', async (t) 
       1001,
     );
     assert.equal(
-      registerGreatBuilding({ id: 910005, level: 100 }, 1001)
-        .currentTier.value,
+      registerGreatBuilding({ id: 910005, level: 100 }, 1001).currentTier.value,
       'copper',
     );
     assert.equal(explicitCopper.currentTierDerived, false);

@@ -5,8 +5,8 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
   const gbRegistryPkg =
     await import('../../src/js/state/GreatBuildingRegistry.js');
   const metadataStorePkg = await import('../../src/js/state/MetadataStore.js');
-  const metadataStore =
-    (metadataStorePkg.default || metadataStorePkg).metadataStore;
+  const metadataStore = (metadataStorePkg.default || metadataStorePkg)
+    .metadataStore;
   const { calculateLevelCost, registerGreatBuilding, getGreatBuilding, reset } =
     gbRegistryPkg.default || gbRegistryPkg;
 

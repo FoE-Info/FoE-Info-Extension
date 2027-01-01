@@ -87,10 +87,7 @@ function evictIfNeeded() {
 }
 
 function refreshDerivedTier(record) {
-  if (
-    !record ||
-    (record.currentTier && record.currentTierDerived !== true)
-  ) {
+  if (!record || (record.currentTier && record.currentTierDerived !== true)) {
     return record;
   }
   const cityEntityId =
@@ -280,8 +277,7 @@ function registerGreatBuilding(entity, playerId) {
   const currentTier =
     explicitTier ??
     (resolvedTier ? { value: resolvedTier }
-    : sameOwner && existing.currentTierDerived ?
-      existing.currentTier
+    : sameOwner && existing.currentTierDerived ? existing.currentTier
     : undefined);
   const currentTierDerived =
     !explicitTier &&
