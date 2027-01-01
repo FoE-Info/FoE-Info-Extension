@@ -49,6 +49,61 @@ test('network intake accepts explicit InnoGames CDN metadata URLs', () => {
   assert.equal(verdict.kind, 'cdn');
 });
 
+test('network intake accepts live FoE WebSocket /socket/ endpoint only over wss: on game hosts', async () => {
+  assert.deepEqual(
+    evaluateRequestOrigin('wss://en7.forgeofempires.com/socket/'),
+    { accepted: true, kind: 'game' },
+  );
+  assert.deepEqual(
+    evaluateRequestOrigin('wss://en7.forgeofempires.com/socket'),
+    { accepted: true, kind: 'game' },
+  );
+  assert.deepEqual(
+    evaluateRequestOrigin('https://en7.forgeofempires.com/socket/'),
+    { accepted: false, reason: 'unrecognized_path' },
+  );
+  assert.deepEqual(
+    evaluateRequestOrigin('wss://foeen.innogamescdn.com/socket/'),
+    { accepted: false, reason: 'unrecognized_path' },
+  );
+  assert.deepEqual(
+    evaluateRequestOrigin('wss://en7.forgeofempires.com/socketish'),
+    { accepted: false, reason: 'unrecognized_path' },
+  );
+  assert.equal(
+    evaluateRequestOrigin('ws://en7.forgeofempires.com/socket/').reason,
+    'insecure_scheme',
+  );
+  assert.equal(
+    evaluateRequestOrigin('wss://evil.example/socket/').reason,
+    'untrusted_host',
+  );
+
+  resetDispatchOrdering();
+  const seen = [];
+  const origins = [];
+  handleRawNetworkEntry(
+    'wss://en7.forgeofempires.com/socket/',
+    [],
+    '[{"__class__":"ServerResponse","requestClass":"FriendsTavernService","requestMethod":"getSittingPlayersCount","responseData":[]}]',
+    '',
+    null,
+    {
+      storage: undefined,
+      setGameOrigin: (o) => origins.push(o),
+      messageDispatcher: {
+        dispatchRaw: async (reqUrl) => {
+          seen.push(reqUrl);
+          return {};
+        },
+      },
+    },
+  );
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(seen, ['wss://en7.forgeofempires.com/socket/']);
+  assert.deepEqual(origins, []);
+});
+
 test('network intake rejects responses from unrelated inspected sites', () => {
   // Attacker-controlled host spoofing the API path.
   assert.deepEqual(evaluateRequestOrigin('https://evil.example/game/json'), {

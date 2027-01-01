@@ -85,8 +85,13 @@ function evaluateRequestOrigin(rawUrl, deps = {}) {
   if (!isGameHost && !isCdnHost) {
     return { accepted: false, reason: 'untrusted_host' };
   }
+  const isGameSocketPath =
+    url.protocol === 'wss:' &&
+    isGameHost &&
+    pathMatchesApiPrefixes(url.pathname, ['/socket']);
   const isGameApiPath =
     pathMatchesApiPrefixes(url.pathname, apiPrefixes) ||
+    isGameSocketPath ||
     pathMatchesMetadataEndpoint(url);
   if (!isGameApiPath) {
     return { accepted: false, reason: 'unrecognized_path' };

@@ -47,9 +47,25 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
     if (!isGameHost && !isCdnHost) return false;
     const path = url.pathname;
     return (
+      (isGameHost && (path === '/socket' || path.startsWith('/socket/'))) ||
       GAME_API_PATH_PREFIXES.some(
         (prefix) => path === prefix || path.startsWith(`${prefix}/`),
-      ) || path === '/metadata'
+      ) ||
+      path === '/metadata'
+    );
+  }
+
+  function postMessage(url, body, postData) {
+    const targetOrigin = window.location.origin;
+    if (!targetOrigin || targetOrigin === 'null') return;
+    window.postMessage(
+      {
+        type: 'FOE_INFO_XHR',
+        url,
+        body,
+        postData,
+      },
+      targetOrigin,
     );
   }
 
@@ -112,16 +128,10 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
               this.responseText ? this.responseText.length : 0,
             );
           }
-          const targetOrigin = window.location.origin;
-          if (!targetOrigin || targetOrigin === 'null') return;
-          window.postMessage(
-            {
-              type: 'FOE_INFO_XHR',
-              url: url,
-              body: inventory ? '' : this.responseText,
-              postData: inventory ? null : this._foeBody,
-            },
-            targetOrigin,
+          postMessage(
+            url,
+            inventory ? '' : this.responseText,
+            inventory ? null : this._foeBody,
           );
         }
       } catch (err) {
@@ -146,23 +156,11 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
             args[0]
           : (args[0] && args[0].url) || '';
         if (isFoeUrl(url)) {
-          const targetOrigin = window.location.origin;
-          if (!targetOrigin || targetOrigin === 'null') return response;
           const postData = serializeBody(args[1] && args[1].body);
           response
             .clone()
             .text()
-            .then((body) => {
-              window.postMessage(
-                {
-                  type: 'FOE_INFO_XHR',
-                  url: url,
-                  body: body,
-                  postData: postData,
-                },
-                targetOrigin,
-              );
-            })
+            .then((body) => postMessage(url, body, postData))
             .catch((err) => {
               if (debugEnabled) {
                 console.debug(
@@ -199,20 +197,10 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
             rawData.length,
           );
         }
-        const targetOrigin = window.location.origin;
-        if (!targetOrigin || targetOrigin === 'null') return;
         // The socket's real destination is the URL. Advertising
         // location.origin + '/game/json' here asserted an origin the socket
         // never proved, and the intake gate then accepted it unconditionally.
-        window.postMessage(
-          {
-            type: 'FOE_INFO_XHR',
-            url: socketUrl,
-            body: rawData,
-            postData: null,
-          },
-          targetOrigin,
-        );
+        postMessage(socketUrl, rawData, null);
       }
     }
 

@@ -1,5 +1,39 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 two-panel Brave validation and live `/socket/` WebSocket fix
+
+[Two-panel Web Lock validation and live WebSocket `/socket/` intake](game-data.md#two-panel-web-lock-validation-and-live-websocket-socket-intake--2027-01-01)
+closes the two-panel Web Lock and live build verification items in one Brave
+profile with two simultaneous game tabs and DevTools windows (`FoE-Info (DEV)`
+`0.0.835` on one shared `chrome-extension://` origin): Panel 0's ephemeral
+lock (`709 ms`) blocked `{ ifAvailable: true }` (`heldMatches: 1`) and
+serialized Panel 1 (`624 ms` wait). Both panels ran `aea423d` cleanly with 2
+world-scoped entity/lookup keys, 156 versioned cached city entities, 0
+`{"text":null}` keys, and 2,894 entries in retained `building_entity_lookup`.
+
+Passive HAR and 20-second CDP frame observation established that FoE's live
+WebSocket endpoint is `wss://<world>.forgeofempires.com/socket/` carrying
+`PING`/`PONG` heartbeats plus inbound `ServerResponse` JSON arrays
+(`FriendsTavernService.getSittingPlayersCount`, `SocketAuthenticationService.authWithToken`,
+`ChatService.joinChat`, `ChatService.messages`) and single objects
+(`ChatService.message`). Both `src/js/protocol/xhrInterceptor.js` and
+`src/js/utils/intakePolicy.js` previously allowed only `/game/json` and
+`/metadata`, silently dropping all live WebSocket frames (`wsKeys: 0`).
+Both now accept `/socket` and `/socket/` strictly over `wss:` on trusted
+`*.forgeofempires.com` game hosts; duplicated `postMessage` boilerplate in
+`xhrInterceptor.js` was factored into a local helper to keep its bundle
+below budget.
+
+Two initially failing regression suites reproduced the rejection and now pass.
+Isolated full verification passed with 2,099 passing, zero failures and one
+optional skip. Coverage, lint, Prettier, typecheck, reference/callsite/default-arg
+audits, dev and prod builds and bundle budgets passed (`xhrInterceptor.js` at
+3.9 KB vs 4.1 KB allowed, `app.js` at 726.8 KB vs 726.9 KB allowed).
+
+Remaining open: confirm `wss:` frames reach `DedupCache` after reloading the
+updated dev build, measure dual HTTP capture overlap with the panel focused,
+and check whether partial `building_entity_lookup` payloads ever occur.
+
 ## 2027-01-01 · Phase 3 reload reset, descriptor ordering and dedup hardening
 
 [Reload reset, descriptor ordering and deduplication](game-data.md#reload-reset-descriptor-ordering-and-deduplication--2027-01-01)

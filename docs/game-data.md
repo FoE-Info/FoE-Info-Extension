@@ -279,3 +279,43 @@ measure live capture overlap with the FoE-Info panel focused (and inspect the
 live WebSocket endpoint path), check whether FoE ever emits partial
 `building_entity_lookup` payloads, and observe the updated build after
 reloading the unpacked extension.
+
+### Two-panel Web Lock validation and live WebSocket `/socket/` intake · 2027-01-01
+
+Passive CDP inspection of two simultaneously open game tabs and DevTools
+windows in the same Brave profile (both hosting `FoE-Info (DEV)` `0.0.835`
+`/panel.html` on one shared `chrome-extension://` origin) verified:
+
+- **Two-panel Web Locks sharing:** Holding an ephemeral probe lock in Panel 0
+  (`709 ms`) blocked `{ ifAvailable: true }` in Panel 1 (`heldMatches: 1`,
+  `immediateAcquired: false`) and serialized Panel 1's queued acquisition
+  (`624 ms` wait). Separate browser profiles remain isolated by Brave with
+  distinct `chrome.storage.local` databases.
+- **Live verification of `aea423d`:** Both panels ran the updated build
+  (`185/185` and `144/144` hash-formatted `DedupCache` keys, `0`
+  `{"text":null}` keys), with 2 world-scoped `metadata:cityEntities:<world>`
+  keys, 2 world-scoped `BuildingEntityLookup:<world>` keys, and **156** cached
+  city entities carrying 40-hex `revision` fields. Retained
+  `building_entity_lookup` again contained 2,894 entries.
+- **Live WebSocket endpoint and frame shapes:** Retained HAR and a 20-second
+  passive CDP observation across both game tabs established that FoE's live
+  WebSocket connects to `wss://<world>.forgeofempires.com/socket/` (no query
+  string, default port). Observed frames included `PING`/`PONG` heartbeats,
+  inbound `ServerResponse` JSON arrays
+  (`FriendsTavernService.getSittingPlayersCount`,
+  `SocketAuthenticationService.authWithToken`, `ChatService.joinChat`,
+  `ChatService.messages`) and inbound single `ServerResponse` JSON objects
+  (`ChatService.message`).
+
+Previously, both `xhrInterceptor.js` (`isFoeWebSocketUrl`) and
+`intakePolicy.js` (`evaluateRequestOrigin`) allowed only `/game/json` and
+`/metadata`, causing 100% of live `/socket/` WebSocket frames to be dropped
+(`wsKeys: 0` in `DedupCache`). Both allowlists now accept `/socket` and
+`/socket/` **strictly** for `wss:` on trusted `*.forgeofempires.com` game
+hosts while continuing to reject `https:` `/socket/`, `ws:`, CDN `/socket/`,
+lookalike `/socketish`, and untrusted hosts.
+
+Remaining open: observe `wss:` entries populating `DedupCache` after reloading
+the dev build with the `/socket/` fix, measure live HTTP capture overlap with
+a panel focused, and check whether FoE ever sends partial
+`building_entity_lookup` payloads.
