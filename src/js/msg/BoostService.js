@@ -97,6 +97,8 @@ function applyBoostsToCity(msg, cityTarget = {}) {
     Array.isArray(msg?.responseData) ? msg.responseData
     : Array.isArray(msg) ? msg
     : [];
+  let researchGoldBonus = new BigNumber(0);
+  let hasResearchGoldBoost = false;
 
   for (const item of list) {
     if (!item) continue;
@@ -108,8 +110,12 @@ function applyBoostsToCity(msg, cityTarget = {}) {
       addBoost(cityTarget, 'CoinBoost', val);
     } else if (type === 'contribution_boost') {
       cityTarget.ArcBonus = val.toNumber();
-    } else if (type === 'contribution_boost_gold') {
-      cityTarget.ResearchGoldBonus = val.toNumber();
+    } else if (
+      type === 'contribution_boost_gold' &&
+      item.origin === 'research'
+    ) {
+      researchGoldBonus = researchGoldBonus.plus(val);
+      hasResearchGoldBoost = true;
     } else if (type === 'supply_production' || type === 'supplies_production') {
       addBoost(cityTarget, 'SupplyBoost', val);
     } else if (
@@ -144,6 +150,10 @@ function applyBoostsToCity(msg, cityTarget = {}) {
         addBoost(cityTarget, map.defDef, val);
       }
     }
+  }
+
+  if (hasResearchGoldBoost) {
+    cityTarget.ResearchGoldBonus = researchGoldBonus.toNumber();
   }
 
   for (const key of CITY_BOOST_KEYS) {
