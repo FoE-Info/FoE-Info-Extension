@@ -16,7 +16,7 @@ try {
 
 let Popover = null;
 try {
-  ({ Popover } = require('bootstrap'));
+  ({ Popover } = require('./panelBootstrap.mjs'));
 } catch {}
 
 let GameOrigin = 'en7';

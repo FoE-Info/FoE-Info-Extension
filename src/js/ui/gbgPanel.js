@@ -819,7 +819,7 @@ function renderProvinceCosts(payload = {}) {
 
 function resolveTooltip() {
   try {
-    return require('bootstrap').Tooltip;
+    return require('./panelBootstrap.mjs').Tooltip;
   } catch {
     return null;
   }

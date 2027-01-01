@@ -21,7 +21,7 @@ function getBootstrap() {
     return window.bootstrap;
   }
   try {
-    return require('bootstrap');
+    return require('./panelBootstrap.mjs');
   } catch {
     return null;
   }

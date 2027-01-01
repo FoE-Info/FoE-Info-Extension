@@ -4,7 +4,7 @@ import test from 'node:test';
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === 'bootstrap') {
+    if (specifier === './panelBootstrap.mjs') {
       return {
         url: 'data:text/javascript,export class Alert {} export class Popover {} export class Tooltip {}',
         shortCircuit: true,

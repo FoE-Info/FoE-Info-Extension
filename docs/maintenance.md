@@ -1,5 +1,23 @@
 # FoE-Info maintenance record
 
+## 2027-01-01 · Phase 3 panel bundle headroom
+
+The production artifact at `2757c74` measured 744,304 bytes against a
+744,346-byte limit. Its source map included the entire Bootstrap JS distribution.
+A review of panel markup, event names and UI imports found four components in
+use. Routing all five imports through the [shared component entry](architecture.md#panel-bootstrap-components)
+reduced `app.js` to 710,216 bytes, saving 34,088 bytes and leaving 34,130 bytes
+under the unchanged limit. Both new source maps show the four components and
+their helpers. This measures shipped bytes only. Panel heap use and dual HTTP
+capture overlap remain open investigations.
+
+Isolated `npm run verify` passed with 2,103 tests passing and one optional
+corpus skip, including coverage, both builds and bundle checks. Reference,
+call-site and default-argument audits passed. The new test checks delegated
+alert and collapse selectors and the tooltip and popover APIs. On the next
+DEV reload, check alert dismissal, panel expansion, tooltips and popovers
+visually. The existing unpacked build was left in place.
+
 ## 2027-01-01 · Phase 3 live verification of `37b5620` and `FriendsTavernService` fix
 
 [Live `37b5620` reload verification and FriendsTavernService protocol](game-data.md#live-37b5620-reload-verification-and-friendstavernservice-protocol--2027-01-01)

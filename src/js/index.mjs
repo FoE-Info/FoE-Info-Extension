@@ -1,6 +1,6 @@
 /** Extension entry point wiring the DevTools network bridge and startup UI. */
-import * as bootstrap from 'bootstrap';
 import browser from 'webextension-polyfill';
+import * as bootstrap from './ui/panelBootstrap.mjs';
 import '../css/main.scss';
 import { rewardObserve, showReward } from './fn/RewardRenderer.mjs';
 import { setCurrentPercent } from './msg/GreatBuildingsService.js';

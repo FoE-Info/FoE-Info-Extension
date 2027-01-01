@@ -156,7 +156,16 @@ Module cohesion is a development boundary; the decision procedure and historical
 - Forge points, Great Building locks, treasury deposits, and boost calculations must preserve exact arithmetic without floating-point drift.
 - Every service, calculator, and renderer instantiates a scoped logger via `createLogger('ModuleName')`.
 
-## Module Loading Policy
+## Panel Bootstrap components
+
+[panelBootstrap.mjs](../src/js/ui/panelBootstrap.mjs) is the shared entry for
+the panel and its CommonJS UI helpers. It exposes Alert, Collapse, Popover
+and Tooltip through `window.bootstrap`. Alert and Collapse register delegated
+click handlers for markup, so a search for constructor calls alone misses
+those dependencies. Import additional components here when required and
+check both `data-bs-*` attributes and programmatic callers when removing one.
+Importing the package root anywhere in the panel pulls the full distribution
+back into `app.js`. CSS is bundled separately.
 
 ## Module Loading Policy
 

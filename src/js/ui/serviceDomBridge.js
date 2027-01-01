@@ -295,7 +295,7 @@ function refreshFpPopover(html) {
   updateActivePopoverContent(el, html);
   // Bootstrap popovers are optional alongside the native popover manager.
   try {
-    require('bootstrap')
+    require('./panelBootstrap.mjs')
       .Popover.getInstance(el)
       ?.setContent({ '.popover-body': html });
   } catch {}
