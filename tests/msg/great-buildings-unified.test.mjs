@@ -152,7 +152,63 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
         10,
         selected,
       );
-      assert.equal(selected.currentTier, undefined);
+      assert.equal(selected.currentTier.value, 'copper');
+    },
+  );
+
+  await t.test(
+    'uses distinct rewarded ranks for tier badges when the overview is unavailable',
+    async () => {
+      const { gbTierBadge } = await import('../../src/js/ui/gbTierBadge.js');
+      const rows = [286, 143, 48, 12, 2, 1].map((strategy_point_amount, i) => ({
+        rank: i + 1,
+        reward: { strategy_point_amount },
+      }));
+      function select(rankings, selected = { id: 37 }) {
+        greatBuildingsService.syncRankingPayload(
+          { responseData: rankings },
+          { entityId: 37, playerId: 0 },
+          36,
+          selected,
+        );
+        return selected;
+      }
+      const five = rows.slice(0, 5);
+      const copper = select(five);
+      assert.match(gbTierBadge(copper), />Copper</);
+      assert.match(
+        gbTierBadge(
+          select([
+            { forge_points: 100 },
+            ...five.toReversed(),
+            { rank: 6, forge_points: 1 },
+          ]),
+        ),
+        />Copper</,
+      );
+      assert.match(gbTierBadge(select(rows, copper)), />Gold</);
+      assert.match(
+        gbTierBadge(
+          select([...five, { rank: 6, reward: { blueprintRewards: [{}] } }]),
+        ),
+        />Gold</,
+      );
+      assert.match(
+        gbTierBadge(select(five, { id: 37, currentTier: 'gold' })),
+        />Gold</,
+      );
+      assert.match(
+        gbTierBadge(select(rows, { id: 37, currentTier: 'copper' })),
+        />Copper</,
+      );
+      for (const incomplete of [
+        [],
+        five.slice(0, 4),
+        [...five.slice(0, 4), rows[0]],
+        [...five.slice(0, 4), { rank: 5, forge_points: 10 }],
+      ]) {
+        assert.match(gbTierBadge(select(incomplete)), /Copper \(assumed\)/);
+      }
     },
   );
 

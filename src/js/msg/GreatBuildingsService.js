@@ -130,6 +130,26 @@ let conversationRates = null;
 let rankings;
 let availablePackageForgePoints = 0;
 
+// A later sixth reward can correct an inferred Copper tier, never an explicit one.
+const inferredCopper = Object.freeze({ value: 'copper' });
+
+function inferRankingTier(rows) {
+  const rewarded = new Set();
+  for (const row of rows) {
+    const rank = Number(row?.rank);
+    const reward = row?.reward;
+    if (!(
+      reward?.strategy_point_amount > 0 ||
+      reward?.blueprintRewards?.length > 0 ||
+      reward?.__class__ === 'GreatBuildingRankingRowReward'
+    ))
+      continue;
+    if (rank === 6 || rank === 7) return { value: 'gold' };
+    if (Number.isInteger(rank) && rank >= 1 && rank <= 5) rewarded.add(rank);
+  }
+  return rewarded.size === 5 ? inferredCopper : undefined;
+}
+
 function syncRankingPayload(
   msg,
   rankingParams,
@@ -259,19 +279,16 @@ function syncRankingPayload(
     GbDonationService.syncGbSelected(target, msg.responseData);
   }
 
-  // Own-city snapshots may omit currentTier. Copper can have more than five
-  // contributors, but only Gold awards FP at ranks six and seven.
+  // Only use the current response. Owner rows and unrewarded contributors
+  // are not reward positions, and partial updates cannot establish Copper.
   const liveRankings = msg?.responseData?.rankings ?? msg?.responseData ?? msg;
   if (
-    !hasKnownGreatBuildingTier(target) &&
     Array.isArray(liveRankings) &&
-    liveRankings.some(
-      (row) =>
-        (Number(row?.rank) === 6 || Number(row?.rank) === 7) &&
-        row.reward?.strategy_point_amount > 0,
-    )
+    (!hasKnownGreatBuildingTier(target) ||
+      target.currentTier === inferredCopper)
   ) {
-    target.currentTier = { value: 'gold' };
+    const tier = inferRankingTier(liveRankings);
+    if (tier) target.currentTier = tier;
   }
 
   if (
