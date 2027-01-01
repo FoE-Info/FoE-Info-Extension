@@ -32,7 +32,7 @@ function extractRatesFromTitle(title) {
   if (!title || typeof title !== 'string') return null;
 
   const pair = title.match(
-    /(?:^|[^\d.,])([12][.,]\d{1,2}|\d{2,3}%)\s*\/\s*([12][.,]\d{1,2}|\d{2,3}%)(?![\d.,])/,
+    /(?:^|[^\d.,])([12][.,]\d{1,2}|\d{2,3}%)\s*\/\s*([12][.,]\d{1,2}|\d{2,3}%)(?!\d|[.,]\d)/,
   );
   if (pair) {
     const copper = extractRateFromTitle(pair[1]);

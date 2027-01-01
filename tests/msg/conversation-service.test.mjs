@@ -47,6 +47,10 @@ describe('ConversationService Suite', () => {
   });
 
   it('extracts copper and gold rates from slash-separated titles', () => {
+    assert.deepEqual(extractRatesFromTitle('GB 1.92 / 1.2.'), {
+      copper: 192,
+      gold: 120,
+    });
     assert.deepEqual(extractRatesFromTitle('GB 1.92 / 1.2'), {
       copper: 192,
       gold: 120,

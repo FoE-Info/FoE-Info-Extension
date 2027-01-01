@@ -147,8 +147,8 @@ function syncRankingPayload(
   const isForeign =
     rankingParams?.playerId !== undefined &&
     rankingParams.playerId !== null &&
-    rankingParams.playerId !== 0 &&
-    rankingParams.playerId !== myId;
+    rankingParams.playerId != 0 &&
+    rankingParams.playerId != myId;
 
   const pId = isForeign ? rankingParams.playerId : 0;
   const eId = rankingParams?.entityId || target.id || target.entity_id;
@@ -186,10 +186,16 @@ function syncRankingPayload(
     cached = registry.getGreatBuilding(pId, null);
   }
 
+  // An entity-only lookup may return a different city's building.
+  const ownerId = pId || myId;
+  const selectedOwner = target.player?.player_id ?? target.player;
   if (
     cached &&
     ((eId && cached.id != eId && cached.entity_id != eId) ||
-      (pId && cached.player_id && cached.player_id != pId))
+      (rankingParams?.playerId != null &&
+        cached.player_id != null &&
+        cached.player_id != pId &&
+        cached.player_id != ownerId))
   ) {
     cached = null;
   }
@@ -210,7 +216,11 @@ function syncRankingPayload(
     }
   } else if (
     eId &&
-    (eId != target.id || (pId && target.player && pId != target.player))
+    (eId != target.id ||
+      (rankingParams?.playerId != null &&
+        selectedOwner != null &&
+        selectedOwner != pId &&
+        selectedOwner != ownerId))
   ) {
     target.currentTier = undefined;
     target.id = eId;

@@ -87,7 +87,7 @@ function extractRankingParams(msg, data, context) {
       }
     } else if (typeof target === 'object') {
       const entityId = target.entity_id || target.entityId || target.id;
-      const playerId = target.player_id || target.playerId;
+      const playerId = target.player_id ?? target.playerId;
       const level =
         target.level !== undefined ? Number(target.level) : undefined;
       const contribution =
@@ -178,12 +178,14 @@ function syncGbSelected(gbSelected, data) {
   if (!gbSelected || !data || typeof data !== 'object') return;
   const incomingId = data.id ?? data.entity_id;
   const selectedId = gbSelected.id ?? gbSelected.entity_id;
-  const incomingPlayer = data.player_id ?? data.player;
+  const incomingPlayer =
+    data.player_id ?? data.player?.player_id ?? data.player;
+  const selectedPlayer = gbSelected.player?.player_id ?? gbSelected.player;
   if (
     (incomingId != null && selectedId && incomingId != selectedId) ||
     (incomingPlayer != null &&
-      gbSelected.player &&
-      incomingPlayer != gbSelected.player)
+      selectedPlayer != null &&
+      incomingPlayer != selectedPlayer)
   ) {
     gbSelected.currentTier = undefined;
   }

@@ -253,11 +253,7 @@ function registerGreatBuilding(entity, playerId) {
     connected,
     currentTier:
       entity.currentTier ??
-      ((
-        ownerPart(existing.player_id) === ownerPart(pId) ||
-        ownerPart(existing.player_id) === 0 ||
-        ownerPart(pId) === 0
-      ) ?
+      (ownerPart(existing.player_id) === ownerPart(pId) ?
         existing.currentTier
       : undefined),
     raw: entity,

@@ -27,6 +27,34 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
     reset();
   });
 
+  await t.test('keeps tiers separate across own and foreign city IDs', () => {
+    for (const [id, from, to] of [
+      [777, 0, 1001],
+      [778, 1001, 0],
+    ]) {
+      registerGreatBuilding({ id, currentTier: 'gold' }, from);
+      const selected = { id, player: from, currentTier: 'gold' };
+      greatBuildingsService.syncRankingPayload(
+        { responseData: { rankings: [] } },
+        extractRankingParams({ requestData: { entity_id: id, player_id: to } }),
+        undefined,
+        selected,
+      );
+      assert.equal(selected.currentTier, undefined);
+      assert.equal(registerGreatBuilding({ id }, to).currentTier, undefined);
+    }
+  });
+
+  await t.test('compares owner IDs across partial player updates', () => {
+    const selected = { id: 777, player: 1001, currentTier: 'gold' };
+    syncGbSelected(selected, { id: 777, player: { player_id: '1001' } });
+    assert.equal(selected.currentTier, 'gold');
+    syncGbSelected(selected, { id: 777, player_id: 1001 });
+    assert.equal(selected.currentTier, 'gold');
+    syncGbSelected(selected, { id: 777, player: { player_id: 2002 } });
+    assert.equal(selected.currentTier, undefined);
+  });
+
   await t.test(
     'loads the selected tier from the city registry into ranking data',
     () => {
