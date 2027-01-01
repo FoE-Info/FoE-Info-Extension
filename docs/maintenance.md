@@ -40,10 +40,15 @@ separated DEV/debug retention from production panel heap usage:
   saving `~4.0 MB`) and `AllyMetadata` to `{ id, name, allyType, rarities }`
   (`~81 KB`, saving `~4.9 MB`) with regression coverage in
   `tests/msg/metadata-compaction.test.mjs`.
-- **Remaining follow-up:** Wire visited-city Castle resolution to use compacted
-  `CastleDefs` dynamically (including Castle `coin_production` and
-  `supply_production` boosts with `STAGE_BOOST_MAP` fallback), and re-profile
-  the live panel heap after rebuilding `FoE-Info (DEV)`.
+- **Dynamic Castle boost resolution (`src/js/calc/boosts/CastleBoostCalculator.js`,
+  `src/js/msg/CastleSystemService.js`, `src/js/calc/VisitedCityStatsCalculator.js`):**
+  Added cumulative `getCastleBoostsForLevel()` folding sparse level updates
+  from compacted `CastleDefs`, wired `CastleSystemService` stage/entity lookups
+  to resolve military, `coin_production`, and `supply_production` boosts
+  dynamically (keeping `STAGE_BOOST_MAP` as fallback before metadata arrives),
+  and applied Castle coin/supply boosts in `VisitedCityStatsCalculator`.
+- **Remaining follow-up:** Rebuild `FoE-Info (DEV)` and re-profile the live
+  panel heap to confirm the combined P0 + P1 reduction (~21.7 MB expected).
 
 ## 2027-01-01 · Live dual-capture verification and native `getContent()` object fix
 

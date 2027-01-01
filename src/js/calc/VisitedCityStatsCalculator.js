@@ -142,6 +142,14 @@ class VisitedCityStatsCalculator {
           rawBoosts.def_defender_all = rawBoosts.def_defender_all.plus(
             castleBoosts.defenderDef,
           );
+          if (castleBoosts.coinBoost) {
+            prodBoosts.coin = prodBoosts.coin.plus(castleBoosts.coinBoost);
+          }
+          if (castleBoosts.supplyBoost) {
+            prodBoosts.supply = prodBoosts.supply.plus(
+              castleBoosts.supplyBoost,
+            );
+          }
         }
       }
 

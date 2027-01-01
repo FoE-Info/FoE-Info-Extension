@@ -241,6 +241,59 @@ test('VisitedCityStatsCalculator Suite', async (t) => {
   );
 
   await t.test(
+    'applies Castle System coin and supply boosts when supplied by castleBoostResolver',
+    () => {
+      const store = new MetadataStore();
+      store.registerEntity({
+        id: 'building_cs',
+        components: {
+          SpaceAgeSpaceHub: {
+            production: {
+              options: [
+                {
+                  products: [
+                    {
+                      playerResources: {
+                        resources: { money: 1000, supplies: 500 },
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      });
+      const calc = new VisitedCityStatsCalculator(store);
+      const stats = calc.calculateVisitedCityStats({
+        entities: [
+          { id: 1, cityentity_id: 'V_AllAge_CastleSystem6' },
+          {
+            id: 2,
+            cityentity_id: 'building_cs',
+            state: { __class__: 'ProducingState' },
+          },
+        ],
+        playerEra: 'SpaceAgeSpaceHub',
+        castleBoostResolver: () => ({
+          attackerAtt: 45,
+          attackerDef: 45,
+          defenderAtt: 45,
+          defenderDef: 45,
+          coinBoost: 100,
+          supplyBoost: 100,
+        }),
+      });
+
+      assert.equal(stats.military.red.base.att.toNumber(), 45);
+      assert.equal(stats.coins.boostPercent.toNumber(), 100);
+      assert.equal(stats.coins.total.toNumber(), 2000);
+      assert.equal(stats.supplies.boostPercent.toNumber(), 100);
+      assert.equal(stats.supplies.total.toNumber(), 1000);
+    },
+  );
+
+  await t.test(
     'skips entities with UnconnectedState (unconnected buildings)',
     () => {
       const store = new MetadataStore();

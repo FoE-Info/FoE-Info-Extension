@@ -156,4 +156,79 @@ test('CastleSystemService', async (t) => {
     );
     assert.equal(typeof registered[0][2], 'function');
   });
+
+  await t.test(
+    'resolves cumulative level and stage boosts dynamically from compacted CastleDefs',
+    () => {
+      const service = new CastleSystemService();
+      const castleDefs = [
+        {
+          level: 1,
+          boosts: [
+            { subType: 'att_def_boost_attacker', amount: 2 },
+            { subType: 'att_def_boost_defender', amount: 2 },
+            { subType: 'coin_production', amount: 5 },
+            { subType: 'supply_production', amount: 5 },
+          ],
+        },
+        {
+          level: 2,
+          boosts: [
+            { subType: 'att_def_boost_attacker', amount: 4 },
+            { subType: 'att_def_boost_defender', amount: 4 },
+          ],
+        },
+        {
+          level: 7,
+          boosts: [
+            { subType: 'att_def_boost_attacker', amount: 20 },
+            { subType: 'att_def_boost_defender', amount: 20 },
+            { subType: 'coin_production', amount: 25 },
+            { subType: 'supply_production', amount: 25 },
+          ],
+        },
+        {
+          // Sparse update: military boost unchanged from level 7, coin/supply updated
+          level: 8,
+          boosts: [
+            { subType: 'coin_production', amount: 30 },
+            { subType: 'supply_production', amount: 30 },
+          ],
+        },
+      ];
+
+      assert.deepEqual(service.getBoostsForLevel(8, castleDefs), {
+        attackerAtt: 20,
+        attackerDef: 20,
+        defenderAtt: 20,
+        defenderDef: 20,
+        coinBoost: 30,
+        supplyBoost: 30,
+      });
+
+      assert.deepEqual(service.getBoostsForStage(1, castleDefs), {
+        attackerAtt: 4,
+        attackerDef: 4,
+        defenderAtt: 4,
+        defenderDef: 4,
+        coinBoost: 5,
+        supplyBoost: 5,
+      });
+
+      assert.deepEqual(
+        service.getBoostsForEntity(
+          { cityentity_id: 'V_AllAge_CastleSystem3' },
+          castleDefs,
+        ),
+        {
+          attackerAtt: 20,
+          attackerDef: 20,
+          defenderAtt: 20,
+          defenderDef: 20,
+          coinBoost: 25,
+          supplyBoost: 25,
+        },
+      );
+    },
+  );
 });

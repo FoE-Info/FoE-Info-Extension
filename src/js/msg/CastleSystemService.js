@@ -8,8 +8,15 @@
 
 const { messageDispatcher } = require('../protocol/MessageDispatcher.js');
 const {
+  getCastleBoostsForLevel,
   getCastleBoostsForStage,
+  getCastleBoostsForEntity,
 } = require('../calc/boosts/CastleBoostCalculator.js');
+
+let defaultCastleDefs = [];
+try {
+  defaultCastleDefs = require('../vars/state.mjs').CastleDefs || [];
+} catch {}
 
 let logger = null;
 try {
@@ -154,15 +161,29 @@ class CastleSystemService {
   }
 
   /**
-   * Get estimated military boosts for a Castle System visual stage (0-7).
-   * Used for visited players where exact level is not exposed by InnoGames RPC.
+   * Resolve cumulative boosts for an exact Castle System level (0..N) from
+   * compacted `CastleDefs` metadata.
+   *
+   * @param {number|string} level Castle level
+   * @param {Array} [castleDefs] Optional metadata array (defaults to live CastleDefs)
+   * @returns {Object|null}
+   */
+  getBoostsForLevel(level, castleDefs) {
+    return getCastleBoostsForLevel(level, castleDefs || defaultCastleDefs);
+  }
+
+  /**
+   * Get military (and, when metadata is loaded, coin/supply) boosts for a
+   * Castle System visual stage (0-7). Used for visited players where exact
+   * level is not exposed by InnoGames RPC.
    *
    * @param {number|string} stage Visual stage 0-7
-   * @returns {{ attackerAtt: number, attackerDef: number, defenderAtt: number, defenderDef: number }}
+   * @param {Array} [castleDefs] Optional metadata array (defaults to live CastleDefs)
+   * @returns {Object|null}
    */
-  getBoostsForStage(stage) {
+  getBoostsForStage(stage, castleDefs) {
     const s = parseInt(stage, 10);
-    const boosts = getCastleBoostsForStage(s);
+    const boosts = getCastleBoostsForStage(s, castleDefs || defaultCastleDefs);
     if (!boosts) {
       logger.debug('getBoostsForStage unknown stage', { stage });
       return null;
@@ -178,13 +199,11 @@ class CastleSystemService {
    * Resolve Castle System boosts for an entity on a city map.
    *
    * @param {Object} entity CityMap entity
-   * @returns {{ attackerAtt: number, attackerDef: number, defenderAtt: number, defenderDef: number }|null}
+   * @param {Array} [castleDefs] Optional metadata array (defaults to live CastleDefs)
+   * @returns {Object|null}
    */
-  getBoostsForEntity(entity) {
-    if (!entity?.cityentity_id) return null;
-    const match = entity.cityentity_id.match(/CastleSystem(\d+)/);
-    if (!match) return null;
-    return getCastleBoostsForStage(parseInt(match[1], 10));
+  getBoostsForEntity(entity, castleDefs) {
+    return getCastleBoostsForEntity(entity, castleDefs || defaultCastleDefs);
   }
 }
 
@@ -195,6 +214,8 @@ module.exports = {
   castleSystemService,
   getOverview: castleSystemService.getOverview,
   getCastleSystemPlayer: castleSystemService.getCastleSystemPlayer,
+  getBoostsForLevel:
+    castleSystemService.getBoostsForLevel.bind(castleSystemService),
   getBoostsForStage:
     castleSystemService.getBoostsForStage.bind(castleSystemService),
   getBoostsForEntity:
