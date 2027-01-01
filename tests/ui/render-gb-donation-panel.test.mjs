@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import BigNumber from 'bignumber.js';
+import { parseDocument } from 'htmlparser2';
+
+function htmlToText(html) {
+  const walk = (node) => {
+    if (node.type === 'text') return node.data;
+    if (node.name === 'br') return '\n';
+    return (node.children || []).map(walk).join('');
+  };
+  return walk(parseDocument(html));
+}
 
 test('renderGbDonationPanel UI Module Suite', async (t) => {
   const panelPkg = await import('../../src/js/ui/gbDonationPanel.js');
@@ -303,7 +313,7 @@ test('own and visited buildings use the same Arc reward minus lock', async () =>
   for (const owner of [42, 88]) {
     const cf = render(1066, 286, 190, owner);
     assert.equal(
-      cf.olddonationHTML.replace(/<br>/g, '\n').replace(/<[^>]+>/g, ''),
+      htmlToText(cf.olddonationHTML),
       '1st Place\nLock: 533FP\nProfit: 16 (3%)\n1.9: 543FP\nBE: 549FP',
     );
     assert.match(cf.newdonationHTML, /\[\+16 FP\]/);

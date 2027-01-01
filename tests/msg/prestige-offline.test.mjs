@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { DomUtils, parseDocument } from 'htmlparser2';
 import { processCityMapEntities } from '../../src/js/calc/CityMapEntityProcessor.js';
 import metadata from '../../src/js/msg/MetadataService.js';
 import services from '../../src/js/msg/registerServices.js';
@@ -70,7 +71,7 @@ test('offline Prestige replay updates mixed investments and isolates foreign Gol
   processCityMapEntities([arc], { City });
   await rpc('GreatBuildingsService', 'getContributions', { contributions });
   function checkSummary(gold, total, profit) {
-    const text = target.innerHTML.replace(/<[^>]*>/g, '');
+    const text = DomUtils.textContent(parseDocument(target.innerHTML));
     assert.ok(text.includes('FP Invested: 200 FP'), text);
     assert.ok(text.includes('Rewards: ' + total + ' FP'), text);
     assert.ok(text.includes('Copper +98%, Gold +' + gold + '%'), text);
