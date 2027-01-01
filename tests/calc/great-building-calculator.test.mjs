@@ -10,9 +10,30 @@ import {
   calculateSuggestedDonation,
   getSafePlaces,
   isPlacePassable,
+  resolveGreatBuildingTier,
 } from '../../src/js/calc/GreatBuildingCalculator.js';
 
 describe('GreatBuildingCalculator Pure Math Engine', () => {
+  it('resolves Great Building tiers from level and metadata', () => {
+    const arcMetadata = {
+      maxTier: { value: 'gold' },
+      bonuses: [{ tier: { value: 'copper' } }, { tier: { value: 'gold' } }],
+    };
+    assert.equal(
+      resolveGreatBuildingTier({ level: 99 }, arcMetadata),
+      'copper',
+    );
+    assert.equal(resolveGreatBuildingTier({ level: 100 }, arcMetadata), 'gold');
+    assert.equal(resolveGreatBuildingTier({ level: 101 }, arcMetadata), 'gold');
+    assert.equal(
+      resolveGreatBuildingTier(
+        { level: 100 },
+        { maxTier: { value: 'copper' } },
+      ),
+      'copper',
+    );
+  });
+
   describe('potential donor outcome', () => {
     it('matches the Statue of Zeus small-GB capture', () => {
       assert.deepEqual(calculateDonorOutcome(711, 500, 330, 100, 180), {

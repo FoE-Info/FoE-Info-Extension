@@ -106,6 +106,10 @@ function applyBoostsToCity(msg, cityTarget = {}) {
 
     if (type === 'coin_production') {
       addBoost(cityTarget, 'CoinBoost', val);
+    } else if (type === 'contribution_boost') {
+      cityTarget.ArcBonus = val.toNumber();
+    } else if (type === 'contribution_boost_gold') {
+      cityTarget.ResearchGoldBonus = val.toNumber();
     } else if (type === 'supply_production' || type === 'supplies_production') {
       addBoost(cityTarget, 'SupplyBoost', val);
     } else if (

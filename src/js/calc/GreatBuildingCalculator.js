@@ -27,6 +27,35 @@ function hasKnownGreatBuildingTier(building) {
   return tier === 'copper' || tier === 'gold';
 }
 
+function metadataSupportsGoldTier(metadata) {
+  const maxTier =
+    metadata?.maxTier?.value ??
+    metadata?.maxTier ??
+    metadata?.tier?.value ??
+    metadata?.tier;
+  if (maxTier === 'gold') return true;
+  return (
+    Array.isArray(metadata?.bonuses) &&
+    metadata.bonuses.some(
+      (tierBlock) => (tierBlock?.tier?.value ?? tierBlock?.tier) === 'gold',
+    )
+  );
+}
+
+function resolveGreatBuildingTier(building, metadata) {
+  const explicitTier = building?.currentTier?.value ?? building?.currentTier;
+  if (explicitTier === 'copper' || explicitTier === 'gold') {
+    return explicitTier;
+  }
+
+  if (!metadata) return null;
+  const level = Number(building?.level);
+  if (!Number.isFinite(level) || level < 0) return null;
+
+  if (level >= 100 && metadataSupportsGoldTier(metadata)) return 'gold';
+  return 'copper';
+}
+
 function getGreatBuildingRewardCount(building) {
   return getGreatBuildingTier(building) === 'gold' ? 7 : 5;
 }
@@ -380,6 +409,7 @@ function calculateLevelClosingProfit(remaining, rewardFp, currentDeposit = 0) {
 module.exports = {
   getGreatBuildingTier,
   hasKnownGreatBuildingTier,
+  resolveGreatBuildingTier,
   getGreatBuildingRewardCount,
   getGreatBuildingArcBonus,
   calculateOwnerSafeAdd,

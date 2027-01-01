@@ -8,9 +8,11 @@ import {
 
 test('BoostService City Ingestion Suite', async (t) => {
   await t.test(
-    'resets all 21 boost properties to 0 on empty or missing payload',
+    'resets all boost properties to 0 on empty or missing payload',
     () => {
       const city = {
+        ArcBonus: 90,
+        ArcBonusGold: 25,
         CoinBoost: 120,
         SupplyBoost: 50,
         rawBoostAttack: 300,
@@ -66,6 +68,8 @@ test('BoostService City Ingestion Suite', async (t) => {
       for (const key of expectedZeroKeys) {
         assert.equal(city[key], 0, `Expected ${key} to be reset to 0`);
       }
+      assert.equal(city.ArcBonus, 90);
+      assert.equal(city.ArcBonusGold, 25);
     },
   );
 
@@ -121,6 +125,37 @@ test('BoostService City Ingestion Suite', async (t) => {
     assert.equal(target.guildGoodsProductionBoost, 50);
     assert.equal(target.goodsProductionBoost, 100);
   });
+
+  await t.test(
+    'separates research gold boost from the entity-derived ARC gold bonus',
+    () => {
+      const msg = {
+        responseData: [
+          {
+            id: 314235042,
+            type: 'contribution_boost_gold',
+            value: 3,
+            origin: 'research',
+            originId: 'boost#contribution_boost_gold#3#0',
+            targetedFeature: 'all',
+            __class__: 'Boost',
+          },
+          {
+            type: 'contribution_boost',
+            value: 90,
+            targetedFeature: 'all',
+          },
+        ],
+      };
+
+      const target = { ArcBonusGold: 10 };
+      applyBoostsToCity(msg, target);
+
+      assert.equal(target.ArcBonusGold, 10);
+      assert.equal(target.ResearchGoldBonus, 3);
+      assert.equal(target.ArcBonus, 90);
+    },
+  );
 
   await t.test(
     'accumulates feature combat boosts across all, battleground, guild_expedition, and guild_raids',
