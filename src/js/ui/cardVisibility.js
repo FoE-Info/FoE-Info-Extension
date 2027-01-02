@@ -162,13 +162,14 @@ function applyContextVisibility(opts, activeView) {
       setElementDisplay(id, 'none');
       continue;
     }
-    if (id === 'goods') {
+    if (id === 'goods' || id === 'goodsInventory') {
       const goodsEl =
         typeof document !== 'undefined' ?
           document.getElementById('goods')
         : null;
       const hasGoodsContent = (goodsEl?.innerHTML || '').trim() !== '';
-      setElementDisplay('goods', hasGoodsContent ? '' : 'none');
+      const goodsVisible = opts.showGoods !== false && hasGoodsContent;
+      setElementDisplay(id, goodsVisible ? '' : 'none');
       continue;
     }
     setElementDisplay(id, '');

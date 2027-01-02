@@ -448,3 +448,25 @@ test('Lists container (#friends) remains visible if any of Friends, Guild, or Ho
   );
   assert.equal(friendsEl.style.display, 'none');
 });
+
+test('empty #goods hides #goodsInventory wrapper in OWN_CITY context as well as unconstrained mode', async () => {
+  createMockDOM();
+  const { applyCardVisibility } =
+    await import('../../src/js/ui/cardVisibility.js');
+  const goodsEl = document.getElementById('goods');
+  const wrapperEl = document.getElementById('goodsInventory');
+
+  goodsEl.innerHTML = '';
+  applyCardVisibility({ showGoods: true }, null, 'OWN_CITY');
+  assert.equal(goodsEl.style.display, 'none');
+  assert.equal(wrapperEl.style.display, 'none');
+
+  goodsEl.innerHTML = '<div id="goodsText">Goods content</div>';
+  applyCardVisibility({ showGoods: true }, null, 'OWN_CITY');
+  assert.equal(goodsEl.style.display, '');
+  assert.equal(wrapperEl.style.display, '');
+
+  applyCardVisibility({ showGoods: false }, null, 'OWN_CITY');
+  assert.equal(goodsEl.style.display, 'none');
+  assert.equal(wrapperEl.style.display, 'none');
+});

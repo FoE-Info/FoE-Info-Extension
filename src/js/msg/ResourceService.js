@@ -42,10 +42,13 @@ let lastGoodsPayload = null;
 let goodsPanelUnlocked = false;
 let goodsPanelDismissed = false;
 let setCurrentView = () => {};
+let getCurrentView = () => null;
 
 function configurePresentation(callbacks = {}) {
   if (typeof callbacks.setCurrentView === 'function')
     setCurrentView = callbacks.setCurrentView;
+  if (typeof callbacks.getCurrentView === 'function')
+    getCurrentView = callbacks.getCurrentView;
 }
 
 function getResourceDefinitions(msg) {
@@ -191,6 +194,21 @@ function onMarketOpened() {
   return { success: true, retriggered: true };
 }
 
+function onInventoryAssetObserved() {
+  const view = typeof getCurrentView === 'function' ? getCurrentView() : null;
+  if (view && view !== 'OWN_CITY') {
+    logger.debug('Ignoring shop_inventory preload outside OWN_CITY', { view });
+    return { success: false, retriggered: false, reason: 'non_city_context' };
+  }
+  unlockGoodsPanel();
+  const currentGoods = exportsObj.goods || Resources;
+  if (!currentGoods || Object.keys(currentGoods).length === 0) {
+    return { success: false, retriggered: false, reason: 'no_cached_goods' };
+  }
+  renderGoodsPanel(currentGoods, true);
+  return { success: true, retriggered: true };
+}
+
 function renderGoodsPanel(
   currentResources = exportsObj.goods || Resources,
   force = false,
@@ -269,6 +287,7 @@ const exportsObj = {
   setResources,
   renderGoodsPanel,
   onMarketOpened,
+  onInventoryAssetObserved,
   register,
   setGlobals,
   setShowOptions,

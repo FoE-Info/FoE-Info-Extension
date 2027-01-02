@@ -474,7 +474,7 @@ function handleRawNetworkEntry(
   if (isInventoryAsset(reqUrl)) {
     (
       mergedDeps.onInventoryOpened ||
-      require('../msg/ResourceService.js').onMarketOpened
+      require('../msg/ResourceService.js').onInventoryAssetObserved
     )();
     return;
   }

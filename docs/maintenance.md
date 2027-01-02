@@ -1,5 +1,36 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Stop `shop_inventory` CDN preload from flipping `OTHER_PLAYER` back to `OWN_CITY`
+
+Live passive CDP capture on `en7` reproduced the exact sequence when visiting
+another player's city (`OtherPlayerService.visitPlayer`):
+
+- `05:04:57.014Z`: `OtherPlayerService.visitPlayer` switched `currentView` to
+  `OTHER_PLAYER` (`visitLen: 3668`, `goodsLen: 0`).
+- `05:04:58.736Z` (+1.72s, while still in the visited city): FoE lazily
+  preloaded `/assets/shared/gui/shop_inventory/shop_inventory_0-822fc9d8d.json`
+  and `.png` (cached on subsequent visits).
+- `05:04:59.037Z`: `networkListener.js` matched `isInventoryAsset(reqUrl)` and
+  routed it directly into `ResourceService.onMarketOpened()`, which unlocked
+  `#goods` (`goodsLen: 11587`) and called `setCurrentView('OWN_CITY')` — hiding
+  the `visit` card and revealing `OWN_CITY` panels while still visiting another
+  city.
+
+Fixes:
+
+- **`src/js/msg/ResourceService.js` & `src/js/protocol/networkListener.js`:**
+  Added `onInventoryAssetObserved()` for passive CDN `shop_inventory_*` asset
+  signals, wired `getCurrentView` via `configurePresentation`, and ignored the
+  preload hint whenever `currentView` is a non-city context (`OTHER_PLAYER`,
+  `GBG`, `GE`, `QI`, `SETTLEMENT`) without calling `setCurrentView('OWN_CITY')`.
+  Explicit `TradeService.*` market RPCs continue to use `onMarketOpened()`.
+- **`src/js/ui/cardVisibility.js`:** Also gated `#goodsInventory` (not only
+  `#goods`) on `hasGoodsContent && opts.showGoods !== false` inside
+  `applyContextVisibility()` so startup `OWN_CITY` no longer leaves an empty
+  `#goodsInventory` wrapper visible before Goods Inventory is opened.
+- **Regression tests:** Updated `tests/protocol/inventory-opening-signal.test.mjs`
+  and `tests/ui/card-visibility.test.mjs`.
+
 ## 2027-01-02 · Restore Lists panel (Friends / Guild / Hood)
 
 Passive live CDP inspection of `panel.html` on `en7` confirmed `#friends` was
