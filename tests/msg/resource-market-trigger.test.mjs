@@ -224,20 +224,68 @@ test('ResourceService Market & Trade Interaction Suite', async (t) => {
     },
   );
 
-  await t.test('8. Special goods header uses data-i18n="special_goods"', () => {
-    resourcePkg.getPlayerResources({
-      responseData: {
-        resources: {
-          promethium: 500,
+  await t.test(
+    '8. Special goods and non-produceable resources are excluded from Goods Inventory',
+    () => {
+      resourcePkg.setResourceDefs([
+        {
+          id: 'wine',
+          name: 'Wine',
+          era: 'BronzeAge',
+          abilities: { goodsProduceable: {} },
         },
-      },
-    });
-    resourcePkg.renderGoodsPanel(undefined, true);
-    assert.ok(
-      goodsDiv.innerHTML.includes('data-i18n="special_goods"'),
-      'Special goods must include data-i18n="special_goods"',
-    );
-  });
+        {
+          id: 'promethium',
+          name: 'Promethium',
+          era: 'ArcticFuture',
+          abilities: { specialResource: {} },
+        },
+        {
+          id: 'stel_void_shard',
+          name: 'Void Shard',
+          era: 'StellarAgeDiscovery',
+          abilities: { specialResource: {} },
+        },
+        {
+          id: 'stel_crew',
+          name: 'Crew',
+          era: 'StellarAgeDiscovery',
+          abilities: { reward: {} },
+        },
+      ]);
+      resourcePkg.getPlayerResources({
+        responseData: {
+          resources: {
+            wine: 120,
+            promethium: 500,
+            stel_void_shard: 80,
+            stel_crew: 20,
+          },
+        },
+      });
+      resourcePkg.renderGoodsPanel(undefined, true);
+      assert.ok(goodsDiv.innerHTML.includes('Wine'));
+      assert.equal(
+        goodsDiv.innerHTML.includes('data-i18n="special_goods"'),
+        false,
+        'Goods Inventory must not render a Special Goods header',
+      );
+      assert.equal(goodsDiv.innerHTML.includes('Promethium'), false);
+      assert.equal(goodsDiv.innerHTML.includes('Void Shard'), false);
+      assert.equal(goodsDiv.innerHTML.includes('Crew'), false);
+
+      // Also verify fallback path without resourceDefs excludes special goods
+      resourcePkg.setResourceDefs([]);
+      resourcePkg.renderGoodsPanel({ wine: 50, promethium: 260 }, true);
+      assert.ok(goodsDiv.innerHTML.includes('Wine'));
+      assert.equal(goodsDiv.innerHTML.includes('Promethium'), false);
+      assert.equal(goodsDiv.innerHTML.includes('promethium'), false);
+      assert.equal(
+        goodsDiv.innerHTML.includes('data-i18n="special_goods"'),
+        false,
+      );
+    },
+  );
 
   await t.test(
     'fight resource updates keep goods hidden in GBG and allow them again in Main City',

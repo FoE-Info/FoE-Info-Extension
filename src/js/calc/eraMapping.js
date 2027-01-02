@@ -51,7 +51,10 @@ for (const [era, level] of AGE_TO_LEVEL) {
   if (!LEVEL_TO_AGE.has(level)) LEVEL_TO_AGE.set(level, era);
 }
 
+const KNOWN_NON_LEVEL_ERAS = new Set(['NoAge', 'AllAge', 'StoneAge']);
+
 const ERA_ABBREVIATIONS = new Map([
+  ['StoneAge', 'Stone'],
   ['BronzeAge', 'BA'],
   ['IronAge', 'IA'],
   ['EarlyMiddleAge', 'EMA'],
@@ -77,17 +80,19 @@ const ERA_ABBREVIATIONS = new Map([
   ['StellarAgeDiscovery', 'SAD'],
   ['SpaceAgeDiscovery', 'SAD'],
   ['AllAge', 'AA'],
+  ['NoAge', 'NoAge'],
 ]);
 
 /**
- * Returns the numeric level for an era key, or -1 if unknown.
+ * Returns the numeric level for an era key, or -1 if non-progression/unknown.
  *
- * @param {string} age InnoGames era key (e.g. 'BronzeAge').
+ * @param {string} age InnoGames era key (e.g. 'BronzeAge', 'NoAge').
  * @returns {number} Level number or -1.
  */
 function fLevelfromAge(age) {
   const level = AGE_TO_LEVEL.get(age);
   if (typeof level === 'number') return level;
+  if (KNOWN_NON_LEVEL_ERAS.has(age)) return -1;
   logger?.debug('Unknown era for level lookup', { age });
   return -1;
 }

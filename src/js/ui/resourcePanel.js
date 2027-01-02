@@ -56,17 +56,26 @@ const NON_GOODS = new Set(
   ),
 );
 
-const isStandardGood = (good) =>
-  !SPECIAL_GOODS.has(good.id) &&
-  !NON_GOODS.has(good.id) &&
-  good.type !== 'special_resource' &&
-  good.type !== 'currency' &&
-  good.type !== 'population' &&
-  good.type !== 'happiness';
-
-const isSpecialGood = (good) =>
-  (SPECIAL_GOODS.has(good.id) || good.type === 'special_resource') &&
-  !NON_GOODS.has(good.id);
+const isStandardGood = (good) => {
+  if (!good || !good.id) return false;
+  if (SPECIAL_GOODS.has(good.id) || NON_GOODS.has(good.id)) return false;
+  if (
+    good.abilities &&
+    typeof good.abilities === 'object' &&
+    !Array.isArray(good.abilities)
+  ) {
+    return (
+      Boolean(good.abilities.goodsProduceable) &&
+      !good.abilities.specialResource
+    );
+  }
+  return (
+    good.type !== 'special_resource' &&
+    good.type !== 'currency' &&
+    good.type !== 'population' &&
+    good.type !== 'happiness'
+  );
+};
 
 const rowMarkup = (escapedName, amount) =>
   `<tr><td class="text-start">${escapedName}</td><td class="text-end">${amount.toLocaleString()}</td></tr>`;
@@ -81,19 +90,17 @@ function buildGoodsRows(
   resourceNames = {},
 ) {
   let standardGoodsText = '';
-  let specialGoodsRows = '';
 
   if (resourceDefs && resourceDefs.length > 0 && helper?.numAges) {
+    const standardDefs = resourceDefs.filter(
+      (good) => isStandardGood(good) && currentResources[good.id] > 0,
+    );
     for (let i = 0; i < helper.numAges; i++) {
       let eraGoodsText = '';
       let currentEraName = '';
       const eraLevel = helper.numAges - i;
-      resourceDefs.forEach((good) => {
-        if (
-          helper.fLevelfromAge(good.era) === eraLevel &&
-          currentResources[good.id] > 0 &&
-          isStandardGood(good)
-        ) {
+      standardDefs.forEach((good) => {
+        if (helper.fLevelfromAge(good.era) === eraLevel) {
           currentEraName =
             typeof helper.fGVGagesname === 'function' ?
               helper.fGVGagesname(good.era)
@@ -108,38 +115,21 @@ function buildGoodsRows(
         standardGoodsText += `<tr><td colspan="2" class="goods-era-header">${escapeHTML(currentEraName)}</td></tr>${eraGoodsText}`;
       }
     }
-
-    for (let j = 0; j < helper.numAges; j++) {
-      const eraLevel = helper.numAges - j;
-      resourceDefs.forEach((good) => {
-        if (
-          helper.fLevelfromAge(good.era) === eraLevel &&
-          currentResources[good.id] > 0 &&
-          isSpecialGood(good)
-        ) {
-          specialGoodsRows += rowMarkup(
-            escapeHTML(good.name),
-            currentResources[good.id],
-          );
-        }
-      });
-    }
   } else {
     Object.entries(currentResources).forEach(([goodId, qty]) => {
-      if (NON_GOODS.has(goodId) || !qty || qty <= 0) return;
+      if (
+        NON_GOODS.has(goodId) ||
+        SPECIAL_GOODS.has(goodId) ||
+        !qty ||
+        qty <= 0
+      )
+        return;
       const name = resourceNames[goodId] || goodId;
-      if (SPECIAL_GOODS.has(goodId))
-        specialGoodsRows += rowMarkup(escapeHTML(name), qty);
-      else standardGoodsText += rowMarkup(escapeHTML(name), qty);
+      standardGoodsText += rowMarkup(escapeHTML(name), qty);
     });
   }
 
-  let goodsText = standardGoodsText;
-  if (specialGoodsRows) {
-    goodsText += `<tr><td colspan="2" class="goods-era-header"><span data-i18n="special_goods">Special Goods</span></td></tr>`;
-    goodsText += specialGoodsRows;
-  }
-  return goodsText;
+  return standardGoodsText;
 }
 
 function bindCollapseAndResize(goodsSize) {

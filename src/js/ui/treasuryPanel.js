@@ -13,6 +13,7 @@ const {
   renderTreasuryContributionsPanel,
 } = require('./treasuryContributionsPanel.js');
 const { treasuryState } = require('../state/GuildDomainState.js');
+const { SPECIAL_GOODS } = require('../calc/goods/goodsClassification.js');
 const { escapeHTML: canonicalEscapeHTML } = require('../utils/escape.js');
 const { applyCardVisibility, getCurrentView } = require('./cardVisibility.js');
 
@@ -99,6 +100,38 @@ function getResourceAmount(res, id) {
   return Number.isFinite(num) ? num : 0;
 }
 
+const NON_TREASURY_RESOURCE_RE =
+  /^(?:gex_.*trophy|guild_championship_trophy|guild_expedition_point)/i;
+
+function hasAbilitiesObject(def) {
+  return Boolean(
+    def?.abilities &&
+    typeof def.abilities === 'object' &&
+    !Array.isArray(def.abilities),
+  );
+}
+
+function isTreasuryEraGood(rssDef) {
+  if (!rssDef || !rssDef.id) return false;
+  if (SPECIAL_GOODS.has(rssDef.id)) return false;
+  if (hasAbilitiesObject(rssDef)) {
+    return (
+      !rssDef.abilities.specialResource &&
+      (Boolean(rssDef.abilities.guildTreasuryAvailable) ||
+        Boolean(rssDef.abilities.goodsProduceable))
+    );
+  }
+  return !NON_TREASURY_RESOURCE_RE.test(rssDef.id);
+}
+
+function isTreasuryOtherResource(resId, def) {
+  if (!resId || SPECIAL_GOODS.has(resId)) return false;
+  if (hasAbilitiesObject(def)) {
+    return Boolean(def.abilities.guildTreasuryAvailable);
+  }
+  return !NON_TREASURY_RESOURCE_RE.test(resId);
+}
+
 function buildTreasuryTableHtml({ resources, rssDefs = [], helper = {} }) {
   if (!resources) return '';
 
@@ -110,11 +143,23 @@ function buildTreasuryTableHtml({ resources, rssDefs = [], helper = {} }) {
   let tableRows = '';
   const numAges = helper.numAges ?? 0;
   const matchedIds = new Set(['medals']);
+  const rssDefById = new Map();
+  const eligibleEraDefs = [];
+  for (const rssDef of rssDefs) {
+    if (!rssDef?.id) continue;
+    rssDefById.set(rssDef.id, rssDef);
+    if (
+      isTreasuryEraGood(rssDef) &&
+      getResourceAmount(resources, rssDef.id) > 0
+    ) {
+      eligibleEraDefs.push(rssDef);
+    }
+  }
 
   for (let i = 0; i < numAges; i++) {
     let eraTreasuryText = '';
     let currentEraName = '';
-    rssDefs.forEach((rssDef) => {
+    eligibleEraDefs.forEach((rssDef) => {
       const amount = getResourceAmount(resources, rssDef.id);
       if (
         typeof helper.fLevelfromAge === 'function' &&
@@ -150,12 +195,16 @@ function buildTreasuryTableHtml({ resources, rssDefs = [], helper = {} }) {
     : Object.entries(resources);
   for (const [resId] of allEntries) {
     if (!matchedIds.has(resId)) {
+      const def = rssDefById.get(resId);
+      if (!isTreasuryOtherResource(resId, def)) continue;
       const amount = getResourceAmount(resources, resId);
       if (amount > 0) {
         const displayName =
+          def?.name ||
           (typeof helper.fResourceShortName === 'function' ?
             helper.fResourceShortName(resId)
-          : null) || resId;
+          : null) ||
+          resId;
         const safeName = canonicalEscapeHTML(displayName);
         otherTreasuryText += `<tr><td class="text-start">${safeName}</td><td class="text-end">${amount.toLocaleString()}</td></tr>`;
       }

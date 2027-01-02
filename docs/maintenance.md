@@ -1,5 +1,33 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Filter Special Goods and GE Trophies using live `ResourceDefs` abilities; recognize `NoAge`
+
+Passive inspection of live `ResourceService.getResourceDefinitions` (`342`
+entries) and `ClanService.getTreasuryBag` (`ClanMain`) confirmed that FoE
+labels resource capabilities directly on `abilities` (with no `.type` field):
+
+- **Goods Inventory (`src/js/ui/resourcePanel.js`):** All `115` standard
+  tradeable goods (`23` eras × `5`) carry `abilities.goodsProduceable`, while
+  all `9` special goods (`promethium`..`dark_matter`, `stel_void_shard`) carry
+  `abilities.specialResource` and Stellar colony/crew resources lack
+  `goodsProduceable`. Removed the `Special Goods` section from `buildGoodsRows`
+  and gated standard goods on `abilities.goodsProduceable && !abilities.specialResource`
+  when `abilities` is present (keeping `SPECIAL_GOODS`/`NON_GOODS` fallback).
+- **Treasury Stock (`src/js/ui/treasuryPanel.js`):** All `110` guild-treasury
+  goods (`IronAge`..`StellarAgeDiscovery`) plus `medals` (`AllAge`) carry
+  `abilities.guildTreasuryAvailable`, while the `7` non-treasury counters in
+  `ClanMain` (`gex_contribution_trophy_*`, `guild_championship_trophy_*`,
+  `guild_expedition_point`, all `era: "NoAge"`) do not. Gated `Other` rows on
+  `abilities.guildTreasuryAvailable` (with regex fallback for GE trophies and
+  expedition points when `abilities` is absent), removing GE trophies and
+  expedition points from Treasury Stock.
+- **`NoAge` era recognition (`src/js/calc/eraMapping.js`,
+  `src/js/calc/utils/eraUtils.js`):** Registered `NoAge` (alongside `AllAge`
+  and `StoneAge`) as a valid non-progression era in `eraMapping.js` (suppressing
+  unknown-era debug log spam while keeping `-1` return semantics for
+  progression/trade distance checks) and added `NoAge` to `ERA_ABBREVIATIONS`
+  and `ERA_ACRONYMS`.
+
 ## 2027-01-02 · Keep GBG Target Generator Copy-only; reserve Post button for Message Center
 
 Fixed a regression introduced in `b2b1be7` where clicking `Copy`

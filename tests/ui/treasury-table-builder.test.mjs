@@ -70,6 +70,79 @@ test('treasuryTableBuilder: buildTreasuryTableHtml formats eras, medals, and oth
   assert.ok(html.includes('10'));
 });
 
+test('treasuryTableBuilder: excludes GE trophies and expedition points using metadata abilities and fallback', () => {
+  const rssDefs = [
+    {
+      id: 'iron',
+      era: 'IronAge',
+      name: 'Iron',
+      abilities: { goodsProduceable: {}, guildTreasuryAvailable: {} },
+    },
+    {
+      id: 'medals',
+      era: 'AllAge',
+      name: 'Medals',
+      abilities: { guildTreasuryAvailable: {} },
+    },
+    {
+      id: 'gex_contribution_trophy_gold',
+      era: 'NoAge',
+      name: 'GEX24|Contribution Gold Trophy',
+      abilities: { reward: {} },
+    },
+    {
+      id: 'guild_championship_trophy_silver',
+      era: 'NoAge',
+      name: 'Silver Trophy',
+      abilities: { reward: {} },
+    },
+    {
+      id: 'guild_expedition_point',
+      era: 'NoAge',
+      name: 'Expedition Point',
+      abilities: { reward: {} },
+    },
+  ];
+
+  const helper = {
+    numAges: 2,
+    fLevelfromAge: (era) => (era === 'IronAge' ? 2 : -1),
+    fGVGagesname: (era) => (era === 'IronAge' ? 'IA' : era),
+  };
+
+  const resources = {
+    iron: 100,
+    medals: 5000,
+    gex_contribution_trophy_gold: 90,
+    guild_championship_trophy_silver: 46,
+    guild_expedition_point: 7942066,
+  };
+
+  const html = buildTreasuryTableHtml({ resources, rssDefs, helper });
+  assert.ok(html.includes('Iron'));
+  assert.ok(html.includes('Medals'));
+  assert.equal(html.includes('Trophy'), false);
+  assert.equal(html.includes('Expedition Point'), false);
+  assert.equal(html.includes('>Other<'), false);
+
+  // Fallback path without rssDefs also excludes GE trophies & expedition points
+  const fallbackHtml = buildTreasuryTableHtml({
+    resources: {
+      medals: 100,
+      gex_contribution_trophy_bronze: 4,
+      guild_championship_trophy_gold: 488,
+      guild_expedition_point: 999,
+    },
+    rssDefs: [],
+    helper,
+  });
+  assert.ok(fallbackHtml.includes('Medals'));
+  assert.equal(fallbackHtml.includes('gex_contribution_trophy_bronze'), false);
+  assert.equal(fallbackHtml.includes('guild_championship_trophy_gold'), false);
+  assert.equal(fallbackHtml.includes('guild_expedition_point'), false);
+  assert.equal(fallbackHtml.includes('>Other<'), false);
+});
+
 test('treasuryTableBuilder: buildTreasuryTableHtml returns empty string when resources is falsy', () => {
   assert.equal(buildTreasuryTableHtml({ resources: null }), '');
 });

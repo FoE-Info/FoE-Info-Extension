@@ -141,6 +141,7 @@ const ERA_ACRONYMS = {
   StellarAgeDiscovery: 'SAD',
   SpaceAgeDiscovery: 'SAD',
   AllAge: 'AA',
+  NoAge: 'NOAGE',
 };
 
 const ERA_ORDER = [

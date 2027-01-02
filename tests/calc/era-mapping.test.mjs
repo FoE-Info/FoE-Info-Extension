@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import eraMappingPkg from '../../src/js/calc/eraMapping.js';
+import loggerPkg from '../../src/js/utils/logger.js';
+
+const { setDebugEnabled } = loggerPkg;
 
 const {
   numAges,
@@ -24,8 +27,24 @@ describe('eraMapping Suite', () => {
       assert.equal(fLevelfromAge('SpaceAgeDiscovery'), 23);
     });
 
-    it('returns -1 for unknown or non-string ages', () => {
-      assert.equal(fLevelfromAge('AllAge'), -1);
+    it('returns -1 for non-progression valid eras without unknown-era debug logging', () => {
+      const debugCalls = [];
+      const origDebug = console.debug;
+      setDebugEnabled(true);
+      console.debug = (...args) => debugCalls.push(args.join(' '));
+      try {
+        assert.equal(fLevelfromAge('NoAge'), -1);
+        assert.equal(fLevelfromAge('AllAge'), -1);
+        assert.equal(fLevelfromAge('StoneAge'), -1);
+        assert.equal(
+          debugCalls.some((line) => line.includes('Unknown era')),
+          false,
+          'NoAge, AllAge, and StoneAge must not log unknown-era messages',
+        );
+      } finally {
+        console.debug = origDebug;
+        setDebugEnabled(false);
+      }
       assert.equal(fLevelfromAge('Unknown'), -1);
       assert.equal(fLevelfromAge(undefined), -1);
     });
@@ -81,6 +100,8 @@ describe('eraMapping Suite', () => {
         StellarAgeDiscovery: 'SAD',
         SpaceAgeDiscovery: 'SAD',
         AllAge: 'AA',
+        NoAge: 'NoAge',
+        StoneAge: 'Stone',
       };
       for (const [era, code] of Object.entries(expected)) {
         assert.equal(fGVGagesname(era), code, `${era} -> ${code}`);
