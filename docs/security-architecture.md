@@ -135,11 +135,12 @@ Remove, or clearing site/extension data) removes all persisted state.
   metadata), `https://*.scoredb.io/*` (optional ranking lookups),
   `https://discord.com/api/webhooks/*` and `https://discordapp.com/api/webhooks/*`
   (player-configured guild export), and `https://script.google.com/macros/s/*`
-  (player-configured Sheets export). There is **no `<all_urls>` grant** and no
+  (player-configured Sheets export), plus `https://script.googleusercontent.com/*`
+  to read the response after Google Apps Script redirects. There is **no `<all_urls>` grant** and no
   write permission for any game endpoint.
 - **Content Security Policy** (`extension_pages` in the manifest):
   `script-src 'self'; object-src 'none'; base-uri 'none'`, plus a `connect-src`
-  limited to the same origins listed above and `img-src 'self'
+  limited to the same origins listed above (including the Sheets response redirect) and `img-src 'self'
 https://*.innogamescdn.com data:`. No `unsafe-inline`, no `unsafe-eval`, no
   remote code loading. This materially constrains the impact of any
   markup-spoofing finding by blocking inline scripts and event handlers.

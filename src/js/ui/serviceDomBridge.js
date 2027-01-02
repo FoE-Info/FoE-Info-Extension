@@ -306,8 +306,16 @@ function refreshFpPopover(html) {
 }
 
 function applyStartupLocale(locale) {
-  if (typeof $ !== 'undefined' && typeof $.i18n === 'function')
-    $.i18n({ locale });
+  if (
+    typeof globalThis.$ !== 'undefined' &&
+    typeof globalThis.$.i18n === 'function'
+  ) {
+    // The game sends region-tagged codes (e.g. `en-US`), while jq-i18n registers
+    // dictionaries under canonical short codes. Normalize to the language subtag.
+    globalThis.$.i18n({
+      locale: typeof locale === 'string' ? locale.split('-')[0] : locale,
+    });
+  }
 }
 
 module.exports = {

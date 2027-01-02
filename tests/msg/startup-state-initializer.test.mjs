@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  configurePresentation,
   createStartupContext,
   createTimingTracker,
   initializeStartupSession,
   initStartupUser,
   resetCityStartupState,
+  resolveArcBonusDefault,
   updateCombatTotals,
 } from '../../src/js/msg/StartupService.js';
+import {
+  createFreshCityState,
+  DEFAULT_ARC_BONUS,
+} from '../../src/js/state/CityDomainState.js';
 
 describe('StartupStateInitializer Suite', () => {
   describe('initStartupUser', () => {
@@ -164,7 +170,7 @@ describe('StartupStateInitializer Suite', () => {
         Defense: 250,
         CityAttack: 50,
         CityDefense: 60,
-        ArcBonus: 90,
+        ArcBonus: 137,
         ArcBonusGold: 18,
         ChatBonus: 10,
         AOCriticalStrike: 25,
@@ -191,7 +197,7 @@ describe('StartupStateInitializer Suite', () => {
       assert.equal(City.Defense, 0);
       assert.equal(City.CityAttack, 0);
       assert.equal(City.CityDefense, 0);
-      assert.equal(City.ArcBonus, 0);
+      assert.equal(City.ArcBonus, DEFAULT_ARC_BONUS);
       assert.equal(City.ArcBonusGold, 0);
       assert.equal(City.ChatBonus, 0);
       assert.equal(City.AOCriticalStrike, 0);
@@ -232,6 +238,81 @@ describe('StartupStateInitializer Suite', () => {
 
     it('handles null City gracefully', () => {
       assert.doesNotThrow(() => resetCityStartupState(null));
+    });
+
+    describe('Arc bonus default from settings', () => {
+      const withToolOptions = (bag, fn) => {
+        configurePresentation({ getToolOptions: () => bag });
+        try {
+          fn();
+        } finally {
+          configurePresentation({ getToolOptions: () => undefined });
+        }
+      };
+
+      it('falls back to the shared no-data default when unset', () => {
+        withToolOptions(undefined, () => {
+          const City = { ArcBonus: 137 };
+          resetCityStartupState(City);
+          assert.equal(City.ArcBonus, DEFAULT_ARC_BONUS);
+          assert.equal(City.ArcBonus, 90);
+        });
+      });
+
+      it('prefers the configured toolOptions arc bonus from settings', () => {
+        withToolOptions({ arcBonus: 120 }, () => {
+          const City = { ArcBonus: 137 };
+          resetCityStartupState(City);
+          assert.equal(City.ArcBonus, 120);
+        });
+      });
+
+      it('honors an explicit injected settings bag and direct override', () => {
+        const viaBag = { ArcBonus: 137 };
+        resetCityStartupState(viaBag, { toolOptions: { arcBonus: 110 } });
+        assert.equal(viaBag.ArcBonus, 110);
+
+        const viaOverride = { ArcBonus: 137 };
+        resetCityStartupState(viaOverride, {
+          arcBonusDefault: 105,
+          toolOptions: { arcBonus: 110 },
+        });
+        assert.equal(viaOverride.ArcBonus, 105);
+      });
+
+      it('treats an explicitly configured zero as a real default', () => {
+        const City = { ArcBonus: 137 };
+        resetCityStartupState(City, { toolOptions: { arcBonus: 0 } });
+        assert.equal(City.ArcBonus, 0);
+      });
+
+      it('rejects unusable configured values', () => {
+        for (const junk of ['abc', '', ' ', -5, {}, true, [], Number.NaN]) {
+          assert.equal(
+            resolveArcBonusDefault({ toolOptions: { arcBonus: junk } }),
+            DEFAULT_ARC_BONUS,
+            `unusable config falls back: ${String(junk)}`,
+          );
+        }
+        assert.equal(resolveArcBonusDefault({}), DEFAULT_ARC_BONUS);
+        assert.equal(resolveArcBonusDefault(), DEFAULT_ARC_BONUS);
+        assert.equal(
+          resolveArcBonusDefault({ toolOptions: { arcBonus: '125' } }),
+          125,
+        );
+        assert.equal(
+          resolveArcBonusDefault({
+            toolOptions: {
+              arcBonus: { isBigNumber: true, toNumber: () => 130 },
+            },
+          }),
+          130,
+        );
+      });
+
+      it('keeps the fresh city state on the same default', () => {
+        assert.equal(createFreshCityState().ArcBonus, DEFAULT_ARC_BONUS);
+      });
     });
   });
 

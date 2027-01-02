@@ -58,14 +58,15 @@ Every permission declared in `src/chrome/manifest.json` serves a specific user-f
 
 ## 3. Host Permissions Justification
 
-| Match Pattern                           | Justification                                                                                                                                                                                     |
-| :-------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `https://*.forgeofempires.com/game/*`   | The core host permission. Required to inject the network bridge and inspect live game RPC traffic on official InnoGames game servers during active play.                                          |
-| `https://*.innogamescdn.com/*`          | Required to fetch and display official Forge of Empires building sprites, era icons, goods graphics, and avatar assets within the extension DevTools panel.                                       |
-| `https://discord.com/api/webhooks/*`    | Enables players to optionally transmit guild battleground target coordinates directly to their guild's designated Discord channels. Only triggered by explicit player action.                     |
-| `https://discordapp.com/api/webhooks/*` | Legacy Discord webhook endpoint pattern; maintained for backward compatibility with guild Discord setups.                                                                                         |
-| `https://*.scoredb.io/*`                | Used for optional external lookups of historical player rankings and guild performance statistics.                                                                                                |
-| `https://script.google.com/macros/s/*`  | Narrowest grant that can execute a player-owned Google Sheets web app. Used only when the player configures a Sheets export URL and clicks export; no Google sign-in or Drive scope is requested. |
+| Match Pattern                            | Justification                                                                                                                                                                                     |
+| :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `https://*.forgeofempires.com/game/*`    | The core host permission. Required to inject the network bridge and inspect live game RPC traffic on official InnoGames game servers during active play.                                          |
+| `https://*.innogamescdn.com/*`           | Required to fetch and display official Forge of Empires building sprites, era icons, goods graphics, and avatar assets within the extension DevTools panel.                                       |
+| `https://discord.com/api/webhooks/*`     | Enables players to optionally transmit guild battleground target coordinates directly to their guild's designated Discord channels. Only triggered by explicit player action.                     |
+| `https://discordapp.com/api/webhooks/*`  | Legacy Discord webhook endpoint pattern; maintained for backward compatibility with guild Discord setups.                                                                                         |
+| `https://*.scoredb.io/*`                 | Used for optional external lookups of historical player rankings and guild performance statistics.                                                                                                |
+| `https://script.google.com/macros/s/*`   | Narrowest grant that can execute a player-owned Google Sheets web app. Used only when the player configures a Sheets export URL and clicks export; no Google sign-in or Drive scope is requested. |
+| `https://script.googleusercontent.com/*` | Required solely to read the redirected response returned by Google Apps Script after a player-initiated Sheets export. Not accepted as a user-configured export destination.                      |
 
 ## 4. Privacy & Data Use Disclosure
 

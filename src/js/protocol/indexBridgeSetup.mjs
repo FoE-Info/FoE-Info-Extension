@@ -5,6 +5,7 @@
  * Decoupled from monolithic src/js/index.mjs.
  */
 
+import * as globals from '../fn/globals.mjs';
 import cityPresentation from '../msg/CityMapService.js';
 import conversationPresentation from '../msg/ConversationService.js';
 import donationPresentation from '../msg/GbDonationService.js';
@@ -59,6 +60,7 @@ export function setupIndexBridge(dispatcher, options = {}) {
     element,
     setCurrentView,
     getCurrentView,
+    getToolOptions: globals.getToolOptions,
     renderTargetMessage,
     ...options.presentation,
   };

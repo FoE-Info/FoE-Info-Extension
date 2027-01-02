@@ -1,5 +1,53 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Port production/era calculation fixes and panel/manifest fixes
+
+Ported and reconciled two groups of verified fixes from the historical devbuild
+onto `development` while preserving newer `development` behavior (zero-chance
+`dropChance ?? 1`, idle multi-option production exclusion, `NoAge` era mapping,
+`Critical Hit` + passive GB bonuses, Gold Arc bonus, and `cityEntityCompactor`):
+
+- **Production & era calculations (`src/js/calc/prod/DailyProductionAidCalculator.js`,
+  `src/js/calc/prod/aidStatsBoostCalculator.js`,
+  `src/js/calc/prod/entityMetadataProductionParser.js`,
+  `src/js/calc/prod/entityProductionParser.js`,
+  `src/js/calc/utils/eraUtils.js`,
+  `src/js/ui/components/statFormatters.js`,
+  `src/js/state/cityEntityCompactor.js`):**
+  - Resolved `NoAge` building prefixes to `playerEra`, stripped `NoAge_` in
+    `cleanBaseEntityId`, and added `NoAge` component and ability fallbacks.
+  - Added `isStreetDisconnected()` and `requiresRoad()` so disconnected
+    road-requiring buildings contribute 0 and stay out of Unaided while
+    roadless buildings remain counted; preserved `streetConnectionRequirement`
+    and `requirements.street_connection_level` in `cityEntityCompactor.js`.
+  - Added live `current` payload extraction (`productionOption.products` /
+    `current_product` at face value without re-applying `dropChance`, skipping
+    abstract `random`) and split `boostSet` so regular goods include Great
+    Buildings while guild goods and FP still exclude Great Buildings.
+  - Rounded `goodsByEra` and goods display totals half-up (`ROUND_HALF_UP`)
+    maintaining the era-row sum invariant across `aidStatsBoostCalculator.js`
+    and `statFormatters.js`.
+  - Added regression suites `tests/calc/disconnected-entities.test.mjs`,
+    `tests/calc/goods-half-up-display-regression.test.mjs`,
+    `tests/calc/daily-goods-era-resolution.test.mjs`, and
+    `tests/calc/current-goods-live-regression.test.mjs`.
+- **Panel, manifest, Arc default, and purity fixes:**
+  - Normalized region-tagged game locales (e.g. `en-US` → `en`) before calling
+    `jq-i18n` in `src/js/ui/serviceDomBridge.js`
+    (`tests/ui/service-dom-bridge-locale.test.mjs`).
+  - Added `https://script.googleusercontent.com/*` host permission and
+    `connect-src` entry in `src/chrome/manifest.json` for Google Apps Script
+    export redirects while keeping it rejected as a configured destination
+    (`tests/security/sheets-manifest.test.mjs`, updated
+    `docs/security-architecture.md` and `docs/chrome-web-store.md`).
+  - Restored configured `toolOptions.arcBonus` / shared `DEFAULT_ARC_BONUS`
+    (90) across `resetCityStartupState` instead of zeroing `City.ArcBonus`
+    (`src/js/state/CityDomainState.js`, `src/js/fn/globals.mjs`,
+    `src/js/protocol/indexBridgeSetup.mjs`, `src/js/msg/StartupService.js`,
+    `tests/msg/startup-state-initializer.test.mjs`).
+  - Removed the `../vars/state.mjs` import from `src/js/calc/gbNaming.js` to
+    keep `calc/` pure.
+
 ## 2027-01-02 · Cross-context storage write concurrency (`worldStorage.js`, `options.js`)
 
 Reproduced cross-context lost updates across two independent `worldStorage.js`

@@ -26,9 +26,11 @@ try {
 // 1. ACTIVE CITY STATE
 // ============================================================================
 
+const DEFAULT_ARC_BONUS = 90;
+
 function createFreshCityState() {
   return {
-    ArcBonus: 90,
+    ArcBonus: DEFAULT_ARC_BONUS,
     ArcBonusGold: 0,
     ResearchGoldBonus: 0,
     ChatBonus: 0,
@@ -471,6 +473,7 @@ module.exports = {
   // City
   City,
   createFreshCityState,
+  DEFAULT_ARC_BONUS,
   getCityState,
   resetCityState,
   // Bonus

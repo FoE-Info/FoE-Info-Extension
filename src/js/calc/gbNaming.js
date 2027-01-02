@@ -5,13 +5,6 @@
  * Decoupled from helper.js and StartupService.js.
  */
 
-let stateModule = {};
-if (typeof __webpack_require__ !== 'undefined') {
-  try {
-    stateModule = require('../vars/state.mjs');
-  } catch {}
-}
-
 let logger = null;
 try {
   const { createLogger } = require('../utils/logger.js');
@@ -191,7 +184,7 @@ function fGBname(
     '',
   );
 
-  const defs = customCityEntityDefs || stateModule.CityEntityDefs || {};
+  const defs = customCityEntityDefs || {};
   // The store is used only for `reportEntityLookup`, which writes to
   // MetadataStore's `_reportedEntityMisses` — a write-only Set with no reader
   // in src/ (entityResolver.js:111). fn/helper.js exercises the same path. So a

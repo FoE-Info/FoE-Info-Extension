@@ -57,8 +57,11 @@ const yieldToMain = opt(
   async () => {},
 );
 
-const { blueGalaxyState } = require('../state/CityDomainState.js');
-const { City } = require('../state/CityDomainState.js');
+const {
+  blueGalaxyState,
+  City,
+  DEFAULT_ARC_BONUS,
+} = require('../state/CityDomainState.js');
 const { metadataStore } = require('../state/MetadataStore.js');
 const {
   onWorldChange,
@@ -76,10 +79,47 @@ const serviceDom = {
   applyStartupLocale: () => undefined,
 };
 
+let resolveToolOptions = null;
+
 function configurePresentation(callbacks = {}) {
   for (const key of Object.keys(serviceDom)) {
     if (typeof callbacks[key] === 'function') serviceDom[key] = callbacks[key];
   }
+  if (typeof callbacks.getToolOptions === 'function') {
+    resolveToolOptions = callbacks.getToolOptions;
+  }
+}
+
+function normalizeArcBonusDefault(value) {
+  if (value === undefined || value === null || typeof value === 'boolean')
+    return null;
+  let numeric = value;
+  if (
+    typeof value === 'object' &&
+    value.isBigNumber === true &&
+    typeof value.toNumber === 'function'
+  ) {
+    numeric = value.toNumber();
+  }
+  if (typeof numeric !== 'number' && typeof numeric !== 'string') return null;
+  if (typeof numeric === 'string' && numeric.trim() === '') return null;
+  const parsed = Number(numeric);
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return parsed;
+}
+
+function resolveArcBonusDefault(options = {}) {
+  const injectedBag =
+    options.toolOptions !== undefined ? options.toolOptions
+    : typeof options.getToolOptions === 'function' ? options.getToolOptions()
+    : typeof resolveToolOptions === 'function' ? resolveToolOptions()
+    : null;
+  const candidates = [options.arcBonusDefault, injectedBag?.arcBonus];
+  for (const candidate of candidates) {
+    const normalized = normalizeArcBonusDefault(candidate);
+    if (normalized !== null) return normalized;
+  }
+  return DEFAULT_ARC_BONUS;
 }
 
 let showOptions = {};
@@ -207,7 +247,8 @@ function resetCityStartupState(City, options = {}) {
   City.gbAttack = City.gbDefense = City.gbCityAttack = City.gbCityDefense = 0;
   City.Coins = City.Supplies = City.CoinBoost = City.SupplyBoost = 0;
   City.Attack = City.Defense = City.CityAttack = City.CityDefense = 0;
-  City.ArcBonus = City.ArcBonusGold = City.ChatBonus = 0;
+  City.ArcBonus = resolveArcBonusDefault(options);
+  City.ArcBonusGold = City.ChatBonus = 0;
   City.AOCriticalStrike = City.CCCriticalStrike = City.CriticalStrike = 0;
   City.PassiveBonuses = {};
 
@@ -1151,6 +1192,8 @@ module.exports = {
   // State Initializer
   initStartupUser,
   resetCityStartupState,
+  resolveArcBonusDefault,
+  normalizeArcBonusDefault,
   initializeStartupSession,
   createTimingTracker,
   createStartupContext,

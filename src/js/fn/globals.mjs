@@ -37,6 +37,10 @@ export function setToolOptions(value) {
   }
 }
 
+export function getToolOptions() {
+  return toolOptions;
+}
+
 function saveSize(key, height) {
   const min = toolOptions?.minSize ?? 50;
   if (height > min) {
