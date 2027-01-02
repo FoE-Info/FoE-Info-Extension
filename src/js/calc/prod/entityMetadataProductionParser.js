@@ -22,6 +22,30 @@ const {
 
 const logger = createLogger('entityMetaProdParser');
 
+function resolveProductionOption(prodComp, entity) {
+  const options = prodComp?.options;
+  if (!Array.isArray(options) || options.length === 0) return null;
+  if (options.length === 1) return options[0];
+
+  const stateClass = entity?.state?.__class__;
+  const hasActiveProduction =
+    stateClass === 'ProducingState' ||
+    stateClass === 'ProductionFinishedState' ||
+    Boolean(entity?.state?.current_product) ||
+    Boolean(entity?.state?.productionOption);
+  if (!hasActiveProduction) return null;
+
+  const activeTime =
+    entity?.state?.current_product?.production_time ??
+    entity?.state?.productionOption?.time ??
+    null;
+  if (activeTime != null) {
+    const matched = options.find((opt) => opt?.time === activeTime);
+    if (matched) return matched;
+  }
+  return options[0];
+}
+
 function parseEntityMetadataProduction({
   entity,
   meta,
@@ -35,6 +59,11 @@ function parseEntityMetadataProduction({
   rMap,
 }) {
   if (!meta) return;
+
+  const stateClass = entity?.state?.__class__;
+  if (stateClass === 'IdleState' || stateClass === 'UnconnectedState') {
+    return;
+  }
 
   const eraComp =
     meta.components?.[bEra] ||
@@ -51,8 +80,9 @@ function parseEntityMetadataProduction({
     Array.isArray(prodComp.options) &&
     prodComp.options.length > 0
   ) {
-    const pList =
-      prodComp.options[0].products || prodComp.options[0].array || [];
+    const activeOption = resolveProductionOption(prodComp, entity);
+    if (!activeOption) return;
+    const pList = activeOption.products || activeOption.array || [];
     for (const p of pList) {
       if (!p || (p.onlyWhenMotivated === true && !effectiveAided)) continue;
 

@@ -1,5 +1,26 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Exclude idle/unconnected production buildings from Daily Production & Unaided warnings
+
+Live city inspection confirmed that `12` idle `Neo Checkmate Square - Lv. 2`
+(`W_MultiAge_GR25A2`, 6 manual production options `300s..86400s`,
+`state.__class__ === "IdleState"`, `current_product: null`) were being counted
+at their 5-minute option (`660` supplies × 12 = `7,920` base / `12,672` boosted)
+and flagged as Unaided even though idle production buildings produce nothing
+and cannot be aided:
+
+- **Production parser (`src/js/calc/prod/entityMetadataProductionParser.js`):**
+  Skip entities in `IdleState` or `UnconnectedState` (applies to coins,
+  supplies, and all other production outputs). For multi-option buildings
+  (`options.length > 1`), require an active production and match the selected
+  option by `production_time` instead of always taking `options[0]`.
+- **Motivation eligibility (`src/js/calc/entities/entityMotivation.js`):**
+  Return `false` for `UnconnectedState` and for non-polishable buildings in
+  `IdleState`.
+- **Regression tests:** Added coverage in
+  `tests/calc/daily-production-aid.test.mjs` and
+  `tests/calc/entity-motivation.test.mjs`.
+
 ## 2027-01-02 · Filter Special Goods and GE Trophies using live `ResourceDefs` abilities; recognize `NoAge`
 
 Passive inspection of live `ResourceService.getResourceDefinitions` (`342`

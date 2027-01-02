@@ -83,6 +83,63 @@ test('entityMotivation suite', async (t) => {
       ),
       false,
     );
+
+    // Idle motivatable buildings cannot be motivated until production starts
+    assert.equal(
+      isEntityMotivatable(
+        {
+          cityentity_id: 'W_MultiAge_GR25A2',
+          state: { __class__: 'IdleState' },
+        },
+        {
+          __class__: 'GenericCityEntity',
+          components: {
+            AllAge: {
+              socialInteraction: { interactionType: 'motivate' },
+            },
+          },
+        },
+      ),
+      false,
+    );
+    assert.equal(
+      isEntityMotivatable(
+        {
+          cityentity_id: 'W_MultiAge_GR25A2',
+          state: { __class__: 'ProducingState' },
+        },
+        {
+          __class__: 'GenericCityEntity',
+          components: {
+            AllAge: {
+              socialInteraction: { interactionType: 'motivate' },
+            },
+          },
+        },
+      ),
+      true,
+    );
+    // Unconnected buildings cannot be aided; polishable idle buildings still can
+    assert.equal(
+      isEntityMotivatable(
+        {
+          cityentity_id: 'R_MultiAge_Event1',
+          state: { __class__: 'UnconnectedState' },
+        },
+        {
+          __class__: 'GenericCityEntity',
+          components: { AllAge: { socialInteraction: {} } },
+        },
+      ),
+      false,
+    );
+    assert.equal(
+      isEntityMotivatable(
+        { cityentity_id: 'd1', state: { __class__: 'IdleState' } },
+        { abilities: [{ __class__: 'PolishableAbility' }] },
+      ),
+      true,
+    );
   });
 
   await t.test('isEntityAided detects motivation and polishing states', () => {

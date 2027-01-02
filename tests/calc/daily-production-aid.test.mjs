@@ -241,6 +241,151 @@ test('DailyProductionAidCalculator - calculateDailyProductionAid when buildings 
   assert.equal(result.unaided.units[0].diff, 40);
 });
 
+test('DailyProductionAidCalculator - ignores idle multi-option production buildings and uses active option when producing', () => {
+  const metaCheckmate = {
+    __class__: 'GenericCityEntity',
+    name: 'Neo Checkmate Square - Lv. 2',
+    components: {
+      AllAge: {
+        socialInteraction: { interactionType: 'motivate' },
+      },
+      FutureEra: {
+        production: {
+          options: [
+            {
+              time: 300,
+              products: [
+                {
+                  type: 'resources',
+                  playerResources: { resources: { supplies: 660 } },
+                },
+              ],
+            },
+            {
+              time: 28800,
+              products: [
+                {
+                  type: 'resources',
+                  playerResources: { resources: { supplies: 9840 } },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  };
+
+  const metaCoinProd = {
+    __class__: 'GenericCityEntity',
+    name: 'Multi Coin Workshop',
+    components: {
+      AllAge: {
+        socialInteraction: { interactionType: 'motivate' },
+      },
+      FutureEra: {
+        production: {
+          options: [
+            {
+              time: 300,
+              products: [
+                {
+                  type: 'resources',
+                  playerResources: { resources: { money: 500 } },
+                },
+              ],
+            },
+            {
+              time: 86400,
+              products: [
+                {
+                  type: 'resources',
+                  playerResources: { resources: { money: 12000 } },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  };
+
+  // Idle multi-option buildings (both supplies and coins) must NOT count or flag unaided
+  const idleResult = calculateDailyProductionAid({
+    entities: [
+      {
+        id: 1,
+        cityentity_id: 'W_MultiAge_GR25A2',
+        state: { __class__: 'IdleState' },
+      },
+      {
+        id: 2,
+        cityentity_id: 'W_MultiAge_CoinShop',
+        state: { __class__: 'IdleState' },
+      },
+      {
+        id: 3,
+        cityentity_id: 'W_MultiAge_GR25A2',
+        state: { __class__: 'UnconnectedState' },
+      },
+    ],
+    CityEntityDefs: {
+      W_MultiAge_GR25A2: metaCheckmate,
+      W_MultiAge_CoinShop: metaCoinProd,
+    },
+    playerEra: 'FutureEra',
+    boosts: { supplies: 60, coins: 260 },
+  });
+
+  assert.equal(idleResult.max.baseSupplies.toNumber(), 0);
+  assert.equal(idleResult.max.baseCoins.toNumber(), 0);
+  assert.equal(idleResult.unaided.supplies.length, 0);
+  assert.equal(idleResult.unaided.coins.length, 0);
+  assert.equal(idleResult.unaidedBuildings.length, 0);
+
+  // Actively producing multi-option buildings use the selected option duration and flag when unaided
+  const activeResult = calculateDailyProductionAid({
+    entities: [
+      {
+        id: 10,
+        cityentity_id: 'W_MultiAge_GR25A2',
+        state: {
+          __class__: 'ProducingState',
+          is_motivated: false,
+          current_product: { production_time: 28800 },
+        },
+      },
+      {
+        id: 11,
+        cityentity_id: 'W_MultiAge_CoinShop',
+        state: {
+          __class__: 'ProductionFinishedState',
+          is_motivated: false,
+          current_product: { production_time: 86400 },
+        },
+      },
+    ],
+    CityEntityDefs: {
+      W_MultiAge_GR25A2: metaCheckmate,
+      W_MultiAge_CoinShop: metaCoinProd,
+    },
+    playerEra: 'FutureEra',
+    boosts: { supplies: 0, coins: 0 },
+  });
+
+  // Base 9,840 supplies -> doubled to 19,680 when aided -> diff 9,840
+  assert.equal(activeResult.current.baseSupplies.toNumber(), 9840);
+  assert.equal(activeResult.max.baseSupplies.toNumber(), 19680);
+  assert.equal(activeResult.unaided.supplies.length, 1);
+  assert.equal(activeResult.unaided.supplies[0].diff, 9840);
+
+  // Base 12,000 coins -> doubled to 24,000 when aided -> diff 12,000
+  assert.equal(activeResult.current.baseCoins.toNumber(), 12000);
+  assert.equal(activeResult.max.baseCoins.toNumber(), 24000);
+  assert.equal(activeResult.unaided.coins.length, 1);
+  assert.equal(activeResult.unaided.coins[0].diff, 12000);
+});
+
 test('UI - buildUnaidedIndicatorHTML renders warning popover when unaided buildings exist', () => {
   const aidStats = {
     current: { fp: new BigNumber(3000), units: new BigNumber(20) },

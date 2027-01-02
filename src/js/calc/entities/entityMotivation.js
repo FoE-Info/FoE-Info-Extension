@@ -23,15 +23,27 @@ function isEntityMotivatable(entity, meta) {
   ) {
     return false;
   }
+  const stateClass = entity?.state?.__class__;
+  if (stateClass === 'UnconnectedState') {
+    return false;
+  }
+  const isIdle = stateClass === 'IdleState';
   if (meta.__class__ === 'GenericCityEntity') {
-    if (meta.components?.AllAge?.socialInteraction !== undefined) return true;
+    const social = meta.components?.AllAge?.socialInteraction;
+    if (social !== undefined) {
+      if (isIdle && social?.interactionType !== 'polish') return false;
+      return true;
+    }
   }
   if (Array.isArray(meta.abilities)) {
     for (const a of meta.abilities) {
+      if (!a) continue;
+      if (a.__class__ === 'PolishableAbility') {
+        return true;
+      }
       if (
-        a &&
+        !isIdle &&
         (a.__class__ === 'MotivatableAbility' ||
-          a.__class__ === 'PolishableAbility' ||
           a.__class__ === 'RandomUnitOfAgeWhenMotivatedAbility')
       ) {
         return true;
