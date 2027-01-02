@@ -121,7 +121,7 @@ function parseEntityMetadataProduction({
         );
       } else if (p.type === 'random') {
         for (const randP of p.products || []) {
-          const chanceBn = toBigNumber(randP.dropChance || 1);
+          const chanceBn = toBigNumber(randP.dropChance ?? 1);
           const prod = randP.product || randP;
           if (prod?.type === 'genericReward') {
             applyGenericRewardToResult(

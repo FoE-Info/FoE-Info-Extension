@@ -155,7 +155,7 @@ function extractEntityProduction(
         } else if (p.type === 'random') {
           for (const randP of p.products || []) {
             const prod = randP.product;
-            const chanceBn = toBigNumber(randP.dropChance || 1);
+            const chanceBn = toBigNumber(randP.dropChance ?? 1);
             const rw = (v) =>
               toBigNumber(v)
                 .multipliedBy(chanceBn)

@@ -155,7 +155,7 @@ function processCityMapEntities(mapEntities, options = {}) {
             } else if (product.type === 'random') {
               const randProducts = product.products || [];
               randProducts.forEach((rp) => {
-                const dropChance = rp.dropChance || 1;
+                const dropChance = rp.dropChance ?? 1;
                 const inner = rp.product || rp;
                 if (inner.type === 'unit') {
                   City.TrazUnits = addResourceTotal(

@@ -100,9 +100,19 @@ For an authorized [passive investigation](browser-debugging.md):
 
 ## Investigations worth continuing
 
-1. **Explicit zero probability · impact open (T302).** Three production
-   paths use `dropChance || 1`. Compare zero, omitted and fractional values
-   before and after compaction and check historical option shapes.
+1. **Explicit zero probability · fixed, live occurrence open (T302).**
+   Across historical metadata-store building files, 15,903 random product
+   entries under component production options had wrapped products and
+   chances strictly between zero and one. These included 8,699 generic
+   rewards, 7,066 resources and 138 guild resources. Counts include repeated
+   options across eras. No zero or omitted chance appeared in this sample.
+   [Regression tests](../tests/calc/random-production-chance.test.mjs) use
+   synthetic resource and unit reward variants of those wrappers. Before
+   the fix, map unit totals and both production calculators counted all
+   eight units or Forge Points at zero chance, even after compaction.
+   All three now preserve zero and default only null or missing chances to
+   one. The missing-value default preserves existing behavior. Confirm its
+   meaning if such an option appears during passive client observation.
 2. **Metadata and storage lifecycle (T201–204).** Exercise expired and
    incompatible entries through both initial hydration and storage changes.
    Check readiness separately from recognition of the storage key. After a

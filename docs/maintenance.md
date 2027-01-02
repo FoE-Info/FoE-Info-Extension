@@ -1,5 +1,15 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Random production probability
+
+Reproduced and fixed the [zero-chance discrepancy](historical-research.md)
+in map units, city statistics and production parsing. Both synthetic zero
+cases failed before the fix. Fractional and omitted chances passed with
+raw and compacted metadata. All 210 calculator tests passed afterward,
+along with changed-file ESLint and contract checks. Historical building
+metadata contained no zero in the sampled options. Live impact remains
+unknown. No new client capture was taken.
+
 ## 2027-01-02 · Historical knowledge recovery
 
 [Historical research](historical-research.md) reconciles the older devbuild
