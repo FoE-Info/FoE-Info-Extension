@@ -1,5 +1,56 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Unified rewards intake, quest collect ledger, Blue Galaxy pickups, and loot-log lifecycle
+
+Ported and reconciled the Rewards Pipeline & Loot Log feature set from the
+historical devbuild onto `development` while preserving `development`'s
+`ResearchService`, retired `FriendsTavernService`, `BattlefieldService`
+optimistic army-loss tracking, `ChatService`/`SocketAuthenticationService`
+ignore rules, Copper/Gold GB settings, and metadata/world-reset lifecycle:
+
+- **Unified reward intake & normalization (`src/js/msg/rewardPayloads.js`,
+  `src/js/msg/rewardIntake.js`, `src/js/msg/RewardService.js`,
+  `src/js/msg/HiddenRewardService.js`, `src/js/msg/registerServices.js`,
+  `src/js/protocol/rpcRouter.js`, `scripts/rpc-contract.config.json`):**
+  - Shared `normalizeRewardEnvelope`, `resolveRoute`, `resolveDefaultSource`,
+    `gainsFromEnvelope` (store purchase gains), and `isDomainStateEcho`
+    filtering across `RewardService.collectReward`, `collectRewardSet`,
+    `HiddenRewardService.collectReward`, and class-level fallbacks.
+  - Admitted `PVPArenaService` and `ResourceShopService` (removed from
+    `IGNORED_RPC_CLASSES` / `ignoredCaptures`), retained prior incidents on
+    unrecognizable `HiddenRewardService.getOverview` payloads, and added
+    ungated mismatch warnings when QI-marked loot arrives on a non-QI class.
+- **Quest collect-time ledger (`src/js/msg/QuestService.js`,
+  `src/js/msg/RewardService.js`):**
+  - Counts quest rewards only from collect actions (`advanceQuest` claim
+    settle across the full request batch + grant-envelope handoff via
+    `countGrantEnvelope`), deduped through one per-quest slot ledger so
+    uncollected ready/closed rows never pre-count.
+- **Blue Galaxy & QI city production pickups (`src/js/msg/CityProductionService.js`,
+  `src/js/ui/rewardCategories.js`, `src/js/ui/RewardRenderer.mjs`,
+  `src/i18n/*.json`):**
+  - Routed QI production to `cityProductionQI`, GenericReward product entries,
+    and `double_collection` bonus copies to `cityProductionGalaxy` ("Blue
+    Galaxy (x2)"). Added 16 `reward_source_*` keys in full parity across all
+    7 locales (`353` keys each).
+- **Session reset, content-sized loot log, and QI mount visibility
+  (`src/js/state/RewardState.js`, `src/js/state/GreatBuildingDomainState.js`,
+  `src/js/state/state.mjs`, `src/js/ui/RewardRenderer.mjs`,
+  `src/js/ui/panelResize.js`, `src/js/ui/panelResizeRegistry.js`,
+  `src/js/ui/cardVisibilityConfig.js`, `src/js/ui/serviceDomBridge.js`,
+  `src/js/msg/StartupService.js`, `src/js/ui/networkBridge.js`,
+  `src/css/custom.scss`):**
+  - Identity-aware session reset on login and world switch (`resetRewardsSession`)
+    preserving `#cityrewards` nested inside `#rewards`, content-hugging
+    auto-size capped at `min(380px, 60vh)`, and `#cityrewards` visibility in
+    `QI`. Re-baselined `app.js` in `scripts/quality/bundle-budget.mjs` to
+    measured `754,918 B` (`737.2 KB`).
+  - Added regression suites `tests/msg/reward-intake.test.mjs` (anonymized
+    payloads), `tests/msg/hidden-reward-collect.test.mjs`,
+    `tests/msg/quest-collect-intake.test.mjs`,
+    `tests/msg/blue-galaxy-pickup-intake.test.mjs`, and
+    `tests/ui/rewards-session-reset.test.mjs`.
+
 ## 2027-01-02 · Port production/era calculation fixes and panel/manifest fixes
 
 Ported and reconciled two groups of verified fixes from the historical devbuild

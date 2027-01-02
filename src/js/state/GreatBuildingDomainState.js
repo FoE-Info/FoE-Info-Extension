@@ -117,6 +117,15 @@ class GbDonationState {
   getReward() {
     return this.reward;
   }
+
+  /**
+   * Empties the reward slot for a session reset. Deliberately silent (no
+   * notify): subscribers treat a null reward as "nothing to render", and the
+   * rewards-panel reset clears the rendered DOM directly.
+   */
+  clear() {
+    this.reward = null;
+  }
 }
 
 class InvestedState {

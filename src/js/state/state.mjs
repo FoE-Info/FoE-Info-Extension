@@ -161,6 +161,10 @@ export function clearRewardsState() {
   for (const k of Object.keys(rewardsOtherPlayer)) delete rewardsOtherPlayer[k];
   rewardsArmy.length = 0;
   for (const k of Object.keys(rewardsCity)) delete rewardsCity[k];
+  // The hidden-reward (incident) list is session-scoped: HiddenRewardService
+  // replaces it wholesale on each getOverview, so dropping it here only
+  // removes the previous session's orphans until the next overview arrives.
+  hiddenRewards.length = 0;
 }
 
 // Centralized Guild Battleground Shared State

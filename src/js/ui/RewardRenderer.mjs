@@ -2,8 +2,11 @@
 import * as collapse from '../fn/collapse.mjs';
 import { setRewardSize, toolOptions } from '../fn/globals.mjs';
 import * as helper from '../fn/helper.mjs';
+import { gbDonationState } from '../state/GreatBuildingDomainState.js';
+import { rewardState } from '../state/RewardState.js';
 import {
   cityrewards,
+  clearRewardsState,
   rewardsArmy,
   rewardsBySource,
   rewardsCity,
@@ -24,8 +27,27 @@ import {
 
 const logger = createLogger('RewardRenderer');
 const MIN_REWARD_SIZE = 50;
+const REWARD_AUTO_MAX_PX = 380;
+const REWARD_AUTO_MAX_VH = 0.6;
 
 let rewardResizeBinding = null;
+
+/**
+ * Ceiling for content-hugging ('auto') mode: the loot log grows with its
+ * sections but never dominates the DevTools panel. Beyond the cap the inner
+ * viewport scrolls. Exported so tests and styles pin the same contract.
+ */
+export function autoRewardSizeCap() {
+  const viewportHeight =
+    typeof window !== 'undefined' && Number.isFinite(window.innerHeight) ?
+      window.innerHeight
+    : 0;
+  const viewportCap =
+    viewportHeight > 0 ?
+      Math.round(viewportHeight * REWARD_AUTO_MAX_VH)
+    : REWARD_AUTO_MAX_PX;
+  return Math.max(MIN_REWARD_SIZE, Math.min(REWARD_AUTO_MAX_PX, viewportCap));
+}
 
 function savedRewardSize() {
   const size = Number(toolOptions.rewardSize);
@@ -86,9 +108,15 @@ export function rewardObserve() {
   rewardResizeBinding?.disconnect();
   const element = document.getElementById('rewardsText');
   const size = savedRewardSize();
+  // Single owner of #rewardsText: the renderer binding alone.
+  // `panelResizeRegistry` deliberately skips this id. Saved fixed sizes lock
+  // the height; without one the panel hugs content up to the cap and grows
+  // as later reward sections arrive.
   rewardResizeBinding = bindResizableCollapse({
     element,
     initialSize: size ?? measureRewardContentHeight(element),
+    autoSize: size === null,
+    maxSize: size === null ? autoRewardSizeCap() : undefined,
     onResize: setRewardSize,
   });
 }
@@ -97,6 +125,13 @@ const sourceLabels = {
   greatBuilding: 'Great Buildings',
   battleground: 'Guild Battlegrounds',
   expedition: 'Guild Expedition',
+  qi: 'Quantum Incursions',
+  eventPass: 'Event Pass',
+  inventory: 'Inventory',
+  castleSystem: 'Castle Daily Reward',
+  outpost: 'Outposts',
+  resourceShop: 'Resource Shop',
+  timedReward: 'Timed Rewards',
   pvpArena: 'PvP Arena',
   antiquesShop: 'Antiques Dealer Purchases',
   antiquesSales: 'Antiques Dealer Sales',
@@ -105,6 +140,15 @@ const sourceLabels = {
   quest: 'Quests',
   cityProductionCity: 'City Production',
   cityProductionArmy: 'Army Production',
+  cityProductionQI: 'Quantum Incursions City Production',
+  cityProductionGalaxy: 'Blue Galaxy (x2)',
+  incident: 'Incidents',
+  shards: 'Island Shards',
+  calendar: 'Reward Calendar',
+  event: 'Event Rewards',
+  tavern: 'Tavern',
+  plunder: 'Plunder',
+  aid: 'Aid Collection',
 };
 
 function buildRewardsText() {
@@ -121,14 +165,46 @@ function buildRewardsText() {
     .join('');
 }
 
+function resolveRewardsContainer() {
+  if (typeof document === 'undefined') return cityrewards || null;
+  return (
+    document.getElementById('cityrewards') ||
+    document.getElementById('rewards') ||
+    cityrewards ||
+    null
+  );
+}
+
+/**
+ * #cityrewards is mounted INSIDE #rewards (PANEL_PARENT), so both ids can
+ * legitimately report the same card text — but a full card must never also
+ * sit as a direct child of the wrapper. Keep every ancestor path to `primary`,
+ * drop other direct wrapper children, and fully clear an independent secondary
+ * mount.
+ */
+function pruneStrayRewardsMounts(primary) {
+  if (!primary || typeof document === 'undefined') return;
+  const wrapper = document.getElementById('rewards');
+  if (wrapper && wrapper !== primary) {
+    if (typeof wrapper.contains === 'function' && wrapper.contains(primary)) {
+      for (const child of [...(wrapper.children || [])]) {
+        if (child === primary) continue;
+        if (typeof child.contains === 'function' && child.contains(primary))
+          continue;
+        child.remove?.();
+      }
+    } else {
+      wrapper.innerHTML = '';
+    }
+  }
+  if (cityrewards && cityrewards !== primary) cityrewards.innerHTML = '';
+}
+
 function renderRewards() {
-  const container =
-    (typeof document !== 'undefined' ?
-      document.getElementById('cityrewards') ||
-      document.getElementById('rewards')
-    : null) || cityrewards;
+  const container = resolveRewardsContainer();
 
   if (!container) return;
+  pruneStrayRewardsMounts(container);
 
   const text = buildRewardsText();
   const size = savedRewardSize();
@@ -139,7 +215,7 @@ function renderRewards() {
 	${element.close()}
 	<div id="rewardsText" ${sizeStyle} class="overflow resize collapse ${
     collapse.collapseRewards ? '' : 'show'
-  }"><div class="overflow-y">${text}</div></div>`;
+  }${size === null ? ' foe-auto-size' : ''}"><div class="overflow-y">${text}</div></div>`;
   rewardObserve();
   if (getCurrentView()) applyCardVisibility();
   const labelEl = document.getElementById('rewardsTextLabel');
@@ -235,4 +311,21 @@ export function showReward(source, payload) {
 
   logger.debug('reward routed', source, '->', bucketKey, name, qty);
   renderRewards();
+}
+
+/**
+ * Single rewards-session reset entrypoint.
+ *
+ * Empties the shared state buckets + rewardsBySource (via clearRewardsState),
+ * the RewardState and gbDonationState producer slots, and the mounted rewards
+ * DOM while preserving #cityrewards nested inside #rewards.
+ */
+export function resetRewardsSession() {
+  clearRewardsState();
+  rewardState.clear();
+  gbDonationState.clear();
+  const primary = resolveRewardsContainer();
+  if (primary) primary.innerHTML = '';
+  pruneStrayRewardsMounts(primary);
+  logger.debug('rewards session reset');
 }

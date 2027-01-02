@@ -53,6 +53,15 @@ class RewardState {
   getReward() {
     return this.reward;
   }
+
+  /**
+   * Empties the slot for a session reset. Does not notify: subscribers
+   * re-read `getReward()` and treat null as "nothing to render", so a
+   * notification would only churn the panel the reset is clearing anyway.
+   */
+  clear() {
+    this.reward = null;
+  }
 }
 
 const rewardState = new RewardState();

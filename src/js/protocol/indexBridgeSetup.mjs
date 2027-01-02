@@ -16,6 +16,7 @@ import raidsPresentation from '../msg/GuildRaidsService.js';
 import inventoryPresentation from '../msg/InventoryService.js';
 import { registerAllServices } from '../msg/registerServices.js';
 import resourcePresentation from '../msg/ResourceService.js';
+import rewardPresentation from '../msg/RewardService.js';
 import startupPresentation from '../msg/StartupService.js';
 import element from '../ui/AddElement.js';
 import {
@@ -69,6 +70,7 @@ export function setupIndexBridge(dispatcher, options = {}) {
     donationPresentation,
     inventoryPresentation,
     resourcePresentation,
+    rewardPresentation,
     gbPresentation,
     gbgPresentation,
     cityPresentation,

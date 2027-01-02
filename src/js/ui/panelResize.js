@@ -21,15 +21,23 @@ function bindResizableCollapse({
   element,
   initialSize = 185,
   minSize = 50,
+  maxSize,
+  autoSize = false,
   onResize,
   ResizeObserverClass,
 } = {}) {
   if (!element) return null;
 
+  const hasCap = typeof maxSize === 'number' && maxSize >= minSize;
   let currentSize =
     typeof initialSize === 'number' && initialSize >= minSize ?
       Math.round(initialSize)
     : minSize;
+  if (hasCap && currentSize > maxSize) currentSize = Math.round(maxSize);
+  // Content-hugging mode follows genuine content growth up to the cap and
+  // only hands height control to the user once they drag/keyboard-resize
+  // (which persists a fixed size through onResize).
+  let hugsContent = autoSize === true && hasCap;
   let isTransitioning = false;
   let transitionTimer = null;
 
@@ -97,6 +105,21 @@ function bindResizableCollapse({
         }
         for (const entry of entries) {
           const height = entry.contentRect?.height;
+          if (hugsContent) {
+            // Content-sized mode: follow real content growth/shrink within
+            // the cap rather than pinning a stale height. A constrained box
+            // reports full content height through scrollHeight.
+            const natural = Math.max(
+              Number(element.scrollHeight) || 0,
+              typeof height === 'number' ? height : 0,
+            );
+            const hugged = Math.min(Math.max(natural, minSize), maxSize);
+            if (Math.abs(hugged - currentSize) >= 2) {
+              currentSize = Math.round(hugged);
+              element.style.height = `${currentSize}px`;
+            }
+            continue;
+          }
           if (typeof height === 'number' && height >= minSize) {
             const rounded = Math.round(height);
             if (Math.abs(rounded - currentSize) >= 2) {
@@ -120,6 +143,10 @@ function bindResizableCollapse({
       const size = Math.round(height);
       if (size === currentSize) return;
       currentSize = size;
+      // A deliberate resize opts the panel out of content-hugging: from now
+      // on the observer behaves as the classic fixed-size lock until the next
+      // bind (renderers re-resolve the saved mode each render).
+      hugsContent = false;
       element.style.height = `${size}px`;
       onResize?.(size);
     },

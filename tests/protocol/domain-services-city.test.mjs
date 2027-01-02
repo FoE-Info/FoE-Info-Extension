@@ -133,6 +133,17 @@ test('Domain Services Protocol & Parsing - City Suite', async (t) => {
       service.register(dispatcher);
       const dispatchRes = await dispatcher.dispatchBatch([msg]);
       assert.equal(dispatchRes.succeeded, 1);
+
+      // Unrecognizable overview payloads retain existing incidents; explicit empty lists clear.
+      const prevCount = service.getIncidents().length;
+      const retained = service.getOverview({ responseData: { ok: true } });
+      assert.equal(retained.retained, true);
+      assert.equal(service.getIncidents().length, prevCount);
+      assert.equal(service.getOverview({ responseData: [] }).total, 0);
+      assert.equal(
+        service.getOverview({ responseData: { hiddenRewards: [] } }).total,
+        0,
+      );
     },
   );
 

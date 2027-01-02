@@ -67,11 +67,16 @@ const CONTEXT_ALLOWED_PANELS = Object.freeze({
     'geInternationalSection',
     'geContributionSection',
   ]),
+  // 'rewards' and 'cityrewards' are one loot log: the renderer mounts the card
+  // in #cityrewards (nested inside #rewards), so listing only the wrapper
+  // would leave a QI-settlement collect invisible until the player returns to
+  // the city. Both mounts are listed, exactly as OWN_CITY/GBG/GE do.
   QI: Object.freeze([
     'header',
     'citystats',
     'army',
     'rewards',
+    'cityrewards',
     'quantumContributions',
     'quantumLeaderboard',
   ]),

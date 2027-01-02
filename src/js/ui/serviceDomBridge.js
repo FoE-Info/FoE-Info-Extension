@@ -318,6 +318,25 @@ function applyStartupLocale(locale) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 11. Rewards session reset (StartupService initializeStartupSession)
+// ---------------------------------------------------------------------------
+
+/**
+ * Empties the session loot log through the reward panel's single reset
+ * entrypoint (state buckets, producer slots, and the mounted
+ * #cityrewards/#rewards DOM). Resolved lazily so headless service loading
+ * never pulls the renderer graph in at import time.
+ */
+function resetRewardsPanel() {
+  try {
+    const { resetRewardsSession } = require('./RewardRenderer.mjs');
+    if (typeof resetRewardsSession === 'function') resetRewardsSession();
+  } catch (err) {
+    logger.debug('rewards session reset unavailable', err?.message);
+  }
+}
+
 module.exports = {
   refreshFpPopover,
   applyStartupLocale,
@@ -331,5 +350,6 @@ module.exports = {
   showGuildOverview,
   updateAvailableFpDisplay,
   renderGbgTargetMessage,
+  resetRewardsPanel,
 };
 module.exports.default = module.exports;

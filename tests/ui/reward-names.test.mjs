@@ -119,6 +119,36 @@ test('reward income omits building activation state', () => {
   );
 });
 
+test('auto mode renders the content-hugging modifier and routes QI loot', async () => {
+  const { showReward } = await import('../../src/js/ui/RewardRenderer.mjs');
+  const { clearRewardsState } = await import('../../src/js/state/state.mjs');
+  const { toolOptions } = await import('../../src/js/fn/globals.mjs');
+  const previousMode = toolOptions.rewardSizeMode;
+  const previousSize = toolOptions.rewardSize;
+  const previousDocument = globalThis.document;
+  const container = { innerHTML: '', querySelectorAll: () => [] };
+  globalThis.document = {
+    getElementById: (id) => (id === 'cityrewards' ? container : null),
+  };
+  toolOptions.rewardSizeMode = 'auto';
+  try {
+    clearRewardsState();
+    showReward('qi', {
+      type: 'resource',
+      subType: 'guild_raids_money',
+      amount: 28000,
+    });
+    assert.match(container.innerHTML, /foe-auto-size/);
+    assert.doesNotMatch(container.innerHTML, /style="height: \d+px"/);
+    assert.match(container.innerHTML, /reward_source_qi/);
+  } finally {
+    globalThis.document = previousDocument;
+    toolOptions.rewardSize = previousSize;
+    toolOptions.rewardSizeMode = previousMode;
+    clearRewardsState();
+  }
+});
+
 test('identical rewards from GE and PvP retain separate source totals', async () => {
   const { showReward } = await import('../../src/js/ui/RewardRenderer.mjs');
   const { rewardsBySource, clearRewardsState } =

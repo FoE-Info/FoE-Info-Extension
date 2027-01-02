@@ -12,6 +12,7 @@ test('Service Registry - registers all modern domain services onto MessageDispat
 
   const expectedHandlers = [
     'HiddenRewardService.getOverview',
+    'HiddenRewardService.collectReward',
     'CastleSystemService.getOverview',
     'CastleSystemService.getCastleSystemPlayer',
     'BoostService.getAllBoosts',
@@ -24,7 +25,10 @@ test('Service Registry - registers all modern domain services onto MessageDispat
     'AutoAidService.getStates',
     'ClanService.getTreasuryLogs',
     'ResourceService.getTreasuryBag',
+    'RewardService.collectReward',
+    'RewardService.collectRewardSet',
     'QuestService.getUpdates',
+    'QuestService.advanceQuest',
     'QuestService.getQuestPeriods',
     'QuestService.getQuestCategoryTimes',
     'ItemExchangeService.getConfig',

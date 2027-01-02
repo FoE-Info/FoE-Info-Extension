@@ -5,18 +5,28 @@ import battleground from '../../src/js/msg/GuildBattlegroundService.js';
 import expedition from '../../src/js/msg/GuildExpeditionService.js';
 import raids from '../../src/js/msg/GuildRaidsService.js';
 import inventory from '../../src/js/msg/InventoryService.js';
+import reward from '../../src/js/msg/RewardService.js';
 import startup from '../../src/js/msg/StartupService.js';
-import { setCurrentView } from '../../src/js/ui/cardVisibility.js';
+import {
+  getCurrentView,
+  setCurrentView,
+} from '../../src/js/ui/cardVisibility.js';
 import { renderTargetMessage } from '../../src/js/ui/renderGbgTargets.js';
 import serviceDom from '../../src/js/ui/serviceDomBridge.js';
 
-const callbacks = { ...serviceDom, setCurrentView, renderTargetMessage };
+const callbacks = {
+  ...serviceDom,
+  getCurrentView,
+  setCurrentView,
+  renderTargetMessage,
+};
 for (const service of [
   city,
   raids,
   expedition,
   conversation,
   inventory,
+  reward,
   startup,
   battleground,
 ]) {

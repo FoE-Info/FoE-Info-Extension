@@ -397,6 +397,16 @@ describe('6-Context Panel Visibility Engine', () => {
       );
     }
   });
+
+  it('QI keeps both loot-log mounts visible so a settlement collect shows immediately', () => {
+    setCurrentView('QI');
+    applyCardVisibility({ showGBRewards: true });
+    assert.equal(document.getElementById('rewards').style.display, '');
+    assert.equal(document.getElementById('cityrewards').style.display, '');
+
+    applyCardVisibility({ showGBRewards: false });
+    assert.equal(document.getElementById('cityrewards').style.display, 'none');
+  });
 });
 
 describe('Protocol Route Context Wiring', () => {

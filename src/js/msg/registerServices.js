@@ -16,6 +16,7 @@ const { outpostService } = require('./OutpostService.js');
 const { autoAidService } = require('./AutoAidService.js');
 const { treasuryService } = require('./TreasuryService.js');
 const { rewardService } = require('./RewardService.js');
+const { rewardIntakeService } = require('./rewardIntake.js');
 const { questService } = require('./QuestService.js');
 const { itemExchangeService } = require('./ItemExchangeService.js');
 const { timeService } = require('./TimeService.js');
@@ -54,6 +55,8 @@ function registerAllServices(dispatcher = messageDispatcher, options = {}) {
   if (autoAidService?.register) autoAidService.register(dispatcher, options);
   if (treasuryService?.register) treasuryService.register(dispatcher, options);
   if (rewardService?.register) rewardService.register(dispatcher, options);
+  if (rewardIntakeService?.register)
+    rewardIntakeService.register(dispatcher, options);
   if (questService?.register) questService.register(dispatcher, options);
   if (itemExchangeService?.register)
     itemExchangeService.register(dispatcher, options);

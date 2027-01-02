@@ -121,6 +121,39 @@ function bindNetworkBridge(config = {}) {
       config.onGameVersionChange
     : () => {};
 
+  // A Great Building cache holds per-world RPC-derived data, and the reward
+  // panel is a session-scoped loot log, so a world change must surface
+  // neither another world's building data nor the previous session's
+  // rewards. Compose the registry reset with the renderer-owned rewards reset.
+  const baseSessionReset =
+    resolveDep(
+      config,
+      'resetSessionState',
+      () => require('../state/GreatBuildingRegistry.js'),
+      'reset',
+    ) ?? config.resetSessionState;
+  const rewardsSessionReset = resolveDep(
+    config,
+    'resetRewardsSession',
+    () => require('./RewardRenderer.mjs'),
+    'resetRewardsSession',
+  );
+  const sessionResetHooks = [baseSessionReset, rewardsSessionReset].filter(
+    (hook) => typeof hook === 'function',
+  );
+  const resetSessionState =
+    sessionResetHooks.length > 0 ?
+      () => {
+        for (const hook of sessionResetHooks) {
+          try {
+            hook();
+          } catch (e) {
+            logger.debug('session reset hook failed', e?.message);
+          }
+        }
+      }
+    : undefined;
+
   const applierDeps = {
     storage,
     setOptions,
@@ -143,18 +176,7 @@ function bindNetworkBridge(config = {}) {
     collapseOptions: resolveDep(config, 'collapseOptions', () =>
       require('../fn/collapse.mjs'),
     ),
-    // A Great Building cache holds per-world RPC-derived data, so a world
-    // change must not surface another world's building data. Default the
-    // session reset to the registry's reset (idempotent Map clear, generation
-    // token-guarded inside createWorldSwitcher so it cannot race an in-flight
-    // read). Callers keep the option to override with their own hook.
-    resetSessionState:
-      resolveDep(
-        config,
-        'resetSessionState',
-        () => require('../state/GreatBuildingRegistry.js'),
-        'reset',
-      ) ?? config.resetSessionState,
+    resetSessionState,
   };
   const worldSwitcher = createWorldSwitcher(applierDeps);
   const { switchToWorld } = worldSwitcher;

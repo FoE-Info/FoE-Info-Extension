@@ -35,6 +35,20 @@ test('Reward routing — single-source category map', async (t) => {
       greatBuilding: 'rewardsGeneric',
       battleground: 'rewardsGeneric',
       expedition: 'rewardsGeneric',
+      qi: 'rewardsGeneric',
+      eventPass: 'rewardsGeneric',
+      inventory: 'rewardsGeneric',
+      castleSystem: 'rewardsGeneric',
+      outpost: 'rewardsGeneric',
+      resourceShop: 'rewardsGeneric',
+      timedReward: 'rewardsGeneric',
+      incident: 'rewardsGeneric',
+      shards: 'rewardsGeneric',
+      calendar: 'rewardsGeneric',
+      event: 'rewardsGeneric',
+      tavern: 'rewardsGeneric',
+      plunder: 'rewardsGeneric',
+      aid: 'rewardsGeneric',
       pvpArena: 'rewardsGeneric',
       antiquesShop: 'rewardsGeneric',
       antiquesSales: 'rewardsGeneric',
@@ -43,6 +57,8 @@ test('Reward routing — single-source category map', async (t) => {
       quest: 'rewardsCity',
       cityProductionArmy: 'rewardsArmy',
       cityProductionCity: 'rewardsCity',
+      cityProductionQI: 'rewardsCity',
+      cityProductionGalaxy: 'rewardsCity',
     });
   });
 
@@ -50,8 +66,24 @@ test('Reward routing — single-source category map', async (t) => {
     assert.equal(resolveBucketKey('greatBuilding'), 'rewardsGeneric');
     assert.equal(resolveBucketKey('quest'), 'rewardsCity');
     assert.equal(resolveBucketKey('expedition'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('qi'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('eventPass'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('inventory'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('castleSystem'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('outpost'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('resourceShop'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('timedReward'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('incident'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('shards'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('calendar'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('event'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('tavern'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('plunder'), 'rewardsGeneric');
+    assert.equal(resolveBucketKey('aid'), 'rewardsGeneric');
     assert.equal(resolveBucketKey('cityProductionArmy'), 'rewardsArmy');
     assert.equal(resolveBucketKey('cityProductionCity'), 'rewardsCity');
+    assert.equal(resolveBucketKey('cityProductionQI'), 'rewardsCity');
+    assert.equal(resolveBucketKey('cityProductionGalaxy'), 'rewardsCity');
     assert.equal(resolveBucketKey('guildExpedition'), null);
     assert.equal(resolveBucketKey('battlegrounds_conquest'), null);
     assert.equal(resolveBucketKey('otherPlayer'), null);
@@ -115,16 +147,39 @@ test('Reward routing — single-source category map', async (t) => {
     assert.match(rewardCategoriesSrc, /quest: 'rewardsCity'/);
     assert.match(rewardCategoriesSrc, /cityProductionArmy: 'rewardsArmy'/);
     assert.match(rewardCategoriesSrc, /cityProductionCity: 'rewardsCity'/);
+    assert.match(rewardCategoriesSrc, /cityProductionQI: 'rewardsCity'/);
+    assert.match(rewardCategoriesSrc, /\bqi: 'rewardsGeneric'/);
+    assert.match(rewardCategoriesSrc, /\beventPass: 'rewardsGeneric'/);
   });
 });
 
-test('QuestService routes only completed quest rewards to RewardState', async (t) => {
-  await t.test('routes completed quest rewards once via quest source', () => {
+function claimQuest(service, questId, responseData = []) {
+  const requestId = 9000 + questId;
+  return service.getUpdates(
+    {
+      requestClass: 'QuestService',
+      requestMethod: 'getUpdates',
+      requestId,
+      responseData,
+    },
+    {
+      requestPayload: [
+        {
+          requestId,
+          requestClass: 'QuestService',
+          requestMethod: 'advanceQuest',
+          requestData: [questId],
+        },
+      ],
+    },
+  );
+}
+
+test('QuestService counts quest rewards at collect time only', async (t) => {
+  await t.test('closed rows never count; a claim settles the loot once', () => {
     const calls = [];
     const service = new QuestService({
-      rewardState: {
-        setReward: (entry) => calls.push(entry),
-      },
+      rewardState: { setReward: (entry) => calls.push(entry) },
     });
 
     const completedReward = {
@@ -140,7 +195,7 @@ test('QuestService routes only completed quest rewards to RewardState', async (t
       amount: 100,
     };
 
-    const msg = {
+    service.getUpdates({
       responseData: [
         {
           id: 101,
@@ -155,24 +210,28 @@ test('QuestService routes only completed quest rewards to RewardState', async (t
           genericRewards: [activeReward],
         },
       ],
-    };
+    });
+    assert.equal(calls.length, 0);
 
-    service.getUpdates(msg);
-
+    service.getUpdates({
+      responseData: [
+        { id: 102, state: 'collectReward', genericRewards: [activeReward] },
+      ],
+    });
+    assert.equal(calls.length, 0);
+    claimQuest(service, 102);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].source, 'quest');
-    assert.equal(calls[0].payload, completedReward);
+    assert.equal(calls[0].payload, activeReward);
   });
 
-  await t.test('does not re-route the same completed quest twice', () => {
+  await t.test('re-delivered rows and re-claims stay at one entry', () => {
     const calls = [];
     const service = new QuestService({
-      rewardState: {
-        setReward: (entry) => calls.push(entry),
-      },
+      rewardState: { setReward: (entry) => calls.push(entry) },
     });
 
-    const msg = {
+    const closed = {
       responseData: [
         {
           id: 201,
@@ -182,43 +241,75 @@ test('QuestService routes only completed quest rewards to RewardState', async (t
         },
       ],
     };
-
-    service.getUpdates(msg);
-    service.getUpdates(msg);
-
-    assert.equal(calls.length, 1);
-  });
-
-  await t.test('routes rewards when a quest transitions to completed', () => {
-    const calls = [];
-    const service = new QuestService({
-      rewardState: {
-        setReward: (entry) => calls.push(entry),
-      },
-    });
-
-    const reward = { type: 'resource', subType: 'coins', amount: 5 };
-    service.getUpdates({
-      responseData: [{ id: 301, state: 'accepted', genericRewards: [reward] }],
-    });
+    service.getUpdates(closed);
+    service.getUpdates(closed);
     assert.equal(calls.length, 0);
 
     service.getUpdates({
-      responseData: [{ id: 301, state: 'closed', genericRewards: [reward] }],
+      responseData: [
+        {
+          id: 201,
+          state: 'collectReward',
+          genericRewards: [{ type: 'resource', subType: 'coins', amount: 5 }],
+        },
+      ],
     });
+    claimQuest(service, 201);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].source, 'quest');
+    claimQuest(service, 201);
+    assert.equal(calls.length, 1);
   });
 
   await t.test(
-    'suppressStartupQuests: true suppresses closed quests on startup initial batch but allows subsequent completions',
+    'a closed transition never counts; the same row under a claim does',
     () => {
       const calls = [];
       const service = new QuestService({
-        suppressStartupQuests: true,
-        rewardState: {
-          setReward: (entry) => calls.push(entry),
+        rewardState: { setReward: (entry) => calls.push(entry) },
+      });
+
+      const reward = { type: 'resource', subType: 'coins', amount: 5 };
+      service.getUpdates({
+        responseData: [
+          { id: 301, state: 'accepted', genericRewards: [reward] },
+        ],
+      });
+      service.getUpdates({
+        responseData: [{ id: 301, state: 'closed', genericRewards: [reward] }],
+      });
+      assert.equal(calls.length, 0);
+
+      service.getUpdates(
+        {
+          requestClass: 'QuestService',
+          requestMethod: 'getUpdates',
+          requestId: 31,
+          responseData: [
+            { id: 301, state: 'closed', genericRewards: [reward] },
+          ],
         },
+        {
+          requestPayload: [
+            {
+              requestId: 31,
+              requestClass: 'QuestService',
+              requestMethod: 'advanceQuest',
+              requestData: [301],
+            },
+          ],
+        },
+      );
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].source, 'quest');
+    },
+  );
+
+  await t.test(
+    'season backlog never floods the tally, in any batch; only collects do',
+    () => {
+      const calls = [];
+      const service = new QuestService({
+        rewardState: { setReward: (entry) => calls.push(entry) },
       });
 
       const startupReward = { type: 'item', subType: 'upgrade_kit', amount: 1 };
@@ -228,64 +319,344 @@ test('QuestService routes only completed quest rewards to RewardState', async (t
         amount: 50,
       };
 
-      // Initial startup batch with closed historical quest
       service.getUpdates({
         responseData: [
           { id: 401, state: 'closed', genericRewards: [startupReward] },
           { id: 402, state: 'accepted', genericRewards: [subsequentReward] },
         ],
       });
-      assert.equal(calls.length, 0, 'Startup closed quests must be suppressed');
+      assert.equal(calls.length, 0);
 
-      // Subsequent update where 402 transitions to closed
       service.getUpdates({
         responseData: [
           { id: 401, state: 'closed', genericRewards: [startupReward] },
           { id: 402, state: 'closed', genericRewards: [subsequentReward] },
         ],
       });
-      assert.equal(
-        calls.length,
-        1,
-        'Subsequent quest completion must be routed',
+      assert.equal(calls.length, 0);
+
+      service.getUpdates(
+        {
+          requestClass: 'QuestService',
+          requestMethod: 'getUpdates',
+          requestId: 41,
+          responseData: [
+            { id: 401, state: 'closed', genericRewards: [startupReward] },
+          ],
+        },
+        {
+          requestPayload: [
+            {
+              requestId: 41,
+              requestClass: 'QuestService',
+              requestMethod: 'advanceQuest',
+              requestData: [401],
+            },
+          ],
+        },
       );
-      assert.equal(calls[0].payload, subsequentReward);
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].payload, startupReward);
     },
   );
 
-  await t.test('stays silent when reward routing is disabled', () => {
+  await t.test(
+    'stays silent while reward routing is disabled, counts after',
+    () => {
+      const calls = [];
+      const service = new QuestService({
+        rewardState: { setReward: (entry) => calls.push(entry) },
+      });
+      service.resolveShowRewards = () => false;
+
+      service.getUpdates({
+        responseData: [
+          {
+            id: 401,
+            state: 'collectReward',
+            genericRewards: [{ type: 'resource', subType: 'coins', amount: 5 }],
+          },
+        ],
+      });
+      claimQuest(service, 401);
+      assert.equal(calls.length, 0);
+
+      service.resolveShowRewards = () => true;
+      claimQuest(service, 401);
+      assert.equal(calls.length, 1);
+    },
+  );
+
+  await t.test('accepts dict and nested quest envelopes', () => {
     const calls = [];
     const service = new QuestService({
-      rewardState: {
-        setReward: (entry) => calls.push(entry),
-      },
+      rewardState: { setReward: (entry) => calls.push(entry) },
     });
-    service.resolveShowRewards = () => false;
 
     service.getUpdates({
-      responseData: [
-        {
-          id: 401,
-          state: 'closed',
-          genericRewards: [{ type: 'resource', subType: 'coins', amount: 5 }],
+      responseData: {
+        quests: {
+          701: { id: 701, state: 'accepted', genericRewards: [] },
         },
-      ],
+      },
     });
-
     assert.equal(calls.length, 0);
+
+    service.getUpdates({
+      responseData: {
+        quests: {
+          701: {
+            id: 701,
+            state: 'closed',
+            genericRewards: [
+              { type: 'resource', subType: 'coins', amount: 250 },
+            ],
+          },
+        },
+      },
+    });
+    assert.equal(calls.length, 0);
+
+    service.getUpdates({
+      responseData: {
+        quests: {
+          701: {
+            id: 701,
+            state: 'collectReward',
+            genericRewards: [
+              { type: 'resource', subType: 'coins', amount: 250 },
+            ],
+          },
+        },
+      },
+    });
+    claimQuest(service, 701);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].source, 'quest');
+
+    service.getUpdates({
+      responseData: {
+        702: {
+          id: 702,
+          state: 'collectReward',
+          genericRewards: [{ type: 'good', subType: 'gear', amount: 1 }],
+        },
+      },
+    });
+    assert.equal(calls.length, 1);
+
+    claimQuest(service, 702);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].payload.subType, 'gear');
+
+    service.getUpdates({ responseData: { success: true, count: 3 } });
+    assert.equal(calls.length, 2);
   });
+
+  await t.test(
+    'routes concretely named rewards without a type but never the Random Reward placeholder',
+    () => {
+      const calls = [];
+      const service = new QuestService({
+        rewardState: { setReward: (entry) => calls.push(entry) },
+      });
+
+      service.getUpdates({
+        responseData: [
+          {
+            id: 801,
+            state: 'collectReward',
+            genericRewards: [
+              { name: '5 Silver Crystals', amount: 5 },
+              { name: 'Random Reward', amount: 1 },
+              { name: 'Mystery Box', amount: 1, flags: ['random'] },
+            ],
+          },
+        ],
+      });
+      claimQuest(service, 801);
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].payload.name, '5 Silver Crystals');
+
+      const later = [];
+      const service2 = new QuestService({
+        rewardState: { setReward: (entry) => later.push(entry) },
+      });
+      service2.getUpdates({
+        responseData: [
+          {
+            id: 802,
+            state: 'collectReward',
+            genericRewards: [{ name: '', amount: 1 }],
+          },
+        ],
+      });
+      claimQuest(service2, 802);
+      assert.equal(later.length, 0);
+      service2.getUpdates({
+        responseData: [
+          {
+            id: 802,
+            state: 'collectReward',
+            genericRewards: [{ name: '30 Forge Points', amount: 30 }],
+          },
+        ],
+      });
+      claimQuest(service2, 802);
+      assert.equal(later.length, 1);
+    },
+  );
+
+  await t.test(
+    'empty first packet and backlog closes never count; post-backlog collects do',
+    () => {
+      const calls = [];
+      const service = new QuestService({
+        rewardState: { setReward: (entry) => calls.push(entry) },
+      });
+
+      service.getUpdates({ responseData: [] });
+      service.getUpdates({
+        responseData: [
+          {
+            id: 901,
+            state: 'closed',
+            genericRewards: [
+              { type: 'resource', subType: 'coins', amount: 1000 },
+            ],
+          },
+        ],
+      });
+      assert.equal(calls.length, 0);
+
+      service.getUpdates({
+        responseData: [
+          { id: 901, state: 'closed', genericRewards: [] },
+          {
+            id: 902,
+            state: 'collectReward',
+            genericRewards: [
+              { type: 'resource', subType: 'supplies', amount: 300 },
+            ],
+          },
+        ],
+      });
+      assert.equal(calls.length, 0);
+
+      claimQuest(service, 902);
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].payload.subType, 'supplies');
+    },
+  );
 });
 
 test('CityProductionService publishes rewards to the shared RewardState', () => {
   assert.match(cityProductionSrc, /rewardState\.setReward\(\{/);
   assert.match(cityProductionSrc, /source: 'cityProductionArmy'/);
-  assert.match(cityProductionSrc, /source: 'cityProductionCity'/);
+  assert.match(cityProductionSrc, /cityProductionSource\(reward, resource\)/);
+  assert.match(cityProductionSrc, /'cityProductionQI'/);
+  assert.match(cityProductionSrc, /'cityProductionCity'/);
+  assert.match(cityProductionSrc, /'cityProductionGalaxy'/);
   assert.doesNotMatch(cityProductionSrc, /showReward\(/);
   assert.doesNotMatch(cityProductionSrc, /rewardsArmy\[/);
   assert.doesNotMatch(cityProductionSrc, /rewardsCity\[/);
 });
 
-test('recurring quests count each cycle but never duplicate its completed update', () => {
+test('isQiProduction recognizes QI entities by id, asset, and resource key', async () => {
+  const { isQiProduction, cityProductionSource, pickupProduction } =
+    await import('../../src/js/msg/CityProductionService.js');
+  assert.equal(
+    isQiProduction({ cityentity_id: 'W_GuildRaidsLateMiddleAge_Residential1' }),
+    true,
+  );
+  assert.equal(
+    isQiProduction({
+      cityentity_id: 'B_BronzeAge_House1',
+      state: {
+        productionOption: {
+          asset: 'production_icon_guild_raids_residential_1_money',
+        },
+      },
+    }),
+    true,
+  );
+  assert.equal(
+    isQiProduction(
+      { cityentity_id: 'B_BronzeAge_House1' },
+      'guild_raids_money',
+    ),
+    true,
+  );
+  assert.equal(
+    isQiProduction({ cityentity_id: 'B_BronzeAge_House1' }, 'money'),
+    false,
+  );
+  assert.equal(
+    cityProductionSource({
+      cityentity_id: 'H_GuildRaidsEarlyMiddleAge_Townhall',
+    }),
+    'cityProductionQI',
+  );
+  assert.equal(
+    cityProductionSource({ cityentity_id: 'B_BronzeAge_House1' }, 'supplies'),
+    'cityProductionCity',
+  );
+
+  const packet = JSON.parse(
+    readFileSync(
+      new URL('../fixtures/rpc/har/qi/production_pickup.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const { rewardState } = await import('../../src/js/state/RewardState.js');
+  const seen = [];
+  const off = rewardState.subscribe((snap) => {
+    const entry = snap.getReward();
+    if (entry) seen.push(entry);
+  });
+  try {
+    for (const capture of packet.captures) pickupProduction(capture);
+  } finally {
+    off();
+    rewardState.clear();
+  }
+  assert.ok(seen.length > 0);
+  assert.deepEqual(
+    [...new Set(seen.map((entry) => entry.source))],
+    ['cityProductionQI'],
+  );
+  assert.ok(
+    seen.every((entry) => entry.payload.subType.startsWith('guild_raids_')),
+  );
+
+  const plain = [];
+  const offPlain = rewardState.subscribe((snap) => {
+    const entry = snap.getReward();
+    if (entry) plain.push(entry);
+  });
+  try {
+    pickupProduction({
+      responseData: {
+        updatedEntities: [
+          {
+            id: 1,
+            cityentity_id: 'B_BronzeAge_House1',
+            state: {
+              current_product: { product: { resources: { money: 100 } } },
+            },
+          },
+        ],
+      },
+    });
+  } finally {
+    offPlain();
+    rewardState.clear();
+  }
+  assert.equal(plain.length, 1);
+  assert.equal(plain[0].source, 'cityProductionCity');
+});
+
+test('recurring quests count each collected cycle but never duplicate its claim', () => {
   const entries = [];
   const service = new QuestService({
     rewardState: { setReward: (entry) => entries.push(entry) },
@@ -306,7 +677,13 @@ test('recurring quests count each cycle but never duplicate its completed update
   update('accepted', [random]);
   update('collectReward', [good]);
   update('collectReward', [good]);
+  assert.equal(entries.length, 0);
+
+  claimQuest(service, 1);
   assert.equal(entries.length, 1);
+  claimQuest(service, 1);
+  assert.equal(entries.length, 1);
+
   update('accepted', [random]);
   const fp = {
     type: 'resource',
@@ -315,7 +692,8 @@ test('recurring quests count each cycle but never duplicate its completed update
     name: '10 Forge Points',
   };
   update('collectReward', [fp]);
-  update('collectReward', [fp]);
+  assert.equal(entries.length, 1);
+  claimQuest(service, 1);
   assert.equal(entries.length, 2);
   assert.deepEqual(
     entries.map((entry) => entry.payload),
@@ -326,24 +704,31 @@ test('recurring quests count each cycle but never duplicate its completed update
     ['quest', 'quest'],
   );
 });
-test('empty or unresolved completion rewards do not block a later resolved payout', () => {
+
+test('unresolved ready rewards settle nothing and do not block a later resolved payout', () => {
   const entries = [];
   const service = new QuestService({
     rewardState: { setReward: (entry) => entries.push(entry) },
   });
-  for (const genericRewards of [
-    [],
-    [{ type: '', name: 'Random Reward' }],
-    [{ type: 'resource', subType: 'supplies', amount: 500 }],
-  ])
+  const ready = (genericRewards) =>
     service.getUpdates({
       responseData: [{ id: 1, state: 'collectReward', genericRewards }],
     });
+
+  ready([]);
+  assert.equal(claimQuest(service, 1).claimedRewards, 0);
+
+  ready([{ type: '', name: 'Random Reward' }]);
+  assert.equal(claimQuest(service, 1).claimedRewards, 0);
+
+  ready([{ type: 'resource', subType: 'supplies', amount: 500 }]);
+  assert.equal(entries.length, 0);
+  claimQuest(service, 1);
   assert.equal(entries.length, 1);
   assert.equal(entries[0].payload.subType, 'supplies');
 });
 
-test('captured EN7 recurring goods rewards publish once per completed cycle', () => {
+test('captured ready goods count nothing until each quest is collected', () => {
   const packet = JSON.parse(
     readFileSync(
       new URL(
@@ -359,7 +744,10 @@ test('captured EN7 recurring goods rewards publish once per completed cycle', ()
   });
   service.getUpdates(packet);
   service.getUpdates(packet);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 0);
+
+  claimQuest(service, 700016);
+  claimQuest(service, 700021);
   assert.deepEqual(
     calls.map((entry) => [
       entry.source,
@@ -371,6 +759,11 @@ test('captured EN7 recurring goods rewards publish once per completed cycle', ()
       ['quest', 'deep_space_data', 5],
     ],
   );
+
+  service.getUpdates(packet);
+  claimQuest(service, 700016);
+  claimQuest(service, 700021);
+  assert.equal(calls.length, 2);
 });
 
 test('captured repeated quest IDs award different loot on successive cycles', () => {
@@ -385,10 +778,20 @@ test('captured repeated quest IDs award different loot on successive cycles', ()
   );
   const entries = [];
   const service = new QuestService({
-    suppressStartupQuests: true,
     rewardState: { setReward: (entry) => entries.push(entry) },
   });
-  for (const packet of sequence) service.getUpdates(packet);
+  const collectedAfterPacket = {
+    4: [700016],
+    5: [700021],
+    11: [700017],
+    22: [700016],
+    23: [700021],
+  };
+  sequence.forEach((packet, index) => {
+    service.getUpdates(packet);
+    for (const questId of collectedAfterPacket[index] || [])
+      claimQuest(service, questId);
+  });
   assert.deepEqual(
     entries.map((entry) => [entry.payload.name, entry.payload.amount]),
     [

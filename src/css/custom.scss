@@ -849,6 +849,15 @@ hr {
   }
 }
 
+// Rewards loot log content-hugging ('auto') mode: hug rendered content up to
+// the cap, inner viewport scrolls beyond it. RewardRenderer mirrors the same
+// cap in JS (autoRewardSizeCap); this guards first paint and no-JS states.
+// A user drag switches the panel to a fixed inline height and drops the
+// modifier class on the next render.
+#rewardsText.foe-auto-size.show {
+  max-height: min(380px, 60vh);
+}
+
 .popover {
   // Bootstrap 5.3 Popover CSS Variables (Unified Dark Theme)
   --bs-popover-bg: #212529;

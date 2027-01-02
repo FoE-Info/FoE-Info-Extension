@@ -16,8 +16,12 @@ const sizeSetters = {
   geContributionText: 'setExpeditionSize',
   geInternationalCollapse: 'setExpeditionSize',
   geContributionCollapse: 'setExpeditionSize',
-  rewardsText: 'setRewardSize',
 };
+
+// Panels with a dedicated renderer-owned binding. #rewardsText is managed by
+// RewardRenderer.rewardObserve (content-hug auto-size with a cap, fixed only
+// after a user drag); installing a generic grip here would double-bind it.
+const DEDICATED_PANEL_IDS = new Set(['rewardsText']);
 
 function persistPanelSize(id, size) {
   const setter = sizeSetters[id];
@@ -50,6 +54,7 @@ function installPanelResizeHandles(
       '.resize, .resize-both, [data-panel-resizable], .alert > .collapse[id]',
     )) {
       if (!body.id || hasPanelResizeHandle(body)) continue;
+      if (DEDICATED_PANEL_IDS.has(body.id)) continue;
       // Let an existing inner viewport own resizing rather than add two grips.
       if (body.querySelector?.('.resize, .resize-both, [data-panel-resizable]'))
         continue;

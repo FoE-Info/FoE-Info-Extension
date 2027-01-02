@@ -7,6 +7,18 @@
  */
 
 const { messageDispatcher } = require('../protocol/MessageDispatcher.js');
+const {
+  normalizeRewardEnvelope,
+  resolveRoute,
+  publishRewards,
+} = require('./rewardPayloads.js');
+const { rewardState } = require('../state/RewardState.js');
+const { showOptions } = require('../state/showOptions.mjs');
+let hrLogger = null;
+try {
+  const { createLogger } = require('../utils/logger.js');
+  hrLogger = createLogger('HiddenRewardService');
+} catch {}
 
 class HiddenReward {
   constructor(raw = {}) {
@@ -46,6 +58,48 @@ if (typeof __webpack_require__ !== 'undefined') {
   } catch {}
 }
 
+function isIncidentDict(candidate) {
+  if (
+    !candidate ||
+    typeof candidate !== 'object' ||
+    Array.isArray(candidate) ||
+    !Object.keys(candidate).length
+  ) {
+    return false;
+  }
+  const values = Object.values(candidate);
+  return (
+    values.length > 0 &&
+    values.every(
+      (entry) =>
+        !!entry &&
+        typeof entry === 'object' &&
+        (typeof entry.hiddenRewardId !== 'undefined' ||
+          !!entry.position ||
+          (typeof entry.type === 'string' &&
+            ('startTime' in entry || 'expireTime' in entry))),
+    )
+  );
+}
+
+/**
+ * Overview payloads arrive as `hiddenRewards` arrays, bare arrays, `incidents`
+ * arrays, id-keyed dicts of either, or a top-level id-keyed record dict.
+ * Returns null when no recognizable incident list is present so getOverview
+ * can retain prior state instead of blanking the panel.
+ */
+function extractIncidentPayload(responseData) {
+  if (Array.isArray(responseData)) return responseData;
+  if (!responseData || typeof responseData !== 'object') return null;
+  for (const key of ['hiddenRewards', 'incidents']) {
+    const list = responseData[key];
+    if (Array.isArray(list)) return list;
+    if (isIncidentDict(list)) return Object.values(list);
+  }
+  if (isIncidentDict(responseData)) return Object.values(responseData);
+  return null;
+}
+
 class HiddenRewardService {
   constructor(options = {}) {
     this.incidents = [];
@@ -55,6 +109,7 @@ class HiddenRewardService {
     this.helper = options.helper || null;
 
     this.getOverview = this.getOverview.bind(this);
+    this.handleCollectReward = this.handleCollectReward.bind(this);
     this.onOverview = this.onOverview.bind(this);
     this.setState = this.setState.bind(this);
     this.setHelper = this.setHelper.bind(this);
@@ -89,8 +144,40 @@ class HiddenRewardService {
         'getOverview',
         this.getOverview,
       );
+      dispatcher.register('HiddenRewardService', 'collectReward', (msg) =>
+        this.handleCollectReward(msg),
+      );
     }
     return this;
+  }
+
+  /**
+   * Handles HiddenRewardService.collectReward responses. Reward-shaped loot
+   * routes through the shared reason table with an 'incident' section default;
+   * bare HiddenReward state records publish nothing.
+   */
+  handleCollectReward(
+    msg,
+    { state = rewardState, options = showOptions } = {},
+  ) {
+    const { reason, rewards } = normalizeRewardEnvelope(msg);
+    if (!rewards.length) {
+      hrLogger?.debug('HiddenRewardService.collectReward without loot', {
+        hasData: !!msg?.responseData,
+      });
+      return { success: true, routed: 0 };
+    }
+    const route = (reason ?
+      resolveRoute(reason, rewards, options, msg?.requestData)
+    : null) || { source: 'incident', enabled: options.showRewards };
+    if (route.enabled === false)
+      return { success: true, routed: 0, suppressed: true };
+    publishRewards(rewards, state, route.source);
+    hrLogger?.debug('Incident loot routed', {
+      source: route.source,
+      count: rewards.length,
+    });
+    return { success: true, routed: rewards.length };
   }
 
   /**
@@ -99,9 +186,20 @@ class HiddenRewardService {
    * @returns {Object} parsing summary
    */
   getOverview(msg) {
-    const rawRewards =
-      msg?.responseData?.hiddenRewards ||
-      (Array.isArray(msg?.responseData) ? msg.responseData : []);
+    const rawRewards = extractIncidentPayload(msg?.responseData);
+    if (rawRewards === null) {
+      hrLogger?.debug(
+        'HiddenRewardService.getOverview without recognizable incident payload — retaining current incidents',
+        { hasData: !!msg?.responseData },
+      );
+      return {
+        success: true,
+        retained: true,
+        total: this.incidents.length,
+        incidents: this.incidents,
+        breakdown: this.getRarityBreakdown(),
+      };
+    }
 
     this.incidents = rawRewards.map((item) => new HiddenReward(item));
     this.lastUpdated = Date.now();
@@ -175,5 +273,6 @@ module.exports = {
   HiddenReward,
   hiddenRewardService,
   getOverview: hiddenRewardService.getOverview,
+  handleCollectReward: hiddenRewardService.handleCollectReward,
 };
 module.exports.default = hiddenRewardService;

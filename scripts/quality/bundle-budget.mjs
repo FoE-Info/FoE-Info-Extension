@@ -11,8 +11,10 @@
  *
  * Baseline composition: JS ~784 kB, CSS ~463 kB, fonts ~166 kB,
  * icons/images ~186 kB, i18n ~82 kB, HTML ~17 kB, other ~2 kB.
- * app.js is the largest JS asset (677 kB); app.css and options.css
- * together account for 463 kB. Both SCSS entrypoints import Bootstrap.
+ * app.js is the largest JS asset (~737 kB, re-baselined with the unified
+ * rewards intake, quest collect-ledger, and auto-size feature lane); app.css
+ * and options.css together account for 463 kB. Both SCSS entrypoints import
+ * Bootstrap.
  *
  * Usage: node scripts/quality/bundle-budget.mjs [--report] [--dir PATH]
  * Exit 0 on passing budgets, 1 on regression, 2 on missing build.
@@ -38,7 +40,7 @@ const BUILD_DIR =
 // defend; `tolerance` is the fraction above baseline that triggers
 // failure (0.10 = allow up to 10% growth).
 const BASELINES = {
-  'app.js': { baseline: 676_678, tolerance: 0.1 },
+  'app.js': { baseline: 754_918, tolerance: 0.1 },
   'app.css': { baseline: 239_433, tolerance: 0.1 },
   'options.js': { baseline: 37_453, tolerance: 0.15 },
   'options.css': { baseline: 223_578, tolerance: 0.1 },

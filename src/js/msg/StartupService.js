@@ -77,6 +77,7 @@ const serviceDom = {
   wireStartupFinishRender: () => undefined,
   refreshFpPopover: () => undefined,
   applyStartupLocale: () => undefined,
+  resetRewardsPanel: () => undefined,
 };
 
 let resolveToolOptions = null;
@@ -301,9 +302,20 @@ function updateCombatTotals(targetCity = City) {
 }
 
 function initializeStartupSession(msg, options = {}) {
+  // Snapshot the identity BEFORE initStartupUser overwrites MyInfo.
+  const stateObj = options.state || state;
+  const previousPlayerId =
+    Number(options.MyInfo?.id ?? stateObj?.MyInfo?.id) || 0;
   const user = initStartupUser(msg, options);
   if (!user) return null;
   require('./ResourceService.js').resetGoodsPanelSession();
+  // Identity-aware session reset: a first-seen or changed player id starts a
+  // fresh session; the same player id re-firing getData is an in-session map
+  // reentry (e.g. returning from QI or a visit) and keeps the loot log.
+  // Page reloads still reset via networkBridge.switchToWorld.
+  const playerId = Number(user.player_id) || 0;
+  if (previousPlayerId === 0 || playerId !== previousPlayerId)
+    serviceDom.resetRewardsPanel();
   resetCityStartupState(options.City, options);
   return user;
 }

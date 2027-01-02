@@ -130,3 +130,23 @@ test('shared grips preserve natural size, avoid duplicates, restore replacements
   armyBinding.disconnect();
   assert.equal(doc.defaultView.listeners.get('blur').size, 0);
 });
+
+test('panel resize registry skips renderer-owned #rewardsText', () => {
+  const doc = createDocument();
+  const rewardsText = doc.createElement('div');
+  rewardsText.id = 'rewardsText';
+  rewardsText.classList.add('resize', 'collapse', 'show');
+  const root = {
+    contains: (node) => node === rewardsText,
+    querySelectorAll: () => [rewardsText],
+  };
+  const cleanup = installPanelResizeHandles(root, {
+    MutationObserverClass: null,
+  });
+  assert.equal(
+    rewardsText.handle,
+    undefined,
+    'renderer-owned #rewardsText must not get a duplicate generic grip',
+  );
+  cleanup();
+});

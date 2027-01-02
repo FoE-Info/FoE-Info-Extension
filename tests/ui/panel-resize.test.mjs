@@ -117,6 +117,60 @@ describe('PanelResize bindResizableCollapse Suite', () => {
     assert.equal(controller.getCurrentSize(), 185);
   });
 
+  test('autoSize hugs content within the cap and yields to the user drag', async () => {
+    const el = createMockElement(['show']);
+    el.scrollHeight = 120;
+    let savedHeight = null;
+    let observerCb = null;
+
+    class MockRO {
+      constructor(cb) {
+        observerCb = cb;
+      }
+      observe() {}
+      disconnect() {}
+    }
+
+    const controller = bindResizableCollapse({
+      element: el,
+      initialSize: 120,
+      minSize: 50,
+      maxSize: 380,
+      autoSize: true,
+      onResize: (h) => {
+        savedHeight = h;
+      },
+      ResizeObserverClass: MockRO,
+    });
+
+    assert.equal(el.style.height, '120px');
+
+    el.scrollHeight = 300;
+    observerCb([{ contentRect: { height: 120 } }]);
+    assert.equal(el.style.height, '300px');
+    assert.equal(controller.getCurrentSize(), 300);
+    assert.equal(savedHeight, null);
+
+    el.scrollHeight = 900;
+    observerCb([{ contentRect: { height: 300 } }]);
+    assert.equal(el.style.height, '380px');
+    assert.equal(controller.getCurrentSize(), 380);
+
+    el.resizeHandle.trigger('keydown', {
+      key: 'ArrowDown',
+      preventDefault() {},
+    });
+    assert.equal(savedHeight, 390);
+    assert.equal(el.style.height, '390px');
+
+    el.style.height = '200px';
+    el.scrollHeight = 200;
+    observerCb([{ contentRect: { height: 200 } }]);
+    assert.equal(el.style.height, '390px');
+
+    controller.disconnect();
+  });
+
   test('detects user resizing, persists custom size, and restores it upon subsequent collapse/expand', async () => {
     const el = createMockElement(['show']);
     let savedHeight = null;
