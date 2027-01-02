@@ -302,3 +302,66 @@ test('Blue Galaxy charges stay in the dedicated panel without a duplicate genera
   );
   assert.equal(bonusState.getLimitedBonuses().length, 0);
 });
+
+test('repeated unchanged CityMapService.getEntities and non-GB updateEntity do not re-notify BonusState', async () => {
+  const { updateOwnCityBonuses, resetDailyBonusAccumulator } =
+    await import('../../src/js/msg/BonusService.mjs');
+  const { bonusState } = await import('../../src/js/state/CityDomainState.js');
+
+  resetDailyBonusAccumulator();
+  let notifications = 0;
+  const off = bonusState.subscribe(() => {
+    notifications++;
+  });
+  try {
+    const citySnapshot = [
+      {
+        id: 1,
+        player_id: 7,
+        type: 'greatbuilding',
+        bonuses: [{ type: 'spoils_of_war', amount: 9, value: 47 }],
+      },
+      {
+        id: 2,
+        player_id: 7,
+        type: 'residential',
+        bonuses: [],
+      },
+    ];
+
+    // Initial full snapshot notifies once.
+    updateOwnCityBonuses(citySnapshot, 7, { replace: true });
+    assert.equal(notifications, 1);
+
+    // Repeated identical full snapshots (e.g. per-fight CityMapService.getEntities) do not notify.
+    for (let i = 0; i < 10; i++) {
+      updateOwnCityBonuses(citySnapshot, 7, { replace: true });
+    }
+    assert.equal(notifications, 1);
+
+    // Incremental non-GB updateEntity does not notify.
+    updateOwnCityBonuses(
+      [{ id: 2, player_id: 7, type: 'residential', bonuses: [] }],
+      7,
+    );
+    assert.equal(notifications, 1);
+
+    // Real remaining-charge decrement notifies immediately.
+    updateOwnCityBonuses(
+      [
+        {
+          id: 1,
+          player_id: 7,
+          type: 'greatbuilding',
+          bonuses: [{ type: 'spoils_of_war', amount: 8, value: 47 }],
+        },
+      ],
+      7,
+      { replace: true },
+    );
+    assert.equal(notifications, 2);
+    assert.equal(bonusState.getLimitedBonuses()[0].remaining, 8);
+  } finally {
+    off();
+  }
+});

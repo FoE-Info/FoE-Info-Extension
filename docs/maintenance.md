@@ -1,5 +1,36 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Eliminate per-fight `CityMapService.getEntities` bonus DOM & GB registry churn
+
+Audited the hot path triggered by per-fight `CityMapService.getEntities`
+broadcasts (`32×` in 4 min during PvP Arena / Heroic Endeavor fights, plus
+frequent incremental `CityMapService.updateEntity` / `reset` updates):
+
+- **Unconditional Bonus panel rebuilds (`src/js/msg/BonusService.mjs`):**
+  `CityMapService.handleGetEntities`, `handleUpdateEntity`, and `handleReset`
+  all invoked `updateOwnCityBonuses()`, which unconditionally called
+  `bonusState.setSummary()` -> `notify('bonus')` -> `#bonusText.innerHTML`
+  rebuild + `translateContainer(bonus)` + `#fp.innerHTML` rewrite even when
+  nothing changed or an incremental update contained zero Great Buildings.
+  `updateOwnCityBonuses()` now short-circuits incremental (`replace: false`)
+  batches containing no own Great Buildings and diffs the resulting
+  `limitedBonuses` list (`entityId`, `type`, `kind`, `remaining`, `origin`,
+  `buildingName`) before publishing to `bonusState`.
+- **Great Building registry churn and dead `.raw` retention
+  (`src/js/state/GreatBuildingRegistry.js`):** `registerCityEntities()` calls
+  `registerGreatBuilding()` twice per Great Building (`0` and `myId`) on every
+  `getEntities` snapshot. `registerGreatBuilding()` now returns the existing
+  canonical record unchanged when all normalized fields (and `entity_id` index)
+  match, avoiding object allocation and Map delete/re-insert churn, and drops
+  the unread `raw: entity` reference (0 readers across `src/` and `tests/`).
+- **View switching retained:** `setCurrentView('OWN_CITY')` in
+  `CityMapService.handleGetEntities` is already an O(1) no-op when
+  `currentView === 'OWN_CITY'` and remains required by existing tests to
+  restore `OWN_CITY` when leaving GBG. `QuestService.getUpdates` was also
+  checked and performs no DOM work for already-rewarded quests.
+- **Regression tests:** Added churn tests in `tests/msg/bonus-service.test.mjs`
+  and `tests/state/greatbuilding-registry-lifecycle.test.mjs`.
+
 ## 2027-01-02 · Compact `CityEntity` metadata in RAM and disk, tighten intake, and deduplicate lookup/alias indexes
 
 Completed a static consumer audit across `src/` plus read-only live CDP

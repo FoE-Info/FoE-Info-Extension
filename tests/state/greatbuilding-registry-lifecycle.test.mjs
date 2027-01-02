@@ -197,6 +197,31 @@ test('GreatBuildingRegistry lifecycle: bound, aliasing, world reset', async (t) 
   });
 
   await t.test(
+    're-registering an unchanged GB reuses the existing record and omits raw payload retention',
+    () => {
+      const entity = entityAt(42);
+      const first = registerGreatBuilding(entity, 1042);
+      const second = registerGreatBuilding({ ...entity }, 1042);
+      assert.strictEqual(second, first);
+      assert.equal('raw' in first, false);
+
+      // A real progress change still produces an updated record.
+      const updated = registerGreatBuilding(
+        {
+          ...entity,
+          state: {
+            invested_forge_points: 250,
+            forge_points_for_level_up: 1000,
+          },
+        },
+        1042,
+      );
+      assert.notStrictEqual(updated, first);
+      assert.equal(updated.current, 250);
+    },
+  );
+
+  await t.test(
     'world switch clears prior-world entries via the bridge default',
     async () => {
       registerGreatBuilding(entityAt(1), 3001);

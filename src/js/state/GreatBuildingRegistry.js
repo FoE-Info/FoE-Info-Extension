@@ -284,6 +284,30 @@ function registerGreatBuilding(entity, playerId) {
     (resolvedTier !== null ||
       (sameOwner && existing.currentTierDerived === true));
 
+  const currentCanonical = gbRegistry.get(canonical);
+  if (
+    currentCanonical &&
+    currentCanonical.id === eId &&
+    currentCanonical.entity_id === eId &&
+    currentCanonical.cityentity_id === cityEntityId &&
+    currentCanonical.player_id === pId &&
+    currentCanonical.player_name === playerName &&
+    currentCanonical.name === name &&
+    currentCanonical.level === level &&
+    currentCanonical.max_level === maxLevel &&
+    currentCanonical.current === current &&
+    currentCanonical.total === total &&
+    currentCanonical.connected === connected &&
+    (currentCanonical.currentTier?.value ?? currentCanonical.currentTier) ===
+      (currentTier?.value ?? currentTier) &&
+    currentCanonical.currentTierDerived === currentTierDerived &&
+    (entity.entity_id === undefined ||
+      String(entity.entity_id) === String(eId) ||
+      byEid.get(String(entity.entity_id))?.has(canonical))
+  ) {
+    return currentCanonical;
+  }
+
   const normalized = {
     ...existing,
     id: eId,
@@ -300,7 +324,6 @@ function registerGreatBuilding(entity, playerId) {
     connected,
     currentTier,
     currentTierDerived,
-    raw: entity,
   };
 
   // Re-registering replaces the existing canonical entry in place (same key),

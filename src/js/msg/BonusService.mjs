@@ -18,21 +18,46 @@ const passiveRewardTypes = new Set([
   'totem_drop',
 ]);
 
+function sameBonusEntries(a, b) {
+  if (a === b) return true;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+    return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x?.type !== y?.type ||
+      x?.kind !== y?.kind ||
+      x?.remaining !== y?.remaining ||
+      x?.origin !== y?.origin ||
+      x?.buildingName !== y?.buildingName ||
+      String(x?.entityId ?? '') !== String(y?.entityId ?? '')
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function updateOwnCityBonuses(
   entities,
   ownerId,
   { replace = false } = {},
 ) {
   if (!Array.isArray(entities) || !ownerId) return;
-  if (replace) ownBonuses.clear();
+  const ownerKey = String(ownerId);
+  let matchedOwnGb = false;
+  const nextOwn = replace ? new Map() : new Map(ownBonuses);
+
   for (const entity of entities) {
     if (
       !entity ||
-      String(entity.player_id) !== String(ownerId) ||
+      String(entity.player_id) !== ownerKey ||
       entity.type !== 'greatbuilding' ||
       !Array.isArray(entity.bonuses)
     )
       continue;
+    matchedOwnGb = true;
     const name = metadataStore.getEntity(entity.cityentity_id)?.name || '';
     const entries = entity.bonuses
       .filter(
@@ -53,21 +78,28 @@ export function updateOwnCityBonuses(
         kind: 'limited',
         remaining: remainingUses(bonus),
       }));
-    ownBonuses.set(String(entity.id), entries);
+    nextOwn.set(String(entity.id), entries);
   }
+
+  if (!replace && !matchedOwnGb) return;
+
+  ownBonuses.clear();
+  for (const [key, val] of nextOwn) ownBonuses.set(key, val);
+
+  const prevLimited = bonusState.getLimitedBonuses();
+  const external = prevLimited.filter(
+    (entry) =>
+      entry.origin !== 'cityEntity' && !ownBonuses.has(String(entry.entityId)),
+  );
+  const nextLimited = [...ownBonuses.values()].flat().concat(external);
+  if (sameBonusEntries(prevLimited, nextLimited)) return;
+
   const summary = bonusState.getSummary();
-  const external = bonusState
-    .getLimitedBonuses()
-    .filter(
-      (entry) =>
-        entry.origin !== 'cityEntity' &&
-        !ownBonuses.has(String(entry.entityId)),
-    );
   bonusState.setSummary({
     ...summary,
     bonusHTML: bonusState.getBonusHTML(),
     dailyForgePoints: bonusState.getDailyForgePoints(),
-    limitedBonuses: [...ownBonuses.values()].flat().concat(external),
+    limitedBonuses: nextLimited,
   });
 }
 
