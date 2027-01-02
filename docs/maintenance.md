@@ -1,5 +1,24 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Align visited city era name, `Critical Hit` label, and close button layout
+
+- **`Critical Hit` label (`src/i18n/en.json`, `src/js/ui/components/statFormatters.js`):**
+  Renamed English `crit_strike` from `"Crit Strike"` to FoE's official passive
+  bonus name `"Critical Hit"` (matching the other passive bonus labels and the
+  existing non-English locales).
+- **Full era name in visited city card (`src/js/msg/OtherPlayerService.js`):**
+  Stopped pre-abbreviating `playerEra` via `helper.fGVGagesname(playerEra)`
+  before passing `context.era` to `visitedCityState.setVisit(...)`, so
+  `visitedCityCard.js`'s `formatEraName(playerEra)` renders `"Stellar Age Discovery"`
+  instead of `"SAD"`, matching `ownCityCard.js`.
+- **Copy / Close button overlap (`src/css/custom.scss`):** Set
+  `.foe-original-card .btn-close { position: static; margin: 0; flex-shrink: 0; }`
+  so `#visit-close-btn` stays in the header flex row instead of being
+  absolutely positioned over the `Copy` pill by `.alert-dismissible .btn-close`.
+- **Tests:** Updated `tests/ui/city-card-bonuses.test.mjs`,
+  `tests/ui/stat-formatters-sections.test.mjs`, and
+  `tests/msg/other-player-service.test.mjs`.
+
 ## 2027-01-02 · Stop `shop_inventory` CDN preload from flipping `OTHER_PLAYER` back to `OWN_CITY`
 
 Live passive CDP capture on `en7` reproduced the exact sequence when visiting

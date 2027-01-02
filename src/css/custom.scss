@@ -1412,6 +1412,11 @@ hr {
   min-height: 14px;
   flex-shrink: 0;
 }
+.foe-original-card .btn-close {
+  position: static;
+  margin: 0;
+  flex-shrink: 0;
+}
 
 .bg-purple {
   background-color: #6f42c1;

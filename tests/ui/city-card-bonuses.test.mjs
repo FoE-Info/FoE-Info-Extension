@@ -255,7 +255,7 @@ test('City Card Bonus Lines Suite', async (t) => {
           ccCriticalStrike: new BigNumber(25),
         },
       });
-      assert.match(html, /Crit Strike<\/span>: 58%/);
+      assert.match(html, /Critical Hit<\/span>: 58%/);
       assert.doesNotMatch(html, /\(AO\)/);
       assert.doesNotMatch(html, /\(CC\)/);
     },
@@ -276,8 +276,8 @@ test('City Card Bonus Lines Suite', async (t) => {
       });
       assert.match(
         html,
-        /<div>Arc <span data-i18n="bonus">Bonus<\/span>: 100%<\/div>\s*<div><span data-i18n="crit_strike">Crit Strike<\/span>: 69\.76%<\/div>/,
-        'Crit Strike must render directly under Arc Bonus when chatBonus is 0',
+        /<div>Arc <span data-i18n="bonus">Bonus<\/span>: 100%<\/div>\s*<div><span data-i18n="crit_strike">Critical Hit<\/span>: 69\.76%<\/div>/,
+        'Critical Hit must render directly under Arc Bonus when chatBonus is 0',
       );
     },
   );
@@ -297,7 +297,7 @@ test('City Card Bonus Lines Suite', async (t) => {
       });
       assert.match(
         html,
-        /<div><span data-i18n="crit_strike">Crit Strike<\/span>: 25%<\/div>/,
+        /<div><span data-i18n="crit_strike">Critical Hit<\/span>: 25%<\/div>/,
       );
     },
   );
@@ -321,7 +321,7 @@ test('City Card Bonus Lines Suite', async (t) => {
       const visitedHtml = buildVisitedCityCard({ ...baseVisitedParams, spec });
 
       for (const html of [ownHtml, visitedHtml]) {
-        const critIdx = html.indexOf('Crit Strike</span>: 45%');
+        const critIdx = html.indexOf('Critical Hit</span>: 45%');
         const hhIdx = html.indexOf(
           'data-i18n="limited_bonus_helping_hands">Helping Hands</span>: 21%',
         );
@@ -363,7 +363,7 @@ test('City Card Bonus Lines Suite', async (t) => {
         html,
         /stat_supplies">Supplies<\/span>: 14,200,000 \(\+85%\)/,
       );
-      assert.match(html, /Crit Strike<\/span>: 58%/);
+      assert.match(html, /Critical Hit<\/span>: 58%/);
       assert.doesNotMatch(html, /\(AO\)/);
       assert.doesNotMatch(html, /\(CC\)/);
     },

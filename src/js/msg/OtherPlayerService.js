@@ -143,10 +143,7 @@ function otherPlayerService(msg, clearVisitDisplay = () => {}) {
           isOwnCity: false,
           name: playerName,
           guild: player.clan?.name,
-          era:
-            helper?.fGVGagesname ?
-              helper.fGVGagesname(playerEra) || playerEra
-            : playerEra,
+          era: playerEra,
           score: player.score,
           clanPower: calculatedStats.clanPower,
           sohCount: calculatedStats.sohCount,

@@ -356,7 +356,7 @@ function formatCritStrikeHTML(spec = {}) {
     return '';
   }
 
-  return `<div><span data-i18n="crit_strike">Crit Strike</span>: ${formatPercent(total)}</div>`;
+  return `<div><span data-i18n="crit_strike">Critical Hit</span>: ${formatPercent(total)}</div>`;
 }
 
 const PASSIVE_BONUS_DISPLAY = [

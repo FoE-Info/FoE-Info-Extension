@@ -69,6 +69,23 @@ test('OtherPlayerService Protocol & Lifecycle Suite', async (t) => {
       const p1Html = visitDiv.innerHTML;
       assert.ok(p1Html.includes('SyntheticHood01'));
       assert.ok(!p1Html.includes('SyntheticHood02'));
+      assert.ok(
+        p1Html.includes('Age</span>: Space Age Space Hub</div>'),
+        'Visited city card must render full era name matching own city card',
+      );
+
+      // Verify StellarAgeDiscovery renders full name instead of SAD abbreviation
+      otherPlayerService({
+        responseData: {
+          other_player: { player_id: 777, name: 'SadPlayer' },
+          other_player_era: 'StellarAgeDiscovery',
+          city_map: { entities: [] },
+        },
+      });
+      assert.ok(
+        visitDiv.innerHTML.includes('Age</span>: Stellar Age Discovery</div>'),
+        'StellarAgeDiscovery must render as Stellar Age Discovery, not SAD',
+      );
 
       // 2. Visit Player 2
       otherPlayerService(f2.payload);

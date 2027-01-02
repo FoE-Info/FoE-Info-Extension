@@ -23,7 +23,7 @@ test('Stat Formatters Sections & Boosts Suite', async (t) => {
       });
       assert.match(
         html,
-        /<span data-i18n="crit_strike">Crit Strike<\/span>: 33%/,
+        /<span data-i18n="crit_strike">Critical Hit<\/span>: 33%/,
       );
       assert.doesNotMatch(html, /\(AO\)/);
     },
@@ -37,7 +37,7 @@ test('Stat Formatters Sections & Boosts Suite', async (t) => {
       });
       assert.match(
         html,
-        /<span data-i18n="crit_strike">Crit Strike<\/span>: 25%/,
+        /<span data-i18n="crit_strike">Critical Hit<\/span>: 25%/,
       );
       assert.doesNotMatch(html, /\(CC\)/);
     },
@@ -52,7 +52,7 @@ test('Stat Formatters Sections & Boosts Suite', async (t) => {
       });
       assert.match(
         html,
-        /<span data-i18n="crit_strike">Crit Strike<\/span>: 58%/,
+        /<span data-i18n="crit_strike">Critical Hit<\/span>: 58%/,
       );
       assert.doesNotMatch(html, /\(AO\)/);
       assert.doesNotMatch(html, /\(CC\)/);
@@ -68,7 +68,7 @@ test('Stat Formatters Sections & Boosts Suite', async (t) => {
       });
       assert.match(
         html,
-        /<span data-i18n="crit_strike">Crit Strike<\/span>: 69\.93%/,
+        /<span data-i18n="crit_strike">Critical Hit<\/span>: 69\.93%/,
       );
       assert.doesNotMatch(html, /00000002/);
       assert.doesNotMatch(html, /\(AO\)/);
