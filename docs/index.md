@@ -1,6 +1,6 @@
 # Documentation
 
-Start with the [maintenance record](maintenance.md) for evidence and next steps. See [AGENTS.md](../AGENTS.md) for shared project instructions.
+Start with the [current work](maintenance.md#current-work) for evidence and next steps. See [AGENTS.md](../AGENTS.md) for shared project instructions.
 
 | Guide                                             | Contents                                                 |
 | ------------------------------------------------- | -------------------------------------------------------- |

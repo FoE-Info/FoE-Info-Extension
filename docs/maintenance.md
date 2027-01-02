@@ -1,5 +1,42 @@
 # FoE-Info maintenance record
 
+## Current work
+
+Last reconciled 2027-01-02. Update this section when priorities or evidence
+change. Dated entries below describe what was known at the time. Give reproduced
+data loss or incorrect totals priority over the investigations below.
+
+1. **Check storage and world changes across panels.** During normal use, confirm
+   that independent settings changes survive and that a world switch leaves no
+   stale city data or late renders. [Storage concurrency tests](#2027-01-02--cross-context-storage-write-concurrency-worldstoragejs-optionsjs)
+   cover cooperating writers and bounded retries. The [Brave lock probe](game-data.md#two-panel-web-lock-validation-and-live-websocket-socket-intake--2027-01-01)
+   established shared locks. End-to-end behavior with the latest fixes still
+   needs live confirmation. Unlocked writes can still lose updates.
+2. **Identify the transport for GBG targets.** When a target update occurs,
+   check whether `ConversationService.getNewMessage` arrives over HTTP or
+   `/socket/` and whether the panel updates. [Socket intake is disabled](#2027-01-01--phase-3-disable-socket-websocket-intake-and-retire-friendstavernservice).
+   Keep both HTTP paths per the [overlap measurement](#2027-01-01--live-dual-capture-verification-and-native-getcontent-object-fix).
+3. **Validate Windows browser tooling.** Confirm discovery and attachment in
+   Chrome and Edge. [Cross-platform tooling checks](#2027-01-01--cross-platform-chromium-cdp-tooling-and-docs-cleanup)
+   have not established live compatibility there.
+
+Follow the [passive browser procedure](browser-debugging.md) for each check.
+Record the build, observations and limitations in a dated entry. For production
+and combat hypotheses, see [investigations worth continuing](historical-research.md#investigations-worth-continuing).
+
+## 2027-01-02 · Documentation navigation checks
+
+- **Revision / build** — Based on `9b6eff4` with local documentation and gate changes.
+- **Evidence source** — Working tree and synthetic Markdown fixtures.
+- **Observation** — The entrypoint now names the test and verification commands.
+  The shared gate checks navigation links before formatting. See the
+  [maintenance entry guide](../CONTRIBUTING.md#significant-maintenance-entries).
+- **Verification** — `npm run check:docs` resolved all 26 navigation links.
+  All three navigation regression tests and the full `npm run verify` gate passed.
+- **Limitations** — The check covers relative inline links and conventional
+  Markdown headings. Historical entries can be targets but are not scanned for links.
+- **Remaining work** — Use the entry format for future significant findings.
+
 ## 2027-01-02 · Maintenance cleanup: async error handling, dead hiddenInvestments, shim/legacyBridge retirement, and release changelog promotion
 
 Ported and reconciled the remaining maintenance and tooling improvements from

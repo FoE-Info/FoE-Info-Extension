@@ -1,13 +1,14 @@
 # FoE-Info development
 
-Start with the [maintenance record](docs/maintenance.md) for verified findings,
+Start with the [current work](docs/maintenance.md#current-work) for verified findings,
 open questions and next steps. Use the [documentation index](docs/index.md)
 to locate the relevant guide. Read [architecture](docs/architecture.md),
 [security boundaries](docs/security-architecture.md) and
 [repository contracts](docs/repository-contracts.md) before changing runtime code.
 
 - Keep FoE-Info the priority. Reproduce bugs, add regression tests and make
-  incremental changes. Follow [Contributing](CONTRIBUTING.md) for verification.
+  incremental changes. Run `npm test` for the test suite and `npm run verify`
+  before committing or pushing. Follow [Contributing](CONTRIBUTING.md) for verification.
 - Treat current client observations as evidence for game behavior. Distinguish
   them from fixtures, source assumptions and historical captures.
 - Follow [browser debugging](docs/browser-debugging.md). Preserve profiles,

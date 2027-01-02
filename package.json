@@ -26,6 +26,7 @@
     "build:prod": "webpack --config webpack.config.js --env target=prod",
     "check": "prettier --check .",
     "check:bundle-budget": "npm run build:prod && node scripts/quality/bundle-budget.mjs --report",
+    "check:docs": "node scripts/check-docs.mjs",
     "clean": "rm -rf build",
     "contracts:audit": "node scripts/quality/repo-contracts.mjs --mode audit",
     "contracts:diff": "node scripts/quality/repo-contracts.mjs --mode diff",

@@ -99,6 +99,7 @@ test('verify runs every stage the gate depends on', () => {
   for (const stage of [
     'version:check',
     'audit:refs:published',
+    'check:docs',
     'check',
     'lint',
     'typecheck',

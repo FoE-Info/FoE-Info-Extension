@@ -19,10 +19,15 @@ See the [application guide](docs/application.md) for panel usage.
 ## Verification
 
 Run `npm run verify` before committing or pushing. It checks version consistency,
-published references, formatting, lint, types, architecture boundaries, RPC
+published references, documentation links, formatting, lint, types, architecture boundaries, RPC
 contracts, locale parity, tests, focused coverage, development builds, production
 builds, and bundle budgets. CI runs the same command after `npm ci` with hooks
 disabled. CodeQL and dependency review remain separate workflows.
+
+Run `npm run check:docs` to check relative inline links and Markdown heading
+anchors in AGENTS.md, docs/index.md and the Current work section of
+docs/maintenance.md. Use plain Markdown headings for navigation targets.
+External URLs, reference-style links and custom HTML anchors are outside this check.
 
 Use `npm test` for all tests. For focused tests, run `node --test` with explicit
 paths. `npm run test:watch` and `npm run test:verbose` select Node reporters.
@@ -39,6 +44,20 @@ game session and the [browser debugging guide](docs/browser-debugging.md).
 When verifying in a separate clean clone, create it under the OS temp directory
 (for example `mktemp -d "${TMPDIR:-/tmp}/foe-verify.XXXXXXXX"`), never directly
 in the home directory, and remove it after the run.
+
+## Significant maintenance entries
+
+Add a dated finding below [Current work](docs/maintenance.md#current-work).
+Update Current work when priorities change. Use these fields for significant
+investigations and changes, keeping private captures outside the repository.
+
+- **Revision / build** identifies the tested commit and any local changes.
+- **Evidence source** distinguishes live observations, fixtures, source review
+  and historical captures.
+- **Reproduction or observation** describes the conditions and result.
+- **Verification** lists the checks run and their outcomes.
+- **Limitations** states what remains unverified.
+- **Remaining work** gives the next concrete check, if any.
 
 ## Optional tools and release
 

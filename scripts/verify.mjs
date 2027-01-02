@@ -8,6 +8,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 export const stages = [
   'version:check',
   'audit:refs:published',
+  'check:docs',
   'check',
   'lint',
   'typecheck',
