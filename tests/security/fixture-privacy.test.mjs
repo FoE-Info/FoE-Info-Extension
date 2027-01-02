@@ -15,6 +15,37 @@ const PLAYER_CLASSES = new Set([
   'ClanMember',
 ]);
 const CLAN_CLASSES = new Set(['Clan', 'BaseClan']);
+const PLAYER_REQUEST_ID_INDEX = {
+  'GreatBuildingsService.getOtherPlayerOverview': 0,
+  'OtherPlayerService.getOtherPlayerCityMapEntity': 1,
+  'GreatBuildingsService.getConstruction': 1,
+  'GreatBuildingsService.getConstructionRanking': 1,
+  'GreatBuildingsService.contributeForgePoints': 1,
+};
+
+function checkStringForSecrets(str, context) {
+  assert.doesNotMatch(
+    str,
+    /discord(?:app)?\.com\/api\/webhooks/i,
+    `${context}: must not contain Discord webhook URLs`,
+  );
+  assert.doesNotMatch(
+    str,
+    /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i,
+    `${context}: must not contain email addresses`,
+  );
+  if (
+    /^https?:\/\//i.test(str) &&
+    /[?&](invitation|h|token|ref|sid|auth)=/i.test(str)
+  ) {
+    const host = new URL(str).host;
+    assert.equal(
+      host,
+      'example.invalid',
+      `${context}: token/invitation URL must use example.invalid host`,
+    );
+  }
+}
 
 function walkJsonFiles(dir) {
   const out = [];
@@ -41,10 +72,32 @@ function assertSyntheticClanId(id, context) {
 }
 
 function checkNode(val, rel, depth = 0) {
+  if (typeof val === 'string') {
+    checkStringForSecrets(val, rel);
+    return;
+  }
   if (!val || typeof val !== 'object' || depth > 25) return;
   if (Array.isArray(val)) {
     for (const item of val) checkNode(item, rel, depth + 1);
     return;
+  }
+
+  const rpcKey =
+    val.requestClass && val.requestMethod ?
+      `${val.requestClass}.${val.requestMethod}`
+    : null;
+  if (
+    rpcKey &&
+    rpcKey in PLAYER_REQUEST_ID_INDEX &&
+    Array.isArray(val.requestData)
+  ) {
+    const idx = PLAYER_REQUEST_ID_INDEX[rpcKey];
+    if (typeof val.requestData[idx] === 'number') {
+      assertSyntheticPlayerId(
+        val.requestData[idx],
+        `${rel} (${rpcKey}.requestData[${idx}])`,
+      );
+    }
   }
 
   const cls = val.__class__;
@@ -138,6 +191,12 @@ function checkNode(val, rel, depth = 0) {
     if (typeof val.ownerId === 'number') {
       assertSyntheticPlayerId(val.ownerId, `${rel} (${cls})`);
     }
+  } else if (cls === 'IgnoreList' && Array.isArray(val.ignoredPlayerIds)) {
+    for (const id of val.ignoredPlayerIds) {
+      if (typeof id === 'number') {
+        assertSyntheticPlayerId(id, `${rel} (IgnoreList.ignoredPlayerIds)`);
+      }
+    }
   } else if (cls === 'ConversationTeaser') {
     assert.match(
       val.title || '',
@@ -171,5 +230,16 @@ test('RPC fixture privacy hygiene', () => {
       assertSyntheticPlayerId(data[0], rel);
     }
     checkNode(data, rel);
+  }
+});
+
+test('forced fixture privacy hygiene', () => {
+  const forcedDir = path.resolve(__dirname, '../fixtures/forced');
+  const files = walkJsonFiles(forcedDir);
+  assert.ok(files.length > 0, 'expected forced fixture files');
+  for (const full of files) {
+    const rel = path.relative(forcedDir, full);
+    const data = JSON.parse(fs.readFileSync(full, 'utf8'));
+    checkNode(data, `forced/${rel}`);
   }
 });

@@ -1,5 +1,34 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Deep fixture privacy sweep (`tests/fixtures/` + guard expansion)
+
+Audited every tracked JSON fixture under `tests/fixtures/` (`rpc/`, `forced/`,
+and `visits/`) plus `tests/` for unmasked player IDs, invitation/session URLs,
+emails, and webhook credentials:
+
+- **Sanitized four remaining RPC fixture leaks:**
+  - `tests/fixtures/rpc/FriendService.getInvitationLink.json`: replaced the
+    live invitation referral URL with a synthetic `https://example.invalid/`
+    invitation URL.
+  - `tests/fixtures/rpc/IgnorePlayerService.getIgnoreList.json`: replaced four
+    non-synthetic `IgnoreList.ignoredPlayerIds` entries with synthetic IDs
+    (`1000901..1000905`).
+  - `tests/fixtures/rpc/har/greatbuildings/other_player_overview.json`:
+    replaced 17 unmapped real player IDs in `requestData[0]` with the matching
+    synthetic player ID (`1000109`).
+  - `tests/fixtures/rpc/har/greatbuildings/other_player_city_map_entity.json`:
+    replaced 6 unmapped real player IDs in `requestData[1]` with the matching
+    synthetic player ID (`1000109`) and aligned `requestData[0]` with
+    `responseData.id`.
+- **Verified clean:** `tests/fixtures/forced/` (`panels.json`, `rewards.json`)
+  and `tests/fixtures/visits/` (already guarded in
+  `tests/fn/har-visited-cities.test.mjs`); zero emails or Discord webhooks
+  found anywhere under `tests/fixtures/`.
+- **Strengthened `tests/security/fixture-privacy.test.mjs`:** Added guards for
+  `IgnoreList.ignoredPlayerIds`, `requestData` player ID slots across Great
+  Building / OtherPlayer captures, `forced/` fixtures, emails, Discord
+  webhooks, and live invitation/session/token URLs.
+
 ## 2027-01-02 · Eliminate per-fight `CityMapService.getEntities` bonus DOM & GB registry churn
 
 Audited the hot path triggered by per-fight `CityMapService.getEntities`

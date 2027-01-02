@@ -8,8 +8,8 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 15,
       "requestData": [
-        1000004,
-        7560963
+        34862,
+        1000109
       ],
       "responseData": {
         "id": 34862,
@@ -60,8 +60,8 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 36,
       "requestData": [
-        1000002,
-        7560963
+        19,
+        1000109
       ],
       "responseData": {
         "id": 19,
@@ -101,8 +101,8 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 42,
       "requestData": [
-        1000002,
-        7560963
+        19,
+        1000109
       ],
       "responseData": {
         "id": 19,
@@ -141,8 +141,8 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 48,
       "requestData": [
-        1000002,
-        7560963
+        19,
+        1000109
       ],
       "responseData": {
         "id": 19,
@@ -182,8 +182,8 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 54,
       "requestData": [
-        1000002,
-        7560963
+        19,
+        1000109
       ],
       "responseData": {
         "id": 19,
@@ -223,8 +223,8 @@
       "requestMethod": "getOtherPlayerCityMapEntity",
       "requestId": 69,
       "requestData": [
-        1000003,
-        7560963
+        28376,
+        1000109
       ],
       "responseData": {
         "id": 28376,
