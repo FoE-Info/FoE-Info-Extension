@@ -152,16 +152,16 @@ test('Panel Resize & Visibility Defaults Suite', async (t) => {
         'renderBattlegroundsPanel.js must conditionally apply gbg-changes-full or gbg-full-roster',
       );
 
-      // Verify the renderer sets auto height in changes-only mode and 400px default restricted height in full mode
-      assert.match(
+      // Verify unified viewport clamp across both filter views
+      assert.doesNotMatch(
         battlegroundSrc,
         /if\s*\(\s*isChangesOnly\s*\)\s*\{[\s\S]*?battlegroundDiv\.style\.height\s*=\s*['"]auto['"]/,
-        'renderBattlegroundsPanel.js must set height to auto in changes-only mode',
+        'changes-only must share the unified viewport cap instead of escaping unbounded',
       );
       assert.match(
         battlegroundSrc,
         /DEFAULT_RESTRICTED_GBG_HEIGHT\s*=\s*480/,
-        'renderBattlegroundsPanel.js must define DEFAULT_RESTRICTED_GBG_HEIGHT as 480',
+        'gbgPanel.js must define DEFAULT_RESTRICTED_GBG_HEIGHT as 480',
       );
 
       // Verify setHeight only persists when NOT in changes-only mode
@@ -171,11 +171,11 @@ test('Panel Resize & Visibility Defaults Suite', async (t) => {
         'setHeight must only persist size when viewing full guild roster',
       );
 
-      // Verify custom.scss has .gbg-changes-full with height auto
-      assert.match(
+      // Verify custom.scss does not bypass the unified viewport cap with !important
+      assert.doesNotMatch(
         customScss,
         /\.gbg-changes-full\s*\{[\s\S]*?height:\s*auto\s*!important/,
-        'custom.scss must define .gbg-changes-full with height: auto !important',
+        'custom.scss .gbg-changes-full must not override the JS viewport cap',
       );
     },
   );

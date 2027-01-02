@@ -150,3 +150,35 @@ test('panel resize registry skips renderer-owned #rewardsText', () => {
   );
   cleanup();
 });
+
+test('panel resize registry skips raw panelHeights restore for routed #qiContributionsCollapse', async () => {
+  const globals = await import('../../src/js/fn/globals.mjs');
+  const prevHeights = globals.toolOptions.panelHeights;
+  globals.toolOptions.panelHeights = { qiContributionsCollapse: 50 };
+  try {
+    const doc = createDocument();
+    const qi = doc.createElement('div');
+    qi.id = 'qiContributionsCollapse';
+    qi.classList.add('resize', 'collapse', 'show');
+    const root = {
+      contains: (node) => node === qi,
+      querySelectorAll: () => [qi],
+    };
+    const saved = [];
+    const cleanup = installPanelResizeHandles(root, {
+      MutationObserverClass: null,
+      onResize: (id, size) => saved.push([id, size]),
+    });
+    assert.equal(
+      qi.style.height,
+      undefined,
+      'routed panel must not restore legacy raw panelHeights entry',
+    );
+    qi.handle.fire('keydown', { key: 'ArrowDown' });
+    assert.deepEqual(saved, [['qiContributionsCollapse', 250]]);
+    cleanup();
+  } finally {
+    if (prevHeights === undefined) delete globals.toolOptions.panelHeights;
+    else globals.toolOptions.panelHeights = prevHeights;
+  }
+});

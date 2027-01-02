@@ -41,7 +41,6 @@
     "FriendsTavernService.getOtherTavernStates",
     "FriendsTavernService.getSittingPlayersCount",
     "GuildRaidsMapService.getNodeExtendedInfo",
-    "GuildRaidsOutpostService.getOutpost",
     "NoticeIndicatorService.getPlayerNoticeIndicators",
     "OtherPlayerService.getAwaitingFriendRequestCount",
     "OtherPlayerService.getCityProtections",

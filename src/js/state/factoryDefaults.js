@@ -70,6 +70,7 @@ const FACTORY_WORLD_SETTINGS = Object.freeze({
     treasurySize: 200,
     logsSize: 200,
     battlegroundsSize: 480,
+    qiContributionsSize: 480,
     expeditionSize: 200,
     visitSize: 200,
     rewardSize: 200,

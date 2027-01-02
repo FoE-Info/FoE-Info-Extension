@@ -1,5 +1,44 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · QI & GBG baseline retention, context map, target webhook gate, and unified viewports
+
+Ported and reconciled the QI & GBG panel and baseline improvements from the
+historical devbuild onto `development` while preserving `development`'s QI
+`AP Spent | Progress | Diff` table, red diff annotations, async storage read
+path, and Copy-only GBG Target Generator:
+
+- **QI baseline retention & settlement context route (`src/js/msg/GuildRaidsService.js`,
+  `scripts/rpc-contract.config.json`):**
+  - Retained the stored QI baseline snapshot and timestamp across repeated
+    `getMemberActivityOverview` polls (`indexQiBaseline`, `mergeQiBaseline`,
+    `qiEntryDecreased`, in-memory `qiBaseline` fallback on write failure, and
+    global reset detection on new rounds/seasons).
+  - Registered `GuildRaidsOutpostService.getOutpost` to flip view context to
+    `QI` and chain into `rewardIntake.handleIntakeMessage` (removed from
+    `deferred` in `scripts/rpc-contract.config.json`).
+- **GBG leaderboard compare-before-rebaseline & Message Center webhook gate
+  (`src/js/msg/GuildBattlegroundService.js`, `src/js/ui/renderGbgTargets.js`):**
+  - Notified GBG performance diffs before persisting the new snapshot and
+    `BGtime`, and preserved the stored baseline across `stateId: 'subscribed'`
+    re-subscriptions.
+  - Gated the Message Center GBG Target `Post` button and handler on
+    `Boolean(url?.discordTargetURL)` alongside guild permission.
+- **Unified viewport clamps (`src/js/fn/globals.mjs`,
+  `src/js/state/factoryDefaults.js`, `src/js/ui/panelResizeRegistry.js`,
+  `src/js/ui/quantumPanel.js`, `src/js/ui/gbgPanel.js`, `src/css/custom.scss`):**
+  - Shared one `480px` default viewport cap (overridable via
+    `qiContributionsSize` / `battlegroundsSize` above the `250px` floor) with
+    inner scroll across both roster and changes-only views for QI Contributions
+    and GBG, and skipped raw `panelHeights` restoration on named-key panels.
+  - Added `tests/ui/qi-contributions-viewport.test.mjs`,
+    `tests/ui/gbg-result-viewport.test.mjs`, and expanded
+    `tests/msg/guild-raids-service.test.mjs`,
+    `tests/msg/guild-raids-service-registration.test.mjs`,
+    `tests/msg/gbg-leaderboard-handler.test.mjs`,
+    `tests/ui/render-gbg-targets.test.mjs`,
+    `tests/ui/panel-resize-registry.test.mjs`, and
+    `tests/ui/context-view-filtering.test.mjs`.
+
 ## 2027-01-02 · Unified rewards intake, quest collect ledger, Blue Galaxy pickups, and loot-log lifecycle
 
 Ported and reconciled the Rewards Pipeline & Loot Log feature set from the

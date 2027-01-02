@@ -489,6 +489,14 @@ describe('Protocol Route Context Wiring', () => {
 
     dispatcher.invoke('GuildRaidsMapService', 'getOverview', {});
     assert.equal(getCurrentView(), 'QI');
+
+    setCurrentView('OWN_CITY');
+    dispatcher.invoke('GuildRaidsOutpostService', 'getOutpost', {
+      requestClass: 'GuildRaidsOutpostService',
+      requestMethod: 'getOutpost',
+      responseData: { gridId: 'guild_raids' },
+    });
+    assert.equal(getCurrentView(), 'QI');
   });
 
   it('OtherPlayerService.visitPlayer switches to OTHER_PLAYER', async () => {

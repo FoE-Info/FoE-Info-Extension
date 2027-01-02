@@ -17,7 +17,7 @@ test('GuildRaidsService Registration & Context Switching', async (t) => {
     assert.equal(typeof guildRaidsService.register, 'function');
   });
 
-  await t.test('register wires all 4 expected QI RPC routes', () => {
+  await t.test('register wires all 5 expected QI RPC routes', () => {
     const registered = [];
     const dispatcher = {
       register(requestClass, method, handler) {
@@ -37,6 +37,7 @@ test('GuildRaidsService Registration & Context Switching', async (t) => {
         ['RankingService', 'searchRanking'],
         ['GuildRaidsMapService', 'getOverview'],
         ['GuildRaidsService', 'getState'],
+        ['GuildRaidsOutpostService', 'getOutpost'],
       ],
     );
   });
@@ -126,6 +127,21 @@ test('GuildRaidsService Registration & Context Switching', async (t) => {
       });
       assert.equal(getCurrentView(), 'QI');
       assert.equal(activityRes.success, true);
+
+      // Test GuildRaidsOutpostService.getOutpost switches to QI and hands off to intake
+      setCurrentView('OWN_CITY');
+      const outpostHandler = handlers.get(
+        'GuildRaidsOutpostService.getOutpost',
+      );
+      assert.ok(outpostHandler);
+      const outpostRes = outpostHandler({
+        requestClass: 'GuildRaidsOutpostService',
+        requestMethod: 'getOutpost',
+        responseData: { gridId: 'guild_raids' },
+      });
+      assert.equal(getCurrentView(), 'QI');
+      assert.equal(outpostRes.observed, true);
+      assert.equal(outpostRes.routed, 0);
     },
   );
 
@@ -158,6 +174,7 @@ test('GuildRaidsService Registration & Context Switching', async (t) => {
       assert.ok(registeredKeys.has('RankingService.searchRanking'));
       assert.ok(registeredKeys.has('GuildRaidsMapService.getOverview'));
       assert.ok(registeredKeys.has('GuildRaidsService.getState'));
+      assert.ok(registeredKeys.has('GuildRaidsOutpostService.getOutpost'));
     },
   );
 });

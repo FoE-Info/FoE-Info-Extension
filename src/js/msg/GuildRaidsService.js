@@ -4,6 +4,10 @@
  * Dedicated domain service for Forge of Empires Quantum Incursions (QI).
  * Handles GuildRaidsService.getMemberActivityOverview and RankingService.searchRanking (category: guild_raids),
  * tracking guild member progress diffs, action points spent, and championship rankings.
+ *
+ * Also owns the QI context map: entry routes across GuildRaidsService (season
+ * state, member activity), GuildRaidsMapService (map overview), and
+ * GuildRaidsOutpostService (settlement shortcut, chaining into rewardIntake).
  */
 
 let logger = null;
@@ -20,12 +24,96 @@ function configurePresentation(callbacks = {}) {
 
 const { messageDispatcher } = require('../protocol/MessageDispatcher.js');
 const { quantumState } = require('../state/GuildDomainState.js');
+const { handleIntakeMessage } = require('./rewardIntake.js');
+
+const QI_BASELINE_KEY = 'qiPerformance';
+const QI_BASELINE_TIME_KEY = 'qiTime';
+
+function qiIdIndexKey(playerId) {
+  if (playerId === undefined || playerId === null || playerId === '') {
+    return null;
+  }
+  const asString = String(playerId);
+  return asString === '0' ? null : `id:${asString}`;
+}
+
+function indexQiBaseline(entries) {
+  const index = new Map();
+  if (!Array.isArray(entries)) return index;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const idKey = qiIdIndexKey(entry.playerId);
+    if (idKey) index.set(idKey, entry);
+    if (typeof entry.name === 'string' && entry.name) {
+      index.set(`name:${entry.name}`, entry);
+    }
+  }
+  return index;
+}
+
+function findQiBaselineEntry(index, playerId, name) {
+  const idKey = qiIdIndexKey(playerId);
+  if (idKey) {
+    const byId = index.get(idKey);
+    if (byId) return byId;
+  }
+  return typeof name === 'string' && name ?
+      index.get(`name:${name}`)
+    : undefined;
+}
+
+function qiSnapshotEntry(member) {
+  return {
+    playerId: member.playerId,
+    name: member.name,
+    progressContribution: member.progressContribution,
+    actionPoints: member.actionPoints,
+  };
+}
+
+function qiTimestamp(value) {
+  const asNumber = Number(value);
+  return Number.isFinite(asNumber) && asNumber > 0 ? asNumber : null;
+}
+
+function qiEntryDecreased(saved, member) {
+  const savedProgress = Number(saved?.progressContribution) || 0;
+  const savedActions = Number(saved?.actionPoints) || 0;
+  return (
+    member.progressContribution < savedProgress ||
+    member.actionPoints < savedActions
+  );
+}
+
+/**
+ * Advances the retained baseline only where needed: newly seen members are
+ * seeded at their current value and members whose cumulative counter fell
+ * backwards (round/season reset) are re-seeded. Existing rows stay intact so
+ * repeated overview polls accumulate changes instead of collapsing to zero.
+ */
+function mergeQiBaseline(entries, currentMembers) {
+  const index = indexQiBaseline(entries);
+  const merged = (Array.isArray(entries) ? entries : []).filter(
+    (entry) => entry && typeof entry === 'object',
+  );
+  for (const member of currentMembers) {
+    const saved = findQiBaselineEntry(index, member.playerId, member.name);
+    if (!saved) merged.push(qiSnapshotEntry(member));
+    else if (qiEntryDecreased(saved, member)) {
+      const position = merged.indexOf(saved);
+      if (position >= 0) merged[position] = qiSnapshotEntry(member);
+    }
+  }
+  return merged;
+}
 
 class GuildRaidsService {
   constructor() {
     this.memberActivity = [];
     this.leaderboard = [];
     this.lastSaved = null;
+    this.qiBaseline = { entries: [], savedAt: null };
+    this.baselinePersisted = false;
 
     this.handleMemberActivityOverview =
       this.handleMemberActivityOverview.bind(this);
@@ -58,8 +146,8 @@ class GuildRaidsService {
       withQiContext((msg) => this.handleMemberActivityOverview(msg)),
     );
 
-    dispatcher.register('RankingService', 'searchRanking', (msg) =>
-      this.handleSearchRanking(msg),
+    dispatcher.register('RankingService', 'searchRanking', (msg, ...rest) =>
+      this.handleSearchRanking(msg, ...rest),
     );
 
     dispatcher.register(
@@ -72,6 +160,19 @@ class GuildRaidsService {
       'GuildRaidsService',
       'getState',
       withQiContext((msg) => this.handleState(msg)),
+    );
+
+    // Settlement shortcut + intake hand-off: flip context to QI, then run
+    // the same intake handler the class fallback would run.
+    dispatcher.register(
+      'GuildRaidsOutpostService',
+      'getOutpost',
+      (msg, context) => {
+        try {
+          setCurrentView('QI');
+        } catch {}
+        return handleIntakeMessage(msg, { context });
+      },
     );
 
     logger?.debug('GuildRaidsService registered RPC handlers');
@@ -120,8 +221,8 @@ class GuildRaidsService {
 
   /**
    * Handles GuildRaidsService.getMemberActivityOverview RPC payload.
-   * Compares incoming progress and action points against the stored world snapshot,
-   * displays the previous save timestamp, and persists the new snapshot.
+   * Compares incoming progress and action points against the retained world
+   * snapshot, keeping that baseline intact across repeated polls.
    * @param {Object} msg JSON-RPC envelope
    * @param {Object} [storageAdapter] Storage interface with get/set methods
    */
@@ -131,16 +232,67 @@ class GuildRaidsService {
       : Array.isArray(msg?.responseData) ? msg.responseData
       : [];
 
-    const applyOverview = (savedList, previousSavedTime) => {
-      const savedMap = new Map();
-      if (Array.isArray(savedList)) {
-        for (const item of savedList) {
-          if (item?.playerId) savedMap.set(String(item.playerId), item);
-          if (item?.name) savedMap.set(item.name, item);
+    const persistBaseline = (entries, savedAt) => {
+      try {
+        if (storageAdapter && typeof storageAdapter.set === 'function') {
+          const r1 = storageAdapter.set(QI_BASELINE_KEY, entries);
+          const r2 = storageAdapter.set(QI_BASELINE_TIME_KEY, savedAt);
+          if (
+            typeof r1?.then === 'function' ||
+            typeof r2?.then === 'function'
+          ) {
+            return Promise.all([r1, r2]).then(
+              () => true,
+              (err) => {
+                logger?.error('Failed to persist QI baseline', {
+                  error: err?.message || String(err),
+                  members: entries.length,
+                });
+                return false;
+              },
+            );
+          }
+          return true;
         }
+        const storage = require('../fn/storage.js');
+        const defaultState = require('../vars/state.mjs');
+        const prefix = `${defaultState?.GameOrigin || 'default'}_`;
+        const r1 = storage.set(prefix + QI_BASELINE_KEY, entries);
+        const r2 = storage.set(prefix + QI_BASELINE_TIME_KEY, savedAt);
+        if (typeof r1?.then === 'function' || typeof r2?.then === 'function') {
+          return Promise.all([r1, r2]).then(
+            () => true,
+            (err) => {
+              logger?.error('Failed to persist QI baseline', {
+                error: err?.message || String(err),
+                members: entries.length,
+              });
+              return false;
+            },
+          );
+        }
+        return true;
+      } catch (err) {
+        logger?.error('Failed to persist QI baseline', {
+          error: err?.message || String(err),
+          members: entries.length,
+        });
+        return false;
       }
+    };
+
+    const applyOverview = (savedList, previousSavedTime) => {
+      const storedEntries = Array.isArray(savedList) ? savedList : [];
+      const baseline =
+        storedEntries.length > 0 ?
+          { entries: storedEntries, savedAt: qiTimestamp(previousSavedTime) }
+        : this.qiBaseline || { entries: [], savedAt: null };
+      const savedMap = indexQiBaseline(baseline.entries);
 
       const currentMembers = [];
+      let matchedCount = 0;
+      let resetCount = 0;
+      let unseenCount = 0;
       for (const row of rawRows) {
         const player = row?.player || {};
         const name = player.name || 'Unknown';
@@ -150,9 +302,7 @@ class GuildRaidsService {
         const progressContribution = Number(row?.progressContribution) || 0;
         const actionPoints = Number(row?.actionPoints) || 0;
 
-        const saved =
-          (playerId ? savedMap.get(String(playerId)) : null) ||
-          savedMap.get(name);
+        const saved = findQiBaselineEntry(savedMap, playerId, name);
         const savedProgress = Number(saved?.progressContribution) || 0;
         const savedAP = Number(saved?.actionPoints) || 0;
 
@@ -161,7 +311,7 @@ class GuildRaidsService {
         const actionPointsDiff =
           saved ? Math.max(0, actionPoints - savedAP) : 0;
 
-        currentMembers.push({
+        const member = {
           playerId,
           name,
           avatar,
@@ -170,63 +320,92 @@ class GuildRaidsService {
           actionPoints,
           progressDiff,
           actionPointsDiff,
-        });
+        };
+        if (!saved) unseenCount++;
+        else {
+          matchedCount++;
+          if (qiEntryDecreased(saved, member)) resetCount++;
+        }
+        currentMembers.push(member);
       }
 
+      const observedAt = Date.now();
       this.memberActivity = currentMembers;
-      const now = Date.now();
-      const displayLastSaved = previousSavedTime ?? null;
-      this.lastSaved = displayLastSaved;
 
-      // Snapshot current performance into storage for future diffs
-      const snapshot = currentMembers.map((m) => ({
-        playerId: m.playerId,
-        name: m.name,
-        progressContribution: m.progressContribution,
-        actionPoints: m.actionPoints,
-      }));
+      const hasBaseline = baseline.entries.length > 0;
+      const nextEntries = mergeQiBaseline(baseline.entries, currentMembers);
+      const globalReset = matchedCount > 0 && resetCount >= matchedCount;
+      const retainedSavedAt = qiTimestamp(baseline.savedAt);
+      const savedAt =
+        !hasBaseline || globalReset || !retainedSavedAt ?
+          observedAt
+        : retainedSavedAt;
+      const referenceChanged =
+        !hasBaseline ||
+        resetCount > 0 ||
+        unseenCount > 0 ||
+        !this.baselinePersisted;
 
-      if (storageAdapter && typeof storageAdapter.set === 'function') {
-        storageAdapter.set('qiPerformance', snapshot);
-        storageAdapter.set('qiTime', now);
-      } else {
-        try {
-          const storage = require('../fn/storage.js');
-          const defaultState = require('../vars/state.mjs');
-          const key =
-            (defaultState?.GameOrigin || 'default') + '_qiPerformance';
-          const timeKey = (defaultState?.GameOrigin || 'default') + '_qiTime';
-          storage.set(key, snapshot);
-          storage.set(timeKey, now);
-        } catch {}
-      }
+      this.qiBaseline = { entries: nextEntries, savedAt };
+      this.lastSaved = savedAt;
 
-      logger?.debug('Processed QI member activity overview', {
-        count: currentMembers.length,
-        hasChanges: currentMembers.some(
-          (m) => m.progressDiff > 0 || m.actionPointsDiff > 0,
-        ),
-      });
+      quantumState.setMemberActivity(currentMembers, savedAt);
 
-      quantumState.setMemberActivity(currentMembers, displayLastSaved);
-
-      return {
-        success: true,
-        totalMembers: currentMembers.length,
-        members: currentMembers,
+      const finish = (persisted) => {
+        if (referenceChanged) this.baselinePersisted = persisted;
+        logger?.debug('Processed QI member activity overview', {
+          count: currentMembers.length,
+          hasChanges: currentMembers.some(
+            (m) => m.progressDiff > 0 || m.actionPointsDiff > 0,
+          ),
+          baselineMembers: baseline.entries.length,
+          seededMembers: unseenCount,
+          resetMembers: resetCount,
+          rebaselined: !hasBaseline || globalReset,
+          baselineRetained: !referenceChanged,
+          baselinePersisted: this.baselinePersisted,
+          savedAt,
+        });
+        return {
+          success: true,
+          totalMembers: currentMembers.length,
+          members: currentMembers,
+          lastSaved: savedAt,
+        };
       };
+
+      if (referenceChanged) {
+        const persisted = persistBaseline(nextEntries, savedAt);
+        if (typeof persisted?.then === 'function') {
+          return persisted.then(finish);
+        }
+        return finish(persisted);
+      }
+      return finish(this.baselinePersisted);
     };
 
     if (storageAdapter && typeof storageAdapter.get === 'function') {
-      const savedListRes = storageAdapter.get('qiPerformance');
-      const savedTimeRes = storageAdapter.get('qiTime');
+      let savedListRes;
+      let savedTimeRes;
+      try {
+        savedListRes = storageAdapter.get(QI_BASELINE_KEY);
+      } catch {
+        savedListRes = null;
+      }
+      try {
+        savedTimeRes = storageAdapter.get(QI_BASELINE_TIME_KEY);
+      } catch {
+        savedTimeRes = null;
+      }
       if (
         typeof savedListRes?.then === 'function' ||
         typeof savedTimeRes?.then === 'function'
       ) {
-        return Promise.all([savedListRes, savedTimeRes]).then(
-          ([savedList, savedTime]) =>
-            applyOverview(savedList || [], savedTime ?? null),
+        return Promise.all([
+          Promise.resolve(savedListRes).catch(() => null),
+          Promise.resolve(savedTimeRes).catch(() => null),
+        ]).then(([savedList, savedTime]) =>
+          applyOverview(savedList || [], savedTime ?? null),
         );
       }
       return applyOverview(savedListRes || [], savedTimeRes ?? null);
@@ -236,15 +415,19 @@ class GuildRaidsService {
       const storage = require('../fn/storage.js');
       const worldStorage = require('../utils/worldStorage.js');
       const defaultState = require('../vars/state.mjs');
-      const key = (defaultState?.GameOrigin || 'default') + '_qiPerformance';
-      const timeKey = (defaultState?.GameOrigin || 'default') + '_qiTime';
+      const prefix = `${defaultState?.GameOrigin || 'default'}_`;
+      const key = prefix + QI_BASELINE_KEY;
+      const timeKey = prefix + QI_BASELINE_TIME_KEY;
 
       const hasBrowserLocal =
         typeof worldStorage.getStorageLocal === 'function' &&
         Boolean(worldStorage.getStorageLocal());
 
       if (hasBrowserLocal && typeof storage.get === 'function') {
-        return Promise.all([storage.get(key), storage.get(timeKey)])
+        return Promise.all([
+          storage.get(key).catch(() => null),
+          storage.get(timeKey).catch(() => null),
+        ])
           .then(([savedList, savedTime]) =>
             applyOverview(savedList || [], savedTime ?? null),
           )

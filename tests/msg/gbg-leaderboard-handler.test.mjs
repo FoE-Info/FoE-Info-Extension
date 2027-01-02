@@ -264,6 +264,94 @@ describe('GbgLeaderboardHandler Suite', () => {
   });
 
   describe('handleBattlegroundState', () => {
+    it('keeps the diff baseline across subscribe->leaderboard and persists only after the compare', async () => {
+      const origin = 'https://zz1.forgeofempires.com';
+      const saved = new Map();
+      const originalBrowser = globalThis.browser;
+      globalThis.browser = {
+        storage: {
+          local: {
+            get: async (key) => ({ [key]: saved.get(key) }),
+            set: async (items) => {
+              for (const [k, v] of Object.entries(items))
+                saved.set(k, structuredClone(v));
+            },
+            remove: async (key) => {
+              saved.delete(key);
+            },
+          },
+        },
+      };
+      try {
+        const members = [];
+        const perf = [];
+        const gbg = [];
+        const diffsAtNotify = [];
+        const opts = {
+          state: {
+            BattlegroundPerformance: perf,
+            GBGdata: gbg,
+            GuildMembers: members,
+            GameOrigin: origin,
+            EpocTime: 1700000500,
+            setBGtime: () => {},
+          },
+          storageApi: {
+            get: async (keys) =>
+              Object.fromEntries(keys.map((k) => [k, saved.get(k)])),
+          },
+          showOptions: { showBattleground: true },
+          onPerformanceUpdated: (current) => {
+            const base = members.find((m) => m.name === 'Fighter');
+            const now = current.find((p) => p.name === 'Fighter');
+            diffsAtNotify.push(
+              base && now ? now.wonBattles - base.wonBattles : 0,
+            );
+          },
+        };
+        const poll = (battlesWon) => ({
+          responseData: [
+            {
+              player: { name: 'Fighter' },
+              negotiationsWon: 1,
+              battlesWon,
+              attrition: 2,
+            },
+          ],
+        });
+
+        handlePlayerLeaderboard(poll(2), opts);
+        await new Promise((resolve) => setImmediate(resolve));
+        handlePlayerLeaderboard(poll(5), opts);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(diffsAtNotify[1], 3);
+
+        handleBattlegroundState(
+          {
+            responseData: {
+              stateId: 'subscribed',
+              playerLeaderboardEntries: [
+                {
+                  player: { name: 'Fighter' },
+                  negotiationsWon: 1,
+                  battlesWon: 5,
+                },
+              ],
+            },
+          },
+          { state: opts.state },
+        );
+        assert.ok(saved.has(origin));
+        assert.ok(saved.has(origin + 'BGtime'));
+
+        handlePlayerLeaderboard(poll(8), opts);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(diffsAtNotify[2], 3);
+      } finally {
+        globalThis.browser = originalBrowser;
+      }
+    });
+
     it('only processes when stateId is subscribed and executes onRow', () => {
       let setResultCalled = false;
       const originalSetResult = guildBattlegroundState.setResult;

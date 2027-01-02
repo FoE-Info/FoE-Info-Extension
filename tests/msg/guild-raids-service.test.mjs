@@ -58,10 +58,13 @@ test('GuildRaidsService Suite', async (t) => {
       assert.equal(top.progressDiff, 0);
       assert.equal(top.actionPointsDiff, 0);
 
-      // Verify stored in adapter; first save has no previous timestamp
-      assert.equal(service.getLastSaved(), null);
+      // First observation establishes and persists the retained baseline timestamp
+      assert.ok(
+        Number.isFinite(service.getLastSaved()) && service.getLastSaved() > 0,
+      );
       assert.ok(mockStorage.has('qiPerformance'));
       assert.ok(mockStorage.has('qiTime'));
+      assert.equal(mockStorage.get('qiTime'), service.getLastSaved());
     },
   );
 
@@ -95,10 +98,10 @@ test('GuildRaidsService Suite', async (t) => {
       const msg = memberContributionsFixture.captures[0];
       const result = service.handleMemberActivityOverview(msg, storageAdapter);
 
-      // Displays the previous save timestamp while writing a fresh one to storage
+      // Retains the baseline timestamp instead of overwriting it on re-polls
       assert.equal(service.getLastSaved(), prevTimestamp);
       assert.equal(quantumState.getLastSaved(), prevTimestamp);
-      assert.ok(mockStorage.get('qiTime') > prevTimestamp);
+      assert.equal(mockStorage.get('qiTime'), prevTimestamp);
 
       const topMember = result.members.find(
         (m) => m.name === 'SyntheticPlayer0269',
@@ -120,6 +123,124 @@ test('GuildRaidsService Suite', async (t) => {
       assert.ok(changed.length >= 1);
       assert.ok(changed.some((m) => m.name === 'SyntheticPlayer0269'));
       assert.ok(!changed.some((m) => m.playerId === 1000122));
+
+      // Subsequent re-poll with identical values keeps diffs intact (no self-baseline collapse)
+      const repoll = service.handleMemberActivityOverview(msg, storageAdapter);
+      const topAfterRepoll = repoll.members.find(
+        (m) => m.name === 'SyntheticPlayer0269',
+      );
+      assert.equal(topAfterRepoll.progressDiff, 120);
+      assert.equal(topAfterRepoll.actionPointsDiff, 2900);
+      assert.equal(service.getLastSaved(), prevTimestamp);
+    },
+  );
+
+  await t.test(
+    're-seeds baseline on a global round/season reset and survives failed writes',
+    () => {
+      const service = new GuildRaidsService();
+      const store = new Map();
+      const prevTs = 1798853799585;
+      store.set('qiTime', prevTs);
+      store.set('qiPerformance', [
+        {
+          playerId: 1001,
+          name: 'Alpha',
+          progressContribution: 500,
+          actionPoints: 10000,
+        },
+        {
+          playerId: 1002,
+          name: 'Beta',
+          progressContribution: 400,
+          actionPoints: 8000,
+        },
+      ]);
+      const adapter = {
+        get: (k) => store.get(k),
+        set: (k, v) => store.set(k, v),
+      };
+
+      // Global drop: new round started -> baseline re-seeds cleanly at new lower values
+      const resetRes = service.handleMemberActivityOverview(
+        {
+          responseData: {
+            rows: [
+              {
+                player: { player_id: 1001, name: 'Alpha' },
+                progressContribution: 20,
+                actionPoints: 500,
+              },
+              {
+                player: { player_id: 1002, name: 'Beta' },
+                progressContribution: 10,
+                actionPoints: 250,
+              },
+            ],
+          },
+        },
+        adapter,
+      );
+      assert.equal(resetRes.members[0].progressDiff, 0);
+      assert.equal(store.get('qiPerformance')[0].progressContribution, 20);
+      assert.ok(store.get('qiTime') !== prevTs);
+
+      // Next poll grows above the re-seeded baseline and keeps accumulating
+      const nextRes = service.handleMemberActivityOverview(
+        {
+          responseData: {
+            rows: [
+              {
+                player: { player_id: 1001, name: 'Alpha' },
+                progressContribution: 70,
+                actionPoints: 1500,
+              },
+            ],
+          },
+        },
+        adapter,
+      );
+      assert.equal(nextRes.members[0].progressDiff, 50);
+      assert.equal(nextRes.members[0].actionPointsDiff, 1000);
+
+      // Failed storage write retains in-memory baseline so next poll still diffs
+      const flaky = new GuildRaidsService();
+      const brokenAdapter = {
+        get: () => null,
+        set: () => {
+          throw new Error('quota');
+        },
+      };
+      flaky.handleMemberActivityOverview(
+        {
+          responseData: {
+            rows: [
+              {
+                player: { player_id: 2001, name: 'Gamma' },
+                progressContribution: 100,
+                actionPoints: 1000,
+              },
+            ],
+          },
+        },
+        brokenAdapter,
+      );
+      const flakyNext = flaky.handleMemberActivityOverview(
+        {
+          responseData: {
+            rows: [
+              {
+                player: { player_id: 2001, name: 'Gamma' },
+                progressContribution: 140,
+                actionPoints: 1600,
+              },
+            ],
+          },
+        },
+        brokenAdapter,
+      );
+      assert.equal(flakyNext.members[0].progressDiff, 40);
+      assert.equal(flakyNext.members[0].actionPointsDiff, 600);
     },
   );
 
@@ -176,7 +297,8 @@ test('GuildRaidsService Suite', async (t) => {
         );
         assert.equal(top.progressDiff, 40);
         assert.equal(top.actionPointsDiff, 24700);
-        assert.ok(backing[timeKey] > prevTimestamp);
+        // Retained baseline timestamp stays steady instead of advancing on poll
+        assert.equal(backing[timeKey], prevTimestamp);
       } finally {
         globalThis.browser = origBrowser;
         storage._clearMemoryCacheForTesting();

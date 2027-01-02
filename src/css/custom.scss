@@ -112,10 +112,9 @@ p,
   }
 }
 
+// Both filter views share one JS-enforced viewport cap with inner scroll;
+// the classes only carry the view-specific minimums.
 .gbg-changes-full {
-  height: auto !important;
-  max-height: none !important;
-  overflow-y: visible !important;
   min-width: 280px;
 }
 

@@ -16,6 +16,7 @@ const sizeSetters = {
   geContributionText: 'setExpeditionSize',
   geInternationalCollapse: 'setExpeditionSize',
   geContributionCollapse: 'setExpeditionSize',
+  qiContributionsCollapse: 'setQiContributionsSize',
 };
 
 // Panels with a dedicated renderer-owned binding. #rewardsText is managed by
@@ -67,7 +68,9 @@ function installPanelResizeHandles(
       viewport.classList.add('foe-panel-scroll');
       body.classList.add('foe-resizable-body');
       const shared =
-        require('../fn/globals.mjs').toolOptions?.panelHeights?.[body.id];
+        sizeSetters[body.id] ?
+          undefined
+        : require('../fn/globals.mjs').toolOptions?.panelHeights?.[body.id];
       if (Number.isFinite(shared) && shared >= 50)
         body.style.height = `${shared}px`;
       else if (sizes.has(body.id))

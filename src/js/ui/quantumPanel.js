@@ -18,9 +18,13 @@ let dateUtils = null;
 let i18n = null;
 let showOptions = { showQIChanges: false };
 let stateVars = {};
+let globals = null;
 
 try {
   collapse = require('../fn/collapse.mjs');
+} catch {}
+try {
+  globals = require('../fn/globals.mjs');
 } catch {}
 try {
   element = require('./AddElement.js');
@@ -61,18 +65,18 @@ const { escapeHTML } = require('../utils/escape.js');
 const QI_CONTRIBUTIONS_BOUNDED_HEIGHT = 480;
 const QI_LEADERBOARD_BOUNDED_HEIGHT = 260;
 
-function applyContributionsSizing(collapseEl, isChangesOnly) {
+function qiContributionsCap() {
+  const shared = Number(globals?.getToolOptions?.()?.qiContributionsSize);
+  return Number.isFinite(shared) && shared > 250 ?
+      shared
+    : QI_CONTRIBUTIONS_BOUNDED_HEIGHT;
+}
+
+function applyContributionsSizing(collapseEl) {
   if (!collapseEl || !collapseEl.style) return;
-  collapseEl.classList?.toggle?.('gbg-changes-full', Boolean(isChangesOnly));
-  if (isChangesOnly) {
-    collapseEl.style.height = 'auto';
-    collapseEl.style.maxHeight = 'none';
-    collapseEl.style.overflowY = 'visible';
-  } else {
-    collapseEl.style.height = `${QI_CONTRIBUTIONS_BOUNDED_HEIGHT}px`;
-    collapseEl.style.maxHeight = `${QI_CONTRIBUTIONS_BOUNDED_HEIGHT}px`;
-    collapseEl.style.overflowY = 'auto';
-  }
+  collapseEl.style.height = 'auto';
+  collapseEl.style.maxHeight = `${qiContributionsCap()}px`;
+  collapseEl.style.overflowY = 'auto';
 }
 
 function applyLeaderboardSizing(collapseEl) {
@@ -150,7 +154,7 @@ function renderQuantumContributionsCard(members, lastSavedTimestamp) {
       <strong><span data-i18n="qi_contributions">QI Contributions</span>: [${escapeHTML(worldLabel)}]</strong>
     </p>
     ${copyBtn}
-    <div id="qiContributionsCollapse" class="alert-info ${isChangesOnly ? 'gbg-changes-full ' : ''}overflow resize collapse ${isCollapsed ? '' : 'show'}">
+    <div id="qiContributionsCollapse" class="alert-info overflow resize collapse ${isCollapsed ? '' : 'show'}">
       <div class="mt-2 mb-1 px-1 d-flex flex-row justify-content-between align-items-center">
         <div class="form-check form-check-inline mb-0">
           <input class="form-check-input" type="checkbox" id="showQIchanges" ${isChangesOnly ? 'checked' : ''}>
@@ -209,9 +213,9 @@ function renderQuantumContributionsCard(members, lastSavedTimestamp) {
     'qiContributionsCollapse',
   );
   if (contributionsCollapseEl) {
-    applyContributionsSizing(contributionsCollapseEl, isChangesOnly);
+    applyContributionsSizing(contributionsCollapseEl);
     contributionsCollapseEl.addEventListener('shown.bs.collapse', () =>
-      applyContributionsSizing(contributionsCollapseEl, isChangesOnly),
+      applyContributionsSizing(contributionsCollapseEl),
     );
   }
 

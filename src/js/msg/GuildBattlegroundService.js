@@ -496,7 +496,6 @@ function handlePlayerLeaderboard(
           } else {
             gMembers.length = 0;
           }
-          storage.set(gOrigin + 'BGtime', eTime);
           if (items && items[gOrigin + 'BGtime']) {
             sBGtime(formatDateTime(items[gOrigin + 'BGtime']));
           } else {
@@ -511,13 +510,10 @@ function handlePlayerLeaderboard(
             }
           });
 
-          logger?.debug(
-            'Saving GBG performance:',
-            gOrigin,
-            localPerfList.length,
-          );
-          storage.set(gOrigin, localPerfList);
-
+          // Compare before re-baselining: the panel renders its changes
+          // against the retained snapshot, so the snapshot and its
+          // timestamp must only advance AFTER the diff has been computed
+          // and notified.
           if (typeof onPerformanceUpdated === 'function') {
             onPerformanceUpdated(perfList, gOrigin);
           } else {
@@ -526,6 +522,14 @@ function handlePlayerLeaderboard(
               gameOrigin: gOrigin,
             });
           }
+
+          logger?.debug(
+            'Saving GBG performance:',
+            gOrigin,
+            localPerfList.length,
+          );
+          storage.set(gOrigin, localPerfList);
+          storage.set(gOrigin + 'BGtime', eTime);
         })
         .catch((err) => {
           logger?.error('Failed to get GBG storage:', err);
@@ -542,17 +546,13 @@ function handleBattlegroundState(msg, { state = {} } = {}) {
   if (msg?.responseData?.stateId === 'subscribed') {
     guildBattlegroundState?.setTargetMessageActive?.(false);
     logger?.debug('handleBattlegroundState subscribed state received');
-    const gOrigin =
-      state.GameOrigin !== undefined ?
-        state.GameOrigin
-      : getStateVar('GameOrigin', '');
     const perfList =
       state.BattlegroundPerformance ||
       getStateVar('BattlegroundPerformance', []);
     const gbgList = state.GBGdata || getStateVar('GBGdata', []);
 
-    storage.remove(gOrigin + 'BGtime');
-    storage.remove(gOrigin);
+    // Keep the stored diff baseline intact on (re)subscription so the next
+    // leaderboard poll still shows changes since last save.
     perfList.length = 0;
     gbgList.length = 0;
 

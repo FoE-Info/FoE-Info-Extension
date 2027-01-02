@@ -33,6 +33,13 @@ try {
   post_webstore = require('../fn/post.js');
 } catch {}
 
+// Live `url` state object (mutated by setUrl; never reassigned). The post
+// affordance only makes sense with a configured webhook.
+let url = null;
+try {
+  url = require('../vars/state.mjs').url || null;
+} catch {}
+
 const { renderGbgTargetMessage } = require('./serviceDomBridge.js');
 
 let targetsTimer = null;
@@ -57,8 +64,9 @@ function renderTargetMessage(message, gbgState, onDismiss) {
   }
 
   const canPost =
-    (typeof helper?.checkGBG === 'function' && helper.checkGBG()) ||
-    Boolean(helper?.MyGuildPermissions & 64);
+    Boolean(url?.discordTargetURL) &&
+    ((typeof helper?.checkGBG === 'function' && helper.checkGBG()) ||
+      Boolean(helper?.MyGuildPermissions & 64));
   if (canPost && typeof element?.post === 'function') {
     targetsHTML += element.post(
       'targetPostID',

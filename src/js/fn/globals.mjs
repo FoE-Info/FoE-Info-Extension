@@ -8,6 +8,7 @@ export let toolOptions = {
   treasurySize: 200,
   logsSize: 200,
   battlegroundsSize: 480,
+  qiContributionsSize: 480,
   expeditionSize: 200,
   visitSize: 200,
   rewardSize: 200,
@@ -72,6 +73,10 @@ export function setLogsSize(height) {
 
 export function setBattlegroundSize(height) {
   saveSize('battlegroundsSize', height);
+}
+
+export function setQiContributionsSize(height) {
+  saveSize('qiContributionsSize', height);
 }
 
 export function setExpeditionSize(height) {

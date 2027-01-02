@@ -490,6 +490,8 @@ function renderBattlegroundResultCard(responseData = {}, options = {}) {
 // 4. ROSTER CHANGES & BATTLEGROUNDS PANEL
 // ============================================================================
 
+const DEFAULT_RESTRICTED_GBG_HEIGHT = 480;
+
 let heightGBG = toolOptions?.battlegroundsSize || 200;
 let gbgResizeObserver = null;
 
@@ -666,22 +668,17 @@ function fshowBattleground() {
       });
       gbgResizeObserver.observe(battlegroundDiv);
     }
-    if (isChangesOnly) {
-      battlegroundDiv.style.height = 'auto';
-      battlegroundDiv.style.maxHeight = 'none';
-      battlegroundDiv.style.overflowY = 'visible';
-    } else {
-      const DEFAULT_RESTRICTED_GBG_HEIGHT = 480;
-      const restrictedHeight =
-        toolOptions?.battlegroundsSize && toolOptions.battlegroundsSize > 250 ?
-          toolOptions.battlegroundsSize
-        : DEFAULT_RESTRICTED_GBG_HEIGHT;
-      battlegroundDiv.style.maxHeight = 'none';
-      battlegroundDiv.style.overflowY = 'auto';
-      const currentHeight = battlegroundDiv.clientHeight;
-      if (currentHeight > restrictedHeight) {
-        battlegroundDiv.style.height = `${restrictedHeight}px`;
-      }
+    // One shared viewport cap + inner scroll for BOTH filter views; content
+    // under the cap keeps its natural height in either view.
+    const restrictedHeight =
+      toolOptions?.battlegroundsSize && toolOptions.battlegroundsSize > 250 ?
+        toolOptions.battlegroundsSize
+      : DEFAULT_RESTRICTED_GBG_HEIGHT;
+    battlegroundDiv.style.maxHeight = 'none';
+    battlegroundDiv.style.overflowY = 'auto';
+    const currentHeight = battlegroundDiv.clientHeight;
+    if (currentHeight > restrictedHeight) {
+      battlegroundDiv.style.height = `${restrictedHeight}px`;
     }
   }
 
@@ -951,6 +948,6 @@ module.exports = {
   renderGbgLeaderboardPanel,
   renderProvinceCosts,
   bindGuildBattlegroundPanels,
-  DEFAULT_RESTRICTED_GBG_HEIGHT: 480,
+  DEFAULT_RESTRICTED_GBG_HEIGHT,
 };
 module.exports.default = module.exports;

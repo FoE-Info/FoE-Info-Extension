@@ -82,6 +82,9 @@ for (const scenario of [
     const raids = loadModule('src/js/msg/GuildRaidsService.js', {
       '../protocol/MessageDispatcher.js': { messageDispatcher: {} },
       '../state/GuildDomainState.js': { quantumState: {} },
+      './rewardIntake.js': {
+        handleIntakeMessage: () => ({ observed: true, routed: 0 }),
+      },
     });
     const calls = [];
     if (scenario !== 'no callback') {
