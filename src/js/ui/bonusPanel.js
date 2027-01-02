@@ -55,10 +55,11 @@ function isLimitedBonusEntry(entry) {
 }
 
 function formatLimitedBonuses(entries, store = metadataStore) {
+  const uniqueEntities = [...new Set(store.entities.values())];
   return entries
     .filter(isLimitedBonusEntry)
     .map((entry) => {
-      const buildings = [...store.entities.values()].filter(
+      const buildings = uniqueEntities.filter(
         (entity) =>
           entity.type === 'greatbuilding' &&
           (entity.passive_bonus?.type === entry.type ||

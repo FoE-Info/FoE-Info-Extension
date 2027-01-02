@@ -386,8 +386,11 @@ function registerLookup(identifier, url) {
   for (const key of new Set([identifier, rawId])) {
     BuildingEntityLookup[key] = url;
     metadataStore.registerLookupUrl(key, url);
-    resolver.persistBuildingEntityLookupDebounced(key, url);
   }
+  resolver.persistBuildingEntityLookupDebounced(
+    identifier === lookupKey ? identifier : rawId,
+    url,
+  );
   const match = cityRevision(url);
   const key = 'building_entity_' + rawId;
   if (match && match[1] === key) {
@@ -480,7 +483,7 @@ function processMetadataEntry(msg) {
     (msg.__class__.startsWith('CityEntity') ||
       msg.__class__ === 'GenericCityEntity');
 
-  if (isCityEntityClass || (id && name)) {
+  if (isCityEntityClass || (!msg.__class__ && id && name)) {
     processCityEntity(msg, id, name, CityEntityDefs);
     if (id) notifyMetadataUpdated();
     return;

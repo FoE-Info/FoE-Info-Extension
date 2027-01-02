@@ -5,6 +5,9 @@
  */
 
 const { metadataStore } = require('../state/MetadataStore.js');
+const {
+  compactCityEntityMetadata,
+} = require('../state/cityEntityCompactor.js');
 
 let logger = null;
 try {
@@ -81,13 +84,21 @@ function persistMetadataBatch(entries, stillCurrent = null, key) {
     const cache = cacheEntries(snapshot);
     const now = Date.now();
     for (const id of Object.keys(cache)) {
-      if (!cachedEntity(cache[id], now)) delete cache[id];
+      const valid = cachedEntity(cache[id], now);
+      if (!valid) {
+        delete cache[id];
+      } else {
+        cache[id] = { ...cache[id], data: compactCityEntityMetadata(valid) };
+      }
     }
     let changed = false;
     for (const [id, entry] of Object.entries(entries)) {
       if (stillCurrent && !stillCurrent(id)) continue;
       if (cache[id]?.fetchedAt > entry.fetchedAt) continue;
-      cache[id] = entry;
+      cache[id] = {
+        ...entry,
+        data: compactCityEntityMetadata(entry.data),
+      };
       changed = true;
     }
     if (changed)
@@ -114,7 +125,15 @@ function persistBuildingEntityLookupDebounced(id, url) {
     const target = pendingLookupKey;
     changes = {};
     pendingLookupKey = null;
-    mergeStorage(target, (stored) => ({ ...stored, ...patch }));
+    mergeStorage(target, (stored) => {
+      const merged = { ...stored, ...patch };
+      for (const id of Object.keys(patch)) {
+        if (id !== 'building_entity_lookup') {
+          delete merged[`building_entity_${id}`];
+        }
+      }
+      return merged;
+    });
   }, 2000);
 }
 
@@ -267,7 +286,7 @@ async function resolveMissingCityEntities(
               newlyFetched[item.id] = {
                 fetchedAt: Date.now(),
                 revision: rev,
-                data: json,
+                data: compactCityEntityMetadata(json),
               };
               return true;
             }
@@ -365,35 +384,16 @@ function getEntityId(id) {
 function processCityEntity(msg, id, name, CityEntityDefs) {
   if (!id) return;
   const resolvedName = name || msg.name || msg.title || null;
-  const normalizedEntry = { ...msg, name: resolvedName };
-  CityEntityDefs[id] = normalizedEntry;
-  if (msg.asset_id) CityEntityDefs[msg.asset_id] = normalizedEntry;
-
-  if (Array.isArray(msg.entity_levels)) {
-    msg.entity_levels.forEach((lvl) => {
-      if (lvl && lvl.id) {
-        CityEntityDefs[lvl.id] = { ...lvl, name: lvl.name || resolvedName };
-        if (lvl.asset_id) CityEntityDefs[lvl.asset_id] = CityEntityDefs[lvl.id];
-      }
-    });
-  }
-
-  if (typeof id === 'string') {
-    const rawEntityId = id.replace(/^building_entity_/, '');
-    CityEntityDefs[rawEntityId] = normalizedEntry;
-    CityEntityDefs[`building_entity_${rawEntityId}`] = normalizedEntry;
-
-    const cleanId = cleanEntityId(rawEntityId);
-    if (cleanId) {
-      CityEntityDefs[cleanId] = normalizedEntry;
-      CityEntityDefs[`building_entity_${cleanId}`] = normalizedEntry;
-      for (const p of CLEAN_PREFIXES) {
-        CityEntityDefs[`${p}${cleanId}`] = normalizedEntry;
-      }
-    }
-  }
+  const normalizedEntry = compactCityEntityMetadata({
+    ...msg,
+    id: msg.id ?? id,
+    name: resolvedName,
+  });
   markRevision(id, null);
   metadataStore.registerEntity(normalizedEntry);
+  if (CityEntityDefs && CityEntityDefs[id] !== normalizedEntry) {
+    CityEntityDefs[id] = normalizedEntry;
+  }
 }
 
 module.exports = {

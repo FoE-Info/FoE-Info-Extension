@@ -54,31 +54,23 @@ function indexEntityAliases(entitiesMap, entity) {
   if (Array.isArray(entity.entity_levels)) {
     entity.entity_levels.forEach((lvl) => {
       if (lvl && lvl.id) {
-        const merged = { ...entity, ...lvl, name: lvl.name || entity.name };
+        const merged = { ...lvl, name: lvl.name || entity.name };
         entitiesMap.set(lvl.id, merged);
         if (lvl.asset_id) entitiesMap.set(lvl.asset_id, merged);
       }
     });
   }
 
-  // Strip building_entity_ prefix alias and register cleanId variants
+  // Strip building_entity_ prefix alias and register cleanId fallback
+  // (peekEntity normalizes W_/R_/M_ prefixes down to cleanId on read).
   if (typeof entity.id === 'string') {
     const rawEntityId = entity.id.replace(/^building_entity_/, '');
-    entitiesMap.set(rawEntityId, entity);
+    if (rawEntityId !== entity.id) entitiesMap.set(rawEntityId, entity);
 
     const cleanId = cleanEntityId(rawEntityId);
-    if (cleanId) {
-      for (const alias of [
-        cleanId,
-        `building_entity_${cleanId}`,
-        `W_MultiAge_${cleanId}`,
-        `R_MultiAge_${cleanId}`,
-        `M_MultiAge_${cleanId}`,
-        `M_AllAge_${cleanId}`,
-      ]) {
-        const cur = entitiesMap.get(alias);
-        if (!cur || cur === previous) entitiesMap.set(alias, entity);
-      }
+    if (cleanId && cleanId !== entity.id && cleanId !== rawEntityId) {
+      const cur = entitiesMap.get(cleanId);
+      if (!cur || cur === previous) entitiesMap.set(cleanId, entity);
     }
   }
 }

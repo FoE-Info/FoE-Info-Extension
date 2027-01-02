@@ -1,5 +1,64 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Compact `CityEntity` metadata in RAM and disk, tighten intake, and deduplicate lookup/alias indexes
+
+Completed a static consumer audit across `src/` plus read-only live CDP
+measurements on an active `en7` `FoE-Info (DEV)` panel (`41.49 MB` JS heap
+after 23 `OtherPlayerService.visitPlayer` city visits): `metadataStore.entities`
+held `7,227` Map keys pointing to `1,007` unique objects (`7.18×` alias ratio,
+`25,238.5 KB` raw JSON, with `495` `GenericCityEntity` objects accounting for
+`23,989.1 KB` / `95.1%`, plus `18` leaked non-city objects including `6`
+`PVPArenaLeagueMetadata` at `339.2 KB`), while `chrome.storage.local` held
+`11,907.1 KB` across `metadata:cityEntities:en16` (`176` entries) and
+`metadata:cityEntities:en7` (`150` entries) plus `1,884.4 KB` of duplicated
+`building_entity_<id>` / `<id>` keys in `BuildingEntityLookup:*`.
+
+Simulated compaction against all `1,007` live RAM entities and `326` disk
+entries cut raw JSON by **−76.4% in RAM** (`25,238.5 KB` -> `5,947.4 KB`,
+saving `19.3 MB`) and **−77.9% on disk** (`11,907.1 KB` -> `2,633.9 KB`,
+saving `9.3 MB`) while retaining all 24 eras:
+
+- **Idempotent `CityEntity` compaction (`src/js/state/cityEntityCompactor.js`,
+  `src/js/msg/MetadataResolver.js`):** Projects `CityEntity` /
+  `GenericCityEntity` payloads on ingestion (`processCityEntity`) and
+  persistence (`resolveMissingCityEntities` and `persistMetadataBatch`,
+  transparently compacting existing version-1 disk entries on write without
+  breaking schema compatibility) down to the verified consumed fields across
+  calculators, registries, and UI: top-level identity/size/GB fields,
+  `entity_levels` (preserving untyped bonus values), relevant `abilities`, and
+  five `components[era]` sub-keys (`socialInteraction` on `AllAge`, `boosts`,
+  `set_bonuses`, `production.options`, and useful unit/goods/FP/chest
+  `lookup.rewards` with cross-era reference preservation and `1 / origLen`
+  fallback dropChance preservation).
+- **Tightened non-city metadata intake (`src/js/msg/MetadataService.js`):**
+  Restricted fallback `(id && name)` ingestion in `processMetadataEntry` to
+  entries without `__class__`, preventing non-city metadata classes
+  (`PVPArenaLeagueMetadata`, `AllyRarityMetadata`, `AllyTypeMetadata`) from
+  leaking into `metadataStore.entities` while preserving `CityEntity*`,
+  `GenericCityEntity`, and classless synthetic fixtures.
+- **Deduplicated `BuildingEntityLookup` disk persistence
+  (`src/js/msg/MetadataService.js`, `src/js/msg/MetadataResolver.js`):**
+  Persists one canonical key (`rawId`, keeping `building_entity_lookup`
+  verbatim) instead of writing both `building_entity_<id>` and `<id>`, and
+  prunes legacy `building_entity_<id>` duplicates during storage merges (~50%
+  disk reduction on `BuildingEntityLookup:*`).
+- **Reduced alias/level duplication and fixed Bonus panel fallback
+  (`src/js/state/entityResolver.js`, `src/js/msg/MetadataResolver.js`,
+  `src/js/ui/bonusPanel.js`):** Removed redundant synthetic prefix keys
+  (`W_MultiAge_`/`R_MultiAge_`/`M_MultiAge_`/`M_AllAge_`/`building_entity_`)
+  that `peekEntity` already resolves via `cleanId`, stopped cloning full parent
+  entities onto `entity_levels` sub-entries, eliminated duplicate `CityEntityDefs`
+  registration in `processCityEntity`, and deduplicated `store.entities.values()`
+  with `new Set()` in `formatLimitedBonuses`.
+- **Regression & calculator-parity tests:** Expanded
+  `tests/msg/metadata-compaction.test.mjs` and
+  `tests/ui/bonus-render-binding.test.mjs` to assert idempotency, raw vs.
+  compacted parity across `CityStatsCalculator`, `VisitedCityStatsCalculator`,
+  `DailyProductionAidCalculator`, `BlueGalaxyCalculator`,
+  `GreatBuildingRegistry`, `GreatBuildingCalculator`, and `spatialUtils`,
+  non-city class isolation, legacy disk compaction, lookup deduplication, alias
+  reduction, and Bonus panel GB name deduplication.
+
 ## 2027-01-02 · Optimistic `BattlefieldService` losses and PvP/shop RPC scope
 
 Applied two follow-ups from passive live PvP Arena observation (10 fights, 0

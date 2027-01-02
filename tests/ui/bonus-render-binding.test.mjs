@@ -134,3 +134,25 @@ test('passive percentage bonuses are excluded from the Bonus panel', () => {
   assert.doesNotMatch(html, /Seed Vault|Helping Hands|Flying Island|19%/);
   assert.match(html, /48<\/strong>.*Remaining/);
 });
+
+test('formatLimitedBonuses deduplicates aliased Great Building entries in metadataStore', () => {
+  const himeji = {
+    id: 'X_VirtualFuture_Landmark1',
+    name: 'Himeji Castle',
+    type: 'greatbuilding',
+    passive_bonus: { type: 'spoils_of_war' },
+  };
+  const store = {
+    entities: new Map([
+      ['X_VirtualFuture_Landmark1', himeji],
+      ['VirtualFuture_Landmark1', himeji],
+      ['building_entity_X_VirtualFuture_Landmark1', himeji],
+    ]),
+  };
+  const html = bindingPkg.formatLimitedBonuses(
+    [{ type: 'spoils_of_war', remaining: 5 }],
+    store,
+  );
+  assert.equal((html.match(/Himeji Castle/g) || []).length, 1);
+  assert.doesNotMatch(html, /Himeji Castle \/ Himeji Castle/);
+});
