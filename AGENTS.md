@@ -15,6 +15,10 @@ to locate the relevant guide. Read [architecture](docs/architecture.md),
   Never automate gameplay or replay requests against live servers.
 - Keep captures outside the checkout. Exclude credentials, tokens, cookies,
   private communications and identifying data before recording or sharing.
+- Keep temporary clones, scratch work and verification logs out of the home
+  directory. Use a dedicated directory under the OS temp directory (for
+  example `mktemp -d "${TMPDIR:-/tmp}/foe-verify.XXXXXXXX"`) and remove it
+  when the run finishes, including failed runs.
 - Update the relevant guide and maintenance record with significant decisions,
   evidence, limitations, verification results and remaining work. Keep these
   instructions shared across tools and providers.

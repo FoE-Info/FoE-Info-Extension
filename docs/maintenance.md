@@ -1,5 +1,16 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Keep temporary verification clones out of the home directory
+
+Earlier clean-clone verification runs created throwaway `mktemp -d` clones
+directly under `$HOME` (`foecheck*`, `foephase*`, `foe-cache-*`,
+`foe-ingestion-*`, `foe-order-*`, `.foe-handshake.*`) and never removed them.
+The original `/tmp` coverage failure was fixed in
+`scripts/quality/coverage-thresholds.mjs` (see the path-exclusion entry below),
+so home-directory clones are no longer needed. `AGENTS.md` and
+`CONTRIBUTING.md` now require temporary clones and logs to live under the OS
+temp directory and to be removed when the run ends.
+
 ## 2027-01-02 · Align visited city era name, `Critical Hit` label, and close button layout
 
 - **`Critical Hit` label (`src/i18n/en.json`, `src/js/ui/components/statFormatters.js`):**

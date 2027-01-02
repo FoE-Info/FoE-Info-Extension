@@ -36,6 +36,10 @@ files for one logical purpose. Report checks actually run and unresolved
 limitations in the change description. Manual browser testing uses an existing
 game session and the [browser debugging guide](docs/browser-debugging.md).
 
+When verifying in a separate clean clone, create it under the OS temp directory
+(for example `mktemp -d "${TMPDIR:-/tmp}/foe-verify.XXXXXXXX"`), never directly
+in the home directory, and remove it after the run.
+
 ## Optional tools and release
 
 Browser helpers require a CDP-enabled Chrome session. Metadata downloads observe
