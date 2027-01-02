@@ -1,5 +1,30 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Fix Copper chat rate leaking into Gold GBs and visited players
+
+Live passive CDP inspection of `OtherPlayerService.visitPlayer` viewing a Gold
+Arc (`The Arc 170 [Gold]`) with `world:en7:donation.goldPercent = 110` showed
+the GB Donation card displaying `1.9: 18025FP` instead of `1.1` while `BE`
+correctly used the Gold Arc bonus (`11574FP`). Root causes:
+
+- **Single-rate thread titles (`src/js/fn/rateParser.js`):**
+  `extractRatesFromTitle` returned `{ copper: rate, gold: rate }` for any
+  single-rate thread title (such as `"1.9 Thread"`), applying `190%` to Gold
+  Great Buildings. Scoped single-rate matches by tier (`rate >= 150` sets
+  `{ copper: rate }`; `rate < 150` sets `{ gold: rate }`) so the other tier
+  falls back to the user's configured per-world rate. Slash-separated pairs
+  (`1.92 / 1.2`) continue to set both tiers explicitly.
+- **Stale chat rates persisting into other-player views
+  (`src/js/msg/OtherPlayerService.js`):** `OtherPlayerService.visitPlayer` and
+  `GreatBuildingsService.getOtherPlayerOverview` did not clear
+  `conversationRates`, so the last opened Message Center thread's rate leaked
+  into visited cities and social-bar GB overviews. Both handlers now call
+  `setConversationRates(null)` so non-chat GB views always use the configured
+  Copper and Gold rates.
+- **Regression tests:** Updated `tests/msg/conversation-service.test.mjs`,
+  `tests/msg/great-buildings-options.test.mjs`, and
+  `tests/msg/social-services-registration.test.mjs`.
+
 ## 2027-01-02 · Configurable Copper & Gold GB donation percentages
 
 Added per-world configuration for both Copper and Gold Great Building donation

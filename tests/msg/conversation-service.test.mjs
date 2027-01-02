@@ -70,7 +70,9 @@ describe('ConversationService Suite', () => {
     assert.equal(extractRatesFromTitle('GB 1.92 / 90%'), null);
     assert.deepEqual(extractRatesFromTitle('GB 1.95'), {
       copper: 195,
-      gold: 195,
+    });
+    assert.deepEqual(extractRatesFromTitle('GB 1.23'), {
+      gold: 123,
     });
     assert.equal(extractRatesFromTitle('No rate here'), null);
   });

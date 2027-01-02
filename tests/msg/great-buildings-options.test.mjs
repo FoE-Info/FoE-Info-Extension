@@ -443,12 +443,27 @@ test('Great Buildings Options & Donation Helper Suite', async (t) => {
         selected.currentTier = { value: 'gold' };
         showGreatBuldingDonation();
         assert.equal(greatBuildingsState.getDonation().currentPercent, 125);
+        // Single-rate Copper thread must not overwrite configured Gold rate
+        greatBuildingsService.setCurrentGoldPercent(110);
+        getConversation({ responseData: { title: '1.9 Thread' } });
+        selected.currentTier = { value: 'gold' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 110);
+        selected.currentTier = { value: 'copper' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 190);
+        // Single-rate Gold thread must not overwrite configured Copper rate
         getConversation({ responseData: { title: 'GB 1.23' } });
+        selected.currentTier = { value: 'gold' };
         showGreatBuldingDonation();
         assert.equal(greatBuildingsState.getDonation().currentPercent, 123);
-        getConversation({ responseData: { title: 'No rate here' } });
+        selected.currentTier = { value: 'copper' };
         showGreatBuldingDonation();
-        assert.equal(greatBuildingsState.getDonation().currentPercent, 120);
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 195);
+        getConversation({ responseData: { title: 'No rate here' } });
+        selected.currentTier = { value: 'gold' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 110);
         selected.currentTier = { value: 'copper' };
         showGreatBuldingDonation();
         assert.equal(greatBuildingsState.getDonation().currentPercent, 195);

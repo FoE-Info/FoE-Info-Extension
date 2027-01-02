@@ -41,7 +41,11 @@ function extractRatesFromTitle(title) {
   }
 
   const rate = extractRateFromTitle(title);
-  return rate ? { copper: rate, gold: rate } : null;
+  if (!rate) return null;
+  // Single-rate threads apply only to their matching tier (>=150% Copper,
+  // <150% Gold) so a 1.9 thread never overwrites the configured Gold rate
+  // (and a 1.2 Gold thread never overwrites the configured Copper rate).
+  return rate >= 150 ? { copper: rate } : { gold: rate };
 }
 
 module.exports = { extractRateFromTitle, extractRatesFromTitle };

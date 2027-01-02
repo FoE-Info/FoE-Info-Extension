@@ -50,6 +50,11 @@ try {
   GbDonationService = require('./GbDonationService.js');
 } catch {}
 
+let setConversationRates = () => {};
+try {
+  ({ setConversationRates } = require('./GreatBuildingsService.js'));
+} catch {}
+
 let setCurrentView = () => {};
 try {
   ({ setCurrentView } = require('../state/viewState.js'));
@@ -306,6 +311,8 @@ function register(dispatcher, options = {}) {
   const targetUpdateActions =
     options.otherPlayerServiceUpdateActions || otherPlayerServiceUpdateActions;
   const targetSetCurrentView = options.setCurrentView || setCurrentView;
+  const targetSetConversationRates =
+    options.setConversationRates || setConversationRates;
   const targetGbRegistry =
     options.gbRegistry || options.GreatBuildingRegistry || defaultGbRegistry;
   const targetGbSelected = options.GBselected || gbSelected;
@@ -323,6 +330,9 @@ function register(dispatcher, options = {}) {
   dispatcher.register('OtherPlayerService', 'visitPlayer', (msg, context) => {
     if (typeof targetSetCurrentView === 'function') {
       targetSetCurrentView('OTHER_PLAYER');
+    }
+    if (typeof targetSetConversationRates === 'function') {
+      targetSetConversationRates(null);
     }
     const gbs = msg?.responseData?.city_map?.entities || [];
     const pid =
@@ -380,6 +390,9 @@ function register(dispatcher, options = {}) {
     'GreatBuildingsService',
     'getOtherPlayerOverview',
     (msg) => {
+      if (typeof targetSetConversationRates === 'function') {
+        targetSetConversationRates(null);
+      }
       if (
         Array.isArray(msg?.responseData) &&
         targetGbRegistry?.registerGreatBuilding

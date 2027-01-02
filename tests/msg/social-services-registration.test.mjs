@@ -101,6 +101,7 @@ test('OtherPlayerService & ConversationService Registration Suite', async (t) =>
       let registeredPid = null;
       let visitCalled = false;
       let clearCalled = false;
+      const clearedConversationRates = [];
 
       const mockRegistry = {
         registerGreatBuildings(gbs, pid) {
@@ -127,6 +128,9 @@ test('OtherPlayerService & ConversationService Registration Suite', async (t) =>
           visitCalled = true;
         },
         setCurrentView,
+        setConversationRates: (rates) => {
+          clearedConversationRates.push(rates);
+        },
       });
 
       const handler = handlers['OtherPlayerService.visitPlayer'];
@@ -150,6 +154,13 @@ test('OtherPlayerService & ConversationService Registration Suite', async (t) =>
       assert.equal(registeredGbs.length, 1);
       assert.equal(clearCalled, true);
       assert.equal(visitCalled, true);
+      assert.deepEqual(clearedConversationRates, [null]);
+
+      // GreatBuildingsService.getOtherPlayerOverview also clears stale chat rates
+      handlers['GreatBuildingsService.getOtherPlayerOverview']({
+        responseData: [],
+      });
+      assert.deepEqual(clearedConversationRates, [null, null]);
     },
   );
 
