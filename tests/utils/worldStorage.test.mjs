@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createRequire } from 'node:module';
 import test from 'node:test';
+import { Worker } from 'node:worker_threads';
 import worldStorage from '../../src/js/utils/worldStorage.js';
 
 const { getGlobalSettings, updateGlobalSettings, _clearMemoryCacheForTesting } =
@@ -192,4 +195,367 @@ test('overlapping partial saves preserve both fields in storage and the warm cac
   const cold = await worldStorage.getWorldSettings('en7');
   assert.equal(cold.showOptions.showStats, false);
   assert.equal(cold.collapses.collapseBattleground, false);
+});
+
+function loadIndependentWorldStoragePair(t) {
+  const req = createRequire(import.meta.url);
+  const resolved = req.resolve('../../src/js/utils/worldStorage.js');
+  const originalCached = req.cache[resolved];
+  delete req.cache[resolved];
+  const ctxA = req(resolved);
+  delete req.cache[resolved];
+  const ctxB = req(resolved);
+  if (originalCached) req.cache[resolved] = originalCached;
+  else delete req.cache[resolved];
+  t.after(() => {
+    ctxA._clearMemoryCacheForTesting();
+    ctxB._clearMemoryCacheForTesting();
+  });
+  return [ctxA, ctxB];
+}
+
+function createSharedContextStorage({ holdKey = null, holdCount = 2 } = {}) {
+  const store = Object.create(null);
+  const listeners = new Set();
+  const held = [];
+  let activeHoldKey = holdKey;
+  let activeHoldCount = holdCount;
+  let heldPeak = 0;
+  let barrierTriggered = false;
+
+  const local = {
+    async get(keys) {
+      if (typeof keys === 'string') {
+        return {
+          [keys]: keys in store ? structuredClone(store[keys]) : undefined,
+        };
+      }
+      if (Array.isArray(keys)) {
+        const res = {};
+        for (const k of keys) {
+          res[k] = k in store ? structuredClone(store[k]) : undefined;
+        }
+        return res;
+      }
+      return structuredClone(store);
+    },
+    async set(obj) {
+      if (
+        activeHoldKey &&
+        !barrierTriggered &&
+        Object.prototype.hasOwnProperty.call(obj, activeHoldKey)
+      ) {
+        const gate = Promise.withResolvers();
+        held.push(gate);
+        if (held.length > heldPeak) heldPeak = held.length;
+        if (held.length >= activeHoldCount) {
+          barrierTriggered = true;
+          for (const g of held) g.resolve();
+        }
+        await gate.promise;
+      }
+      const changes = {};
+      for (const [k, v] of Object.entries(obj)) {
+        const oldValue = k in store ? structuredClone(store[k]) : undefined;
+        store[k] = structuredClone(v);
+        changes[k] = { oldValue, newValue: structuredClone(v) };
+      }
+      for (const fn of listeners) {
+        try {
+          fn(changes, 'local');
+        } catch {}
+      }
+    },
+  };
+
+  return {
+    store,
+    local,
+    armBarrier(key, count = 2) {
+      activeHoldKey = key;
+      activeHoldCount = count;
+      held.length = 0;
+      heldPeak = 0;
+      barrierTriggered = false;
+    },
+    getHeldPeak: () => heldPeak,
+    browser: {
+      storage: {
+        local,
+        onChanged: {
+          addListener: (fn) => listeners.add(fn),
+          removeListener: (fn) => listeners.delete(fn),
+        },
+      },
+    },
+  };
+}
+
+function withoutNavigatorLocks(t) {
+  const desc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const origLocks = globalThis.navigator?.locks;
+  const locksDesc =
+    globalThis.navigator ?
+      Object.getOwnPropertyDescriptor(globalThis.navigator, 'locks')
+    : undefined;
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    writable: true,
+    value: { ...globalThis.navigator, locks: undefined },
+  });
+  t.after(() => {
+    if (desc) Object.defineProperty(globalThis, 'navigator', desc);
+    else delete globalThis.navigator;
+    if (globalThis.navigator && locksDesc) {
+      Object.defineProperty(globalThis.navigator, 'locks', locksDesc);
+    } else if (globalThis.navigator && origLocks !== undefined) {
+      try {
+        globalThis.navigator.locks = origLocks;
+      } catch {}
+    }
+  });
+}
+
+test(
+  'cross-context concurrency (unlocked): concurrent registerKnownWorld preserves all worlds',
+  { timeout: 5000 },
+  async (t) => {
+    withoutNavigatorLocks(t);
+    const [ctxA, ctxB] = loadIndependentWorldStoragePair(t);
+    const shared = createSharedContextStorage({
+      holdKey: 'global:settings',
+      holdCount: 2,
+    });
+    shared.store['global:settings'] = {
+      language: 'auto',
+      theme: 'auto',
+      lastActiveWorld: 'en7',
+      knownWorlds: ['en7'],
+      timeFormatting: {
+        mode: 'local',
+        hourCycle: 'auto',
+        dateFormat: 'auto',
+      },
+    };
+    globalThis.browser = shared.browser;
+    t.after(uninstall);
+
+    await Promise.all([
+      ctxA.registerKnownWorld('en8'),
+      ctxB.registerKnownWorld('en9'),
+    ]);
+
+    assert.ok(
+      shared.getHeldPeak() >= 2,
+      `expected >= 2 overlapping global writes; saw ${shared.getHeldPeak()}`,
+    );
+    assert.deepEqual([...shared.store['global:settings'].knownWorlds].sort(), [
+      'en7',
+      'en8',
+      'en9',
+    ]);
+  },
+);
+
+test(
+  'cross-context concurrency (unlocked): concurrent same-field webhook writes preserve both sub-keys',
+  { timeout: 5000 },
+  async (t) => {
+    withoutNavigatorLocks(t);
+    const [ctxA, ctxB] = loadIndependentWorldStoragePair(t);
+    const shared = createSharedContextStorage();
+    globalThis.browser = shared.browser;
+    t.after(uninstall);
+
+    await ctxA.getWorldSettings('en7');
+    await ctxB.getWorldSettings('en7');
+    shared.armBarrier('world:en7:webhooks', 2);
+
+    const discordUrl = 'https://discord.com/api/webhooks/111/alpha';
+    const sheetUrl = 'https://script.google.com/macros/s/beta/exec';
+
+    await Promise.all([
+      ctxA.saveWorldSettings('en7', {
+        webhooks: { discordTargetURL: discordUrl },
+      }),
+      ctxB.saveWorldSettings('en7', {
+        webhooks: { sheetGuildURL: sheetUrl },
+      }),
+    ]);
+
+    assert.ok(
+      shared.getHeldPeak() >= 2,
+      `expected >= 2 overlapping webhook writes; saw ${shared.getHeldPeak()}`,
+    );
+    assert.equal(
+      shared.store['world:en7:webhooks'].discordTargetURL,
+      discordUrl,
+    );
+    assert.equal(shared.store['world:en7:webhooks'].sheetGuildURL, sheetUrl);
+    assert.equal(
+      shared.store['world:en7'].webhooks.discordTargetURL,
+      discordUrl,
+    );
+    assert.equal(shared.store['world:en7'].webhooks.sheetGuildURL, sheetUrl);
+
+    ctxA._clearMemoryCacheForTesting();
+    const cold = await ctxA.getWorldSettings('en7');
+    assert.equal(cold.webhooks.discordTargetURL, discordUrl);
+    assert.equal(cold.webhooks.sheetGuildURL, sheetUrl);
+  },
+);
+
+test(
+  'cross-context concurrency (unlocked): concurrent disjoint field writes survive hot and cold reads',
+  { timeout: 5000 },
+  async (t) => {
+    withoutNavigatorLocks(t);
+    const [ctxA, ctxB] = loadIndependentWorldStoragePair(t);
+    const shared = createSharedContextStorage();
+    globalThis.browser = shared.browser;
+    t.after(uninstall);
+
+    await ctxA.getWorldSettings('en7');
+    await ctxB.getWorldSettings('en7');
+    shared.armBarrier('world:en7', 2);
+
+    await Promise.all([
+      ctxA.saveWorldSettings('en7', { showOptions: { showStats: false } }),
+      ctxB.saveWorldSettings('en7', {
+        collapses: { collapseBattleground: false },
+      }),
+    ]);
+
+    assert.ok(shared.getHeldPeak() >= 2);
+    const hotA = await ctxA.getWorldSettings('en7');
+    const hotB = await ctxB.getWorldSettings('en7');
+    assert.equal(hotA.showOptions.showStats, false);
+    assert.equal(hotA.collapses.collapseBattleground, false);
+    assert.equal(hotB.showOptions.showStats, false);
+    assert.equal(hotB.collapses.collapseBattleground, false);
+
+    ctxA._clearMemoryCacheForTesting();
+    const cold = await ctxA.getWorldSettings('en7');
+    assert.equal(cold.showOptions.showStats, false);
+    assert.equal(cold.collapses.collapseBattleground, false);
+  },
+);
+
+test(
+  'cross-context concurrency (Web Locks): separate worker holding lock serializes global and world writes',
+  { timeout: 5000 },
+  async (t) => {
+    const shared = createSharedContextStorage();
+    shared.store['global:settings'] = {
+      language: 'auto',
+      theme: 'auto',
+      lastActiveWorld: 'en7',
+      knownWorlds: ['en7'],
+      timeFormatting: { mode: 'local', hourCycle: 'auto', dateFormat: 'auto' },
+    };
+    const getCalls = [];
+    const origGet = shared.local.get;
+    shared.local.get = async (keys) => {
+      getCalls.push(keys);
+      return origGet(keys);
+    };
+    globalThis.browser = shared.browser;
+    _clearMemoryCacheForTesting();
+    t.after(uninstall);
+
+    const worker = new Worker(
+      `
+      const { parentPort, workerData } = require('node:worker_threads');
+      navigator.locks.request(workerData, () => new Promise((resolve) => {
+        parentPort.once('message', resolve);
+        parentPort.postMessage('locked');
+      }));
+      `,
+      { eval: true, workerData: 'worldStorage:global' },
+    );
+    t.after(() => worker.terminate());
+    await once(worker, 'message');
+
+    const pending = worldStorage.registerKnownWorld('en8');
+    await new Promise((r) => setImmediate(r));
+    assert.equal(
+      getCalls.length,
+      0,
+      'global write must wait for worldStorage:global Web Lock before reading',
+    );
+
+    shared.store['global:settings'].knownWorlds.push('en9');
+    worker.postMessage('release');
+    await pending;
+
+    assert.deepEqual([...shared.store['global:settings'].knownWorlds].sort(), [
+      'en7',
+      'en8',
+      'en9',
+    ]);
+
+    // Verify per-world lock serialization for saveWorldSettings.
+    await worldStorage.getWorldSettings('en7');
+    getCalls.length = 0;
+    const worldWorker = new Worker(
+      `
+      const { parentPort, workerData } = require('node:worker_threads');
+      navigator.locks.request(workerData, () => new Promise((resolve) => {
+        parentPort.once('message', resolve);
+        parentPort.postMessage('locked');
+      }));
+      `,
+      { eval: true, workerData: 'worldStorage:world:en7' },
+    );
+    t.after(() => worldWorker.terminate());
+    await once(worldWorker, 'message');
+
+    const discordUrl = 'https://discord.com/api/webhooks/222/local';
+    const sheetUrl = 'https://script.google.com/macros/s/remote/exec';
+    const worldPending = worldStorage.saveWorldSettings('en7', {
+      webhooks: { discordTargetURL: discordUrl },
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(
+      getCalls.length,
+      0,
+      'world write must wait for worldStorage:world:en7 Web Lock before reading',
+    );
+
+    shared.store['world:en7:webhooks'] = {
+      ...shared.store['world:en7:webhooks'],
+      sheetGuildURL: sheetUrl,
+    };
+    worldWorker.postMessage('release');
+    await worldPending;
+
+    assert.equal(
+      shared.store['world:en7:webhooks'].discordTargetURL,
+      discordUrl,
+    );
+    assert.equal(shared.store['world:en7:webhooks'].sheetGuildURL, sheetUrl);
+  },
+);
+
+test('cross-context concurrency (unlocked): adversarial contention stops after bounded attempts', async (t) => {
+  withoutNavigatorLocks(t);
+  const shared = createSharedContextStorage();
+  let setCount = 0;
+  const origSet = shared.local.set;
+  shared.local.set = async (obj) => {
+    setCount++;
+    await origSet(obj);
+    if (obj['global:settings']) {
+      shared.store['global:settings'] = {
+        ...obj['global:settings'],
+        theme: `adversary-${setCount}`,
+      };
+    }
+  };
+  globalThis.browser = shared.browser;
+  _clearMemoryCacheForTesting();
+  t.after(uninstall);
+
+  await updateGlobalSettings((g) => ({ ...g, language: 'de' }));
+  assert.equal(setCount, 3, 'verify-and-replay must cap retries at 3 attempts');
 });

@@ -30,6 +30,7 @@ const {
   sanitizeWorldId,
   saveWorldSettings,
   setWorld,
+  updateGlobalSettings,
 } = require('./utils/storage.js');
 const { loadAll, setLocale, translateContainer } = require('./utils/i18n.js');
 
@@ -204,21 +205,16 @@ function isOptionsFormValid() {
 }
 
 async function saveCurrentSettings() {
-  const b = getBrowser();
   const worldSettings = readWorldSettingsFromForm();
   await saveWorldSettings(activeWorld, worldSettings);
   const globalForm = readGlobalSettingsFromForm();
-  const globals = await getGlobalSettings();
-  const updatedGlobals = {
+  await updateGlobalSettings((globals) => ({
     ...globals,
     language: globalForm.language,
     theme: globalForm.theme || 'auto',
     timeFormatting: globalForm.timeFormatting,
     lastActiveWorld: activeWorld,
-  };
-  if (b?.storage?.local) {
-    await b.storage.local.set({ 'global:settings': updatedGlobals });
-  }
+  }));
   try {
     const { setTimeFormattingConfig } = require('./utils/date.js');
     setTimeFormattingConfig(globalForm.timeFormatting);
@@ -243,7 +239,6 @@ function onFormInput(e) {
 }
 
 async function onWorldChange(e) {
-  const b = getBrowser();
   const nextWorld = sanitizeWorldId(e.target.value);
   if (nextWorld === activeWorld) return;
   clearTimeout(autoSaveTimer);
@@ -252,12 +247,10 @@ async function onWorldChange(e) {
   activeWorld = nextWorld;
   setWorld(activeWorld);
 
-  const globals = await getGlobalSettings();
-  if (b?.storage?.local) {
-    await b.storage.local.set({
-      'global:settings': { ...globals, lastActiveWorld: activeWorld },
-    });
-  }
+  const globals = await updateGlobalSettings((current) => ({
+    ...current,
+    lastActiveWorld: activeWorld,
+  }));
 
   const newSettings = await getWorldSettings(activeWorld);
   populateForm(newSettings, globals);

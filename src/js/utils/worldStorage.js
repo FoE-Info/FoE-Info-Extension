@@ -361,6 +361,66 @@ async function getWorldSettings(worldId = currentWorldId) {
 const worldSaveQueues = new Map();
 
 /**
+ * Maximum read-write-verify attempts for cross-context writes when a shared
+ * Web Lock is unavailable or bypassed by an unlocked writer.
+ *
+ * Concurrency guarantee:
+ * - When `navigator.locks` is available (same extension origin across panels
+ *   and options pages), `worldStorage:global` and `worldStorage:world:<id>`
+ *   exclusive Web Locks serialize read-modify-write cycles end-to-end.
+ * - When `navigator.locks` is unavailable (or an external writer bypasses the
+ *   lock), bounded verify-and-replay (up to 3 attempts) narrows the lost-update
+ *   window without compare-and-swap. This is NOT linearizable under unlocked
+ *   concurrent writes: a write landing after verification or an equal-content
+ *   overwrite cannot be detected, and persistent contention stops after 3
+ *   attempts with the last bounded write standing (no unbounded ping-pong).
+ */
+const CROSS_CONTEXT_WRITE_ATTEMPTS = 3;
+const MAX_EQUALITY_DEPTH = 8;
+
+function withStorageLock(lockName, fn) {
+  const locks = typeof navigator !== 'undefined' ? navigator?.locks : null;
+  if (locks && typeof locks.request === 'function') {
+    return locks.request(lockName, fn);
+  }
+  return fn();
+}
+
+function valuesEqual(a, b, depth = 0) {
+  if (Object.is(a, b)) return true;
+  if (depth >= MAX_EQUALITY_DEPTH) return false;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false;
+    }
+    for (let i = 0; i < a.length; i++) {
+      if (!valuesEqual(a[i], b[i], depth + 1)) return false;
+    }
+    return true;
+  }
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i];
+    if (!Object.prototype.hasOwnProperty.call(b, key)) return false;
+    if (!valuesEqual(a[key], b[key], depth + 1)) return false;
+  }
+  return true;
+}
+
+function ownedFieldSurvived(persistedField, owned) {
+  if (!owned || typeof owned !== 'object' || Array.isArray(owned)) {
+    return valuesEqual(persistedField, owned);
+  }
+  if (!persistedField || typeof persistedField !== 'object') return false;
+  return Object.entries(owned).every(([k, v]) =>
+    valuesEqual(persistedField[k], v),
+  );
+}
+
+/**
  * Saves a partial world settings update.
  *
  * Each top-level field present in `partialSettings` is persisted to its own
@@ -398,55 +458,88 @@ async function persistWorldSettings(worldId, partialSettings) {
     getWorldKey(wid),
     ...WORLD_FIELDS.map((field) => getWorldFieldKey(wid, field)),
   ];
-  // Reloads start with an empty cache; other contexts can also make a warm
-  // cache stale. Read the authoritative fields before merging a partial save.
-  // A failed read rejects instead of overwriting saved settings with defaults.
-  const stored = local ? readWorldSnapshot(await local.get(keys), wid) : null;
-  const current = mergeWithWorldDefaults({
-    ...memoryWorldCache[wid],
-    ...stored,
+
+  let updated = null;
+  let wroteFields = false;
+
+  await withStorageLock(`worldStorage:world:${wid}`, async () => {
+    for (let attempt = 0; attempt < CROSS_CONTEXT_WRITE_ATTEMPTS; attempt++) {
+      // Reloads start with an empty cache; other contexts can also make a warm
+      // cache stale. Read the authoritative fields before merging a partial save.
+      // A failed read rejects instead of overwriting saved settings with defaults.
+      const stored =
+        local ? readWorldSnapshot(await local.get(keys), wid) : null;
+      const current = mergeWithWorldDefaults({
+        ...memoryWorldCache[wid],
+        ...stored,
+      });
+
+      const changedFields = {};
+      for (const field of WORLD_FIELDS) {
+        if (partial[field] === undefined) continue;
+        const base = current[field];
+        changedFields[field] = { ...base, ...partial[field] };
+      }
+
+      const fieldNames = Object.keys(changedFields);
+      if (fieldNames.length === 0) {
+        updated = current;
+        return;
+      }
+
+      wroteFields = true;
+
+      // Per-field in-memory update: mutate the shared cached object instead of
+      // replacing it, so a concurrent save of a different field is preserved.
+      const cached = memoryWorldCache[wid] || current;
+      Object.assign(cached, current);
+      for (const [field, value] of Object.entries(changedFields)) {
+        cached[field] = value;
+      }
+      memoryWorldCache[wid] = cached;
+
+      updated = mergeWithWorldDefaults(cached);
+      if (!local) return;
+
+      // Rejection propagates to the caller (observable persistence failures —
+      // never claim success for a write that did not land).
+      const payload = { [getWorldKey(wid)]: updated };
+      for (const [field, value] of Object.entries(changedFields)) {
+        payload[getWorldFieldKey(wid, field)] = value;
+      }
+      await local.set(payload);
+
+      if (attempt + 1 >= CROSS_CONTEXT_WRITE_ATTEMPTS) return;
+
+      // Verify owned partial keys survived in storage; replay on collision.
+      const verifyKeys = fieldNames.map((f) => getWorldFieldKey(wid, f));
+      const verified = await local.get(verifyKeys).catch(() => null);
+      if (!verified) return;
+      const allSurvived = fieldNames.every((field) =>
+        ownedFieldSurvived(
+          verified[getWorldFieldKey(wid, field)],
+          partial[field],
+        ),
+      );
+      if (allSurvived) return;
+    }
   });
 
-  const changedFields = {};
-  for (const field of WORLD_FIELDS) {
-    if (partial[field] === undefined) continue;
-    const base = current[field];
-    changedFields[field] = { ...base, ...partial[field] };
+  if (wroteFields) {
+    await registerKnownWorld(wid);
   }
-
-  if (Object.keys(changedFields).length === 0) {
-    return current;
-  }
-
-  // Per-field in-memory update: mutate the shared cached object instead of
-  // replacing it, so a concurrent save of a different field is preserved.
-  const cached = memoryWorldCache[wid] || current;
-  Object.assign(cached, current);
-  for (const [field, value] of Object.entries(changedFields)) {
-    cached[field] = value;
-  }
-  memoryWorldCache[wid] = cached;
-
-  const updated = mergeWithWorldDefaults(cached);
-  if (local) {
-    // Rejection propagates to the caller (Change 3: observable persistence
-    // failures — never claim success for a write that did not land).
-    const payload = { [getWorldKey(wid)]: updated };
-    for (const [field, value] of Object.entries(changedFields))
-      payload[getWorldFieldKey(wid, field)] = value;
-    await local.set(payload);
-  }
-  await registerKnownWorld(wid);
   return updated;
 }
 
 async function resetWorldSettings(worldId) {
   const wid = sanitizeWorldId(worldId);
-  const fresh = createFreshWorldSettings();
-  memoryWorldCache[wid] = fresh;
-  const local = getStorageLocal();
-  if (local) await local.set(buildWorldWritePayload(wid, fresh));
-  return fresh;
+  return withStorageLock(`worldStorage:world:${wid}`, async () => {
+    const fresh = createFreshWorldSettings();
+    memoryWorldCache[wid] = fresh;
+    const local = getStorageLocal();
+    if (local) await local.set(buildWorldWritePayload(wid, fresh));
+    return fresh;
+  });
 }
 
 let globalWriteQueue = Promise.resolve();
@@ -454,31 +547,49 @@ let globalWriteQueue = Promise.resolve();
 /**
  * Serialized global:settings writer.
  *
- * Chains writes through a promise queue and re-reads the persisted value
- * inside the critical section, so unrelated global mutations (lastActiveWorld,
- * knownWorlds, language/theme/timeFormatting) cannot overwrite each other with
- * a stale snapshot. Note: the queue serializes writers within this extension
- * context; the fresh re-read narrows (but cannot fully eliminate) the race
- * against another extension context.
+ * Chains writes through a process-local queue plus an origin-scoped Web Lock
+ * (`worldStorage:global` when `navigator.locks` is available) and a bounded
+ * verify-and-replay loop (`CROSS_CONTEXT_WRITE_ATTEMPTS = 3`) so concurrent
+ * mutations across panels/options pages (`lastActiveWorld`, `knownWorlds`,
+ * `language`/`theme`/`timeFormatting`) do not overwrite each other with stale
+ * snapshots. Callers must pass a pure, replay-safe `mutate` callback.
  *
  * @param {Function} mutate - Receives a shallow copy of current globals,
  *   returns the updated object (or falsy to keep current).
  * @returns {Promise<Object>} The persisted globals.
  */
 async function updateGlobalSettings(mutate) {
-  const run = globalWriteQueue.then(async () => {
-    const local = getStorageLocal();
-    let current = memoryGlobalCache;
-    if (local) {
-      const res = await local.get('global:settings').catch(() => null);
-      if (res && res['global:settings']) current = res['global:settings'];
-    }
-    if (!current) current = createFreshGlobalSettings();
-    const updated = mutate({ ...current }) || current;
-    memoryGlobalCache = updated;
-    if (local) await local.set({ 'global:settings': updated });
-    return updated;
-  });
+  const run = globalWriteQueue.then(() =>
+    withStorageLock('worldStorage:global', async () => {
+      const local = getStorageLocal();
+      let updated = null;
+      for (let attempt = 0; attempt < CROSS_CONTEXT_WRITE_ATTEMPTS; attempt++) {
+        let current = memoryGlobalCache;
+        if (local) {
+          const res = await local.get('global:settings').catch(() => null);
+          if (res && res['global:settings']) current = res['global:settings'];
+        }
+        if (!current) current = createFreshGlobalSettings();
+        updated = mutate({ ...current }) || current;
+        memoryGlobalCache = updated;
+        if (!local) return updated;
+
+        await local.set({ 'global:settings': updated });
+
+        if (attempt + 1 >= CROSS_CONTEXT_WRITE_ATTEMPTS) return updated;
+
+        const verifyRes = await local.get('global:settings').catch(() => null);
+        const persisted = verifyRes?.['global:settings'];
+        if (!persisted || valuesEqual(persisted, updated)) {
+          return updated;
+        }
+        // Another context landed a different snapshot; update memory cache
+        // and replay `mutate` against the newer persisted state.
+        memoryGlobalCache = persisted;
+      }
+      return updated;
+    }),
+  );
   globalWriteQueue = run.then(
     () => undefined,
     () => undefined,

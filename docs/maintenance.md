@@ -1,5 +1,40 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Cross-context storage write concurrency (`worldStorage.js`, `options.js`)
+
+Reproduced cross-context lost updates across two independent `worldStorage.js`
+instances sharing simulated `browser.storage.local` with overlapping held
+writes (`heldPeak >= 2`): concurrent `registerKnownWorld('en8')` /
+`registerKnownWorld('en9')` dropped `'en8'`, and concurrent same-field
+`webhooks` saves (`discordTargetURL` vs `sheetGuildURL`) clobbered the earlier
+sub-key. Disjoint per-field saves (`showOptions` vs `collapses`) already
+survived.
+
+Fixes:
+
+- **Origin-scoped Web Locks + bounded verify-and-replay
+  (`src/js/utils/worldStorage.js`):** Wrapped `updateGlobalSettings`,
+  `persistWorldSettings`, and `resetWorldSettings` in origin-scoped exclusive
+  Web Locks (`worldStorage:global` and `worldStorage:world:<id>`, never nested)
+  when `navigator.locks` is available, serializing cross-panel read-modify-write
+  cycles end-to-end. Added a bounded verify-and-replay fallback
+  (`CROSS_CONTEXT_WRITE_ATTEMPTS = 3`, depth-bounded value equality) so
+  unlocked or non-cooperating concurrent writes still detect collisions and
+  replay without unbounded ping-pong, while preserving write-failure
+  propagation and disjoint per-field keys. Under unlocked concurrent writes the
+  fallback narrows but does not eliminate the lost-update window (not
+  linearizable without compare-and-swap).
+- **Route Options page through `updateGlobalSettings` (`src/js/options.js`):**
+  Replaced direct `b.storage.local.set({ 'global:settings': ... })` writes in
+  `saveCurrentSettings()` and `onWorldChange()` with `updateGlobalSettings(...)`
+  so Options page saves cannot overwrite `knownWorlds` written by an open
+  DevTools panel.
+- **Tests:** Added independent two-context unlocked collision reproducers,
+  disjoint-field checks, real `worker_threads` Web Lock serialization tests for
+  both `worldStorage:global` and `worldStorage:world:en7`, and a bounded retry
+  cap test in `tests/utils/worldStorage.test.mjs`. All 21 targeted tests and
+  full `npm run verify` passed.
+
 ## 2027-01-02 · Keep `MetadataStore` subscribers alive across `reset()`
 
 Reproduced and fixed subscriber loss across `MetadataStore.reset()`

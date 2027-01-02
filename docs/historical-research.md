@@ -113,14 +113,15 @@ For an authorized [passive investigation](browser-debugging.md):
    All three now preserve zero and default only null or missing chances to
    one. The missing-value default preserves existing behavior. Confirm its
    meaning if such an option appears during passive client observation.
-2. **Metadata and storage lifecycle (T201–204).** Expired/incompatible cache
-   hydration, post-world-reset render invalidation, alias eviction/cleanup in
-   `GreatBuildingRegistry`, `entityResolver`, and `legacyEntityProxy`, and
-   `MetadataStore.reset()` subscriber ownership (T203) are now covered by
-   regression tests and verified fixes (synthetic evidence). Still open:
-   cross-context storage write concurrency (T204 — test two independent
-   contexts with shared simulated storage comparing same-field writes with
-   disjoint writes; a queue in one panel cannot prove isolation).
+2. **Metadata and storage lifecycle (T201–204) · offline suite complete.**
+   Expired/incompatible cache hydration, post-world-reset render invalidation,
+   alias eviction/cleanup (`GreatBuildingRegistry`, `entityResolver`,
+   `legacyEntityProxy`), `MetadataStore.reset()` subscriber ownership (T203),
+   and cross-context storage write concurrency (`worldStorage.js` Web Locks +
+   bounded verify-and-replay, plus routing `options.js` through
+   `updateGlobalSettings`, T204) are all covered by regression tests and
+   verified fixes (synthetic evidence; live multi-panel confirmation remains
+   open).
 3. **Mechanics requiring observation (T303 and domain notes).** Compare
    own-city and aided production with matching options, adjacency and era
    before attributing differences to rounding. The old GE difficulty-five
