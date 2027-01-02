@@ -359,6 +359,36 @@ function formatCritStrikeHTML(spec = {}) {
   return `<div><span data-i18n="crit_strike">Crit Strike</span>: ${formatPercent(total)}</div>`;
 }
 
+const PASSIVE_BONUS_DISPLAY = [
+  ['helping_hands', 'limited_bonus_helping_hands', 'Helping Hands'],
+  [
+    'helping_hands_boosted',
+    'limited_bonus_helping_hands_boosted',
+    'Enhanced Helping Hands',
+  ],
+  [
+    'plunder_and_pillage',
+    'limited_bonus_plunder_and_pillage',
+    'Plunder and Pillage',
+  ],
+  ['mysterious_shards', 'limited_bonus_mysterious_shards', 'Mysterious Shards'],
+  ['totem_drop', 'limited_bonus_totem_drop', 'Relic Hunt'],
+];
+
+function formatPassiveBonusesHTML(spec = {}) {
+  const map = spec?.passiveBonuses;
+  if (!map || typeof map !== 'object') return '';
+  let html = '';
+  for (const [type, i18nKey, fallbackLabel] of PASSIVE_BONUS_DISPLAY) {
+    const raw = map[type];
+    if (raw == null) continue;
+    const bn = BigNumber.isBigNumber(raw) ? raw : new BigNumber(raw);
+    if (bn.isNaN() || !bn.isFinite() || bn.lte(0)) continue;
+    html += `<div><span data-i18n="${i18nKey}">${fallbackLabel}</span>: ${formatPercent(bn)}</div>`;
+  }
+  return html;
+}
+
 function formatUnitsHTML(
   stats = {},
   playerInfo = {},
@@ -411,6 +441,7 @@ module.exports = {
   formatClanGoodsHTML,
   formatFpHTML,
   formatCritStrikeHTML,
+  formatPassiveBonusesHTML,
   formatUnitsHTML,
   buildUnaidedIndicatorHTML,
 };

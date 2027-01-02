@@ -103,14 +103,18 @@ test('limited bonus rows show only reported bonuses and resolve building names f
   assert.doesNotMatch(html, /Kraken|47/);
 });
 
-test('passive chances and shard spawning never render as remaining uses', () => {
+test('passive percentage bonuses are excluded from the Bonus panel', () => {
   const html = bindingPkg.formatLimitedBonuses(
     [
       {
         type: 'helping_hands',
         kind: 'passive',
         buildingName: 'Seed Vault',
-        value: 10,
+        value: 21,
+      },
+      {
+        type: 'helping_hands_boosted',
+        value: 5,
       },
       {
         type: 'mysterious_shards',
@@ -119,12 +123,14 @@ test('passive chances and shard spawning never render as remaining uses', () => 
         remaining: 19,
         amount: 19,
       },
+      {
+        type: 'spoils_of_war',
+        kind: 'limited',
+        remaining: 48,
+      },
     ],
     { entities: new Map() },
   );
-  assert.match(html, /Seed Vault/);
-  assert.match(html, /10%/);
-  assert.match(html, /Flying Island/);
-  assert.match(html, /19%/);
-  assert.doesNotMatch(html, /Remaining/);
+  assert.doesNotMatch(html, /Seed Vault|Helping Hands|Flying Island|19%/);
+  assert.match(html, /48<\/strong>.*Remaining/);
 });

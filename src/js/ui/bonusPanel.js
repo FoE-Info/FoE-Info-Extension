@@ -39,8 +39,24 @@ function updateDailyForgePoints(total) {
     fpSpan.innerHTML = `<span data-i18n="daily">Daily</span>: ${total}FP`;
 }
 
+const PASSIVE_BONUS_TYPES = new Set([
+  'helping_hands',
+  'helping_hands_boosted',
+  'plunder_and_pillage',
+  'mysterious_shards',
+  'totem_drop',
+]);
+
+function isLimitedBonusEntry(entry) {
+  if (!entry || typeof entry.type !== 'string') return false;
+  if (entry.kind === 'passive') return false;
+  if (PASSIVE_BONUS_TYPES.has(entry.type)) return false;
+  return true;
+}
+
 function formatLimitedBonuses(entries, store = metadataStore) {
   return entries
+    .filter(isLimitedBonusEntry)
     .map((entry) => {
       const buildings = [...store.entities.values()].filter(
         (entity) =>
@@ -60,11 +76,6 @@ function formatLimitedBonuses(entries, store = metadataStore) {
         translated && translated !== key ?
           translated
         : entry.type.replaceAll('_', ' ');
-      if (entry.kind === 'passive') {
-        const chance =
-          entry.type === 'mysterious_shards' ? entry.amount : entry.value;
-        return `<div>${escapeHTML(buildingName || label)}${buildingName ? ' — ' + escapeHTML(label) : ''}${chance != null && Number.isFinite(Number(chance)) ? ': ' + escapeHTML(chance) + '%' : ''}</div>`;
-      }
       const remaining = entry.remaining == null ? '—' : String(entry.remaining);
       return `<div>${escapeHTML(buildingName || label)}${buildingName ? ' — ' + escapeHTML(label) : ''}: <strong>${escapeHTML(remaining)}</strong> <span data-i18n="remaining">Remaining</span></div>`;
     })
@@ -75,8 +86,10 @@ function renderBonusSummary(bonusHTML, state = {}, entries = []) {
   if (typeof document === 'undefined') return;
   const bonus = document.getElementById('bonus');
   if (!bonus) return;
+  const limitedEntries =
+    Array.isArray(entries) ? entries.filter(isLimitedBonusEntry) : [];
   const hasAny =
-    entries.length ||
+    limitedEntries.length ||
     state.aid ||
     state.spoils ||
     state.diplomatic ||
@@ -106,9 +119,10 @@ function renderBonusSummary(bonusHTML, state = {}, entries = []) {
   }
   const body = document.getElementById('bonusText');
   if (body)
-    body.innerHTML = entries.length ? formatLimitedBonuses(entries) : bonusHTML;
+    body.innerHTML =
+      limitedEntries.length ? formatLimitedBonuses(limitedEntries) : bonusHTML;
   translateContainer(bonus);
-  logger.debug('bonus panel rendered', { count: entries.length });
+  logger.debug('bonus panel rendered', { count: limitedEntries.length });
 }
 
 function bindBonusPanel(

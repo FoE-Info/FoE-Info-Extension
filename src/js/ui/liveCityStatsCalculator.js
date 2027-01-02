@@ -175,6 +175,7 @@ function calculateLiveCityStats({
       criticalStrike: new BigNumber(city?.AOCriticalStrike || 0).plus(
         new BigNumber(city?.CCCriticalStrike || 0),
       ),
+      passiveBonuses: { ...(city?.PassiveBonuses || {}) },
     },
   };
 }

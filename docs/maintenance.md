@@ -1,5 +1,27 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Move passive GB percentage bonuses to City Overview; keep Bonus panel for remaining-use charges
+
+Separated permanent passive GB percentage bonuses (`helping_hands`,
+`helping_hands_boosted`, `plunder_and_pillage`, `mysterious_shards`,
+`totem_drop`) from remaining-use limited bonuses:
+
+- **Bonus panel (`src/js/msg/BonusService.mjs`, `src/js/ui/bonusPanel.js`):**
+  Restricted `updateOwnCityBonuses`, `getLimitedBonuses`, and
+  `formatLimitedBonuses`/`renderBonusSummary` to limited-use bonuses (`XX
+Remaining`) only, excluding passive percentage GB bonuses.
+- **City Overview (`src/js/state/CityDomainState.js`,
+  `src/js/msg/StartupService.js`, `src/js/calc/CityMapEntityProcessor.js`,
+  `src/js/calc/units/UnitCalculator.js`, `src/js/calc/CityStatsCalculator.js`,
+  `src/js/calc/VisitedCityStatsCalculator.js`,
+  `src/js/ui/liveCityStatsCalculator.js`,
+  `src/js/ui/components/statFormatters.js`,
+  `src/js/ui/templates/ownCityCard.js`,
+  `src/js/ui/templates/visitedCityCard.js`):**
+  Collected passive GB bonuses into `special.passiveBonuses` and rendered them
+  directly under `Crit Strike` using existing `limited_bonus_*` i18n keys in
+  both own and visited City Overview cards.
+
 ## 2027-01-02 · Exclude idle/unconnected production buildings from Daily Production & Unaided warnings
 
 Live city inspection confirmed that `12` idle `Neo Checkmate Square - Lv. 2`

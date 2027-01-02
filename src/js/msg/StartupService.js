@@ -209,6 +209,7 @@ function resetCityStartupState(City, options = {}) {
   City.Attack = City.Defense = City.CityAttack = City.CityDefense = 0;
   City.ArcBonus = City.ArcBonusGold = City.ChatBonus = 0;
   City.AOCriticalStrike = City.CCCriticalStrike = City.CriticalStrike = 0;
+  City.PassiveBonuses = {};
 
   const resetBonus =
     options.resetDailyBonusAccumulator || resetDailyBonusAccumulator;

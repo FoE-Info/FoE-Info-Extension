@@ -303,6 +303,44 @@ test('City Card Bonus Lines Suite', async (t) => {
   );
 
   await t.test(
+    'buildOwnCityCard & buildVisitedCityCard: render passive GB bonuses directly under Crit Strike',
+    () => {
+      const spec = {
+        arcPercent: new BigNumber(96),
+        chatBonus: new BigNumber(749),
+        goodsPerQuest: new BigNumber(42),
+        aoCriticalStrike: new BigNumber(45),
+        ccCriticalStrike: new BigNumber(0),
+        passiveBonuses: {
+          helping_hands: 21,
+          helping_hands_boosted: 5,
+          mysterious_shards: 19,
+        },
+      };
+      const ownHtml = buildOwnCityCard({ ...baseOwnParams, spec });
+      const visitedHtml = buildVisitedCityCard({ ...baseVisitedParams, spec });
+
+      for (const html of [ownHtml, visitedHtml]) {
+        const critIdx = html.indexOf('Crit Strike</span>: 45%');
+        const hhIdx = html.indexOf(
+          'data-i18n="limited_bonus_helping_hands">Helping Hands</span>: 21%',
+        );
+        const ehhIdx = html.indexOf(
+          'data-i18n="limited_bonus_helping_hands_boosted">Enhanced Helping Hands</span>: 5%',
+        );
+        const msIdx = html.indexOf(
+          'data-i18n="limited_bonus_mysterious_shards">Mysterious Shards</span>: 19%',
+        );
+        const prodIdx = html.indexOf('Daily Production');
+        assert.ok(critIdx > -1, 'Crit Strike must render');
+        assert.ok(hhIdx > critIdx && hhIdx < ehhIdx);
+        assert.ok(ehhIdx > hhIdx && ehhIdx < msIdx);
+        assert.ok(msIdx > ehhIdx && msIdx < prodIdx);
+      }
+    },
+  );
+
+  await t.test(
     'buildVisitedCityCard: is symmetrical with headers, inline boosts, and crit strike',
     () => {
       const html = buildVisitedCityCard({

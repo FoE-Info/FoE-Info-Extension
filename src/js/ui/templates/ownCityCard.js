@@ -10,6 +10,7 @@ const {
   formatEraName,
   escapeHtml,
   formatCritStrikeHTML,
+  formatPassiveBonusesHTML,
   formatUnitsHTML,
   buildUnaidedIndicatorHTML,
 } = require('../components/statFormatters.js');
@@ -102,6 +103,7 @@ function buildOwnCityCard({
       `<div>CF <span data-i18n="bonus">Bonus</span>: ${formatPercent(spec.chatBonus)} (${formatStatNumber(spec.goodsPerQuest)} <span data-i18n="goods">Goods</span>)</div>`
     : '';
   const critStrikeHTML = formatCritStrikeHTML(spec);
+  const passiveBonusesHTML = formatPassiveBonusesHTML(spec);
   const coinBoostVal = coins?.boostPercent ? Number(coins.boostPercent) : 0;
   const supplyBoostVal =
     supplies?.boostPercent ? Number(supplies.boostPercent) : 0;
@@ -131,7 +133,7 @@ function buildOwnCityCard({
     showDailySupplies ?
       `<div><span data-i18n="stat_supplies">Supplies</span>: ${formatStatNumber(supplies?.total ?? 0, { exact, comma: true })}${showSupplyBoost && supplyBoostVal > 0 ? ` (+${supplies.boostPercent}%)` : ''}${supplyUnaidedHTML}</div>`
     : '';
-  const specBonusesHTML = `${arcBonusHTML}${goldArcBonusHTML}${cfBonusHTML}${critStrikeHTML}`;
+  const specBonusesHTML = `${arcBonusHTML}${goldArcBonusHTML}${cfBonusHTML}${critStrikeHTML}${passiveBonusesHTML}`;
   const unitsHTML = formatUnitsHTML(
     { ...stats, units },
     playerInfo,

@@ -63,6 +63,7 @@ function createFreshCityState() {
     AOCriticalStrike: 0,
     CCCriticalStrike: 0,
     CriticalStrike: 0,
+    PassiveBonuses: {},
   };
 }
 

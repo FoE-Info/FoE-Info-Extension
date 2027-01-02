@@ -211,7 +211,7 @@ test('limited bonus snapshot preserves unknown counts and clears stale bonuses',
   assert.equal(bonusState.getStrike(), 0);
 });
 
-test('own city bonuses include passive rewards and ignore visited players', async () => {
+test('own city limited bonuses exclude passive percentage rewards and visited players', async () => {
   const { updateOwnCityBonuses, resetDailyBonusAccumulator } =
     await import('../../src/js/msg/BonusService.mjs');
   const { bonusState } = await import('../../src/js/state/CityDomainState.js');
@@ -228,7 +228,10 @@ test('own city bonuses include passive rewards and ignore visited players', asyn
         id: 2,
         player_id: 7,
         type: 'greatbuilding',
-        bonuses: [{ type: 'helping_hands', amount: -1, value: 10 }],
+        bonuses: [
+          { type: 'helping_hands', amount: -1, value: 21 },
+          { type: 'helping_hands_boosted', amount: -1, value: 5 },
+        ],
       },
       {
         id: 3,
@@ -248,11 +251,7 @@ test('own city bonuses include passive rewards and ignore visited players', asyn
   );
   assert.deepEqual(
     bonusState.getLimitedBonuses().map((x) => [x.type, x.kind, x.remaining]),
-    [
-      ['spoils_of_war', 'limited', 9],
-      ['helping_hands', 'passive', null],
-      ['mysterious_shards', 'passive', 19],
-    ],
+    [['spoils_of_war', 'limited', 9]],
   );
   updateOwnCityBonuses(
     [
@@ -266,7 +265,7 @@ test('own city bonuses include passive rewards and ignore visited players', asyn
     7,
   );
   assert.equal(bonusState.getLimitedBonuses()[0].remaining, 8);
-  assert.equal(bonusState.getLimitedBonuses().length, 3);
+  assert.equal(bonusState.getLimitedBonuses().length, 1);
   updateOwnCityBonuses([], 7, { replace: true });
   assert.equal(bonusState.getLimitedBonuses().length, 0);
 });

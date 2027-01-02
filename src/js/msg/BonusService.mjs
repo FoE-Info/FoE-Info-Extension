@@ -40,15 +40,17 @@ export function updateOwnCityBonuses(
           bonus &&
           typeof bonus.type === 'string' &&
           bonus.type !== 'double_collection' &&
-          (passiveRewardTypes.has(bonus.type) ||
-            (Number(bonus.amount) >= 0 && bonus.amount != null)),
+          !passiveRewardTypes.has(bonus.type) &&
+          bonus.amount != null &&
+          Number.isFinite(Number(bonus.amount)) &&
+          Number(bonus.amount) >= 0,
       )
       .map((bonus) => ({
         ...bonus,
         origin: 'cityEntity',
         entityId: entity.id,
         buildingName: name,
-        kind: passiveRewardTypes.has(bonus.type) ? 'passive' : 'limited',
+        kind: 'limited',
         remaining: remainingUses(bonus),
       }));
     ownBonuses.set(String(entity.id), entries);
@@ -110,6 +112,7 @@ export function getLimitedBonuses(msg) {
           entry &&
           typeof entry.type === 'string' &&
           !['daily_strategypoint', 'double_collection'].includes(entry.type) &&
+          !passiveRewardTypes.has(entry.type) &&
           entry.__class__ !== 'DailyStrategyPointBonus',
       )
       .map((entry) => ({ ...entry, remaining: remainingUses(entry) }));

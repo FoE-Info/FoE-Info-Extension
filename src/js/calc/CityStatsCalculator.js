@@ -81,6 +81,7 @@ class CityStatsCalculator {
     let chatBonusPercent = new BigNumber(0);
     let aoCritPercent = new BigNumber(0);
     let ccCritPercent = new BigNumber(0);
+    const passiveBonuses = {};
 
     const rawBoosts = createRawBoosts();
     const qiBoosts = createQiBoosts();
@@ -108,6 +109,9 @@ class CityStatsCalculator {
           chatBonusPercent = special.chatBonusPercent;
         if (special.aoCritPercent) aoCritPercent = special.aoCritPercent;
         if (special.ccCritPercent) ccCritPercent = special.ccCritPercent;
+        if (special.passiveBonuses) {
+          Object.assign(passiveBonuses, special.passiveBonuses);
+        }
 
         if (entity.bonus?.type && entity.bonus.value != null) {
           tallySingleBoost(entity.bonus, rawBoosts, qiBoosts);
@@ -207,6 +211,7 @@ class CityStatsCalculator {
         aoCriticalStrike: aoCritPercent,
         ccCriticalStrike: ccCritPercent,
         criticalStrike: aoCritPercent.plus(ccCritPercent),
+        passiveBonuses,
       },
     };
   }

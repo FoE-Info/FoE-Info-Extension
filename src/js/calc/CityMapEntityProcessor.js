@@ -235,6 +235,23 @@ function processCityMapEntities(mapEntities, options = {}) {
         }
         City.CriticalStrike =
           (City.AOCriticalStrike || 0) + (City.CCCriticalStrike || 0);
+      } else if (
+        bType === 'helping_hands' ||
+        bType === 'helping_hands_boosted' ||
+        bType === 'plunder_and_pillage' ||
+        bType === 'mysterious_shards' ||
+        bType === 'totem_drop'
+      ) {
+        const passiveVal =
+          bType === 'mysterious_shards' && Number(bonus.amount) > 0 ?
+            Number(bonus.amount)
+          : Number(bVal);
+        if (Number.isFinite(passiveVal) && passiveVal > 0) {
+          if (!City.PassiveBonuses || typeof City.PassiveBonuses !== 'object') {
+            City.PassiveBonuses = {};
+          }
+          City.PassiveBonuses[bType] = passiveVal;
+        }
       } else if (debugEnabled) {
         accum.unknownBonusTypes.set(
           bType,

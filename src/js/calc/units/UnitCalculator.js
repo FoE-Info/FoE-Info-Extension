@@ -123,6 +123,29 @@ function extractSpecialBonuses({ entity, meta, level }) {
     if (bonusVal != null) res.ccCritPercent = toBigNumber(bonusVal);
   }
 
+  const passiveTypes = new Set([
+    'helping_hands',
+    'helping_hands_boosted',
+    'plunder_and_pillage',
+    'mysterious_shards',
+    'totem_drop',
+  ]);
+  const allBonuses = [
+    ...(Array.isArray(entity.bonuses) ? entity.bonuses : []),
+    ...(entity.bonus ? [entity.bonus] : []),
+  ];
+  for (const b of allBonuses) {
+    if (!b || !passiveTypes.has(b.type)) continue;
+    const rawVal =
+      b.type === 'mysterious_shards' && Number(b.amount) > 0 ?
+        Number(b.amount)
+      : Number(b.value);
+    if (Number.isFinite(rawVal) && rawVal > 0) {
+      if (!res.passiveBonuses) res.passiveBonuses = {};
+      res.passiveBonuses[b.type] = rawVal;
+    }
+  }
+
   return res;
 }
 
