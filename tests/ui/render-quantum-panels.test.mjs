@@ -89,24 +89,31 @@ describe('renderQuantumPanels UI Suite', () => {
       assert.match(html, /id="qiContributionsCopyID"/);
       assert.match(html, /id="showQIchanges"/);
       assert.match(html, /Member/);
-      assert.match(html, /Progress/);
       assert.match(html, /AP Spent/);
+      assert.match(html, /Progress/);
+      assert.match(html, /Diff/);
       assert.match(html, /Arthur/);
       assert.match(html, /Lancelot/);
 
+      // Column order: Member | AP Spent | Progress | Diff
+      assert.ok(html.indexOf('AP Spent') < html.indexOf('Progress'));
+      assert.ok(html.indexOf('Progress') < html.indexOf('Diff'));
+
       // Numeric cells use standard proportional font, not monospace
-      assert.match(html, /<td class="text-end">1,250/);
-      assert.match(html, /<td class="text-end">120/);
+      assert.match(html, /<td class="text-end">120<\/td>/);
+      assert.match(html, /<td class="text-end">1,250<\/td>/);
       assert.doesNotMatch(html, /<td class="text-end font-monospace">/);
     });
 
-    it('renders red diff badges when changes exist', () => {
+    it('renders red inline diff text in the dedicated Diff column when changes exist', () => {
       renderQuantumContributionsCard(sampleMembers());
 
       const html = contributionsContainer.innerHTML;
-      assert.match(html, /<span class="badge bg-danger ms-1">\+250<\/span>/);
-      assert.match(html, /<span class="badge bg-danger ms-1">\+20<\/span>/);
-      // Lancelot has 0 diff so no diff badge
+      assert.match(
+        html,
+        /<td class="text-end"><span class="red">\+20<\/span><\/td>/,
+      );
+      // Lancelot has 0 diff so no diff span
       assert.doesNotMatch(html, />\+0</);
     });
 

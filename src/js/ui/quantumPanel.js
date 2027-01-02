@@ -164,8 +164,9 @@ function renderQuantumContributionsCard(members, lastSavedTimestamp) {
           <thead>
             <tr>
               <th scope="col" class="text-start" data-i18n="member">Member</th>
-              <th scope="col" class="text-end" data-i18n="progress">Progress</th>
               <th scope="col" class="text-end" data-i18n="ap_spent">AP Spent</th>
+              <th scope="col" class="text-end" data-i18n="progress">Progress</th>
+              <th scope="col" class="text-end" data-i18n="diff">Diff</th>
             </tr>
           </thead>
           <tbody>`;
@@ -186,14 +187,11 @@ function renderQuantumContributionsCard(members, lastSavedTimestamp) {
 
       cardHTML += `<tr>
         <td class="text-start">${escapeHTML(m.name)}</td>
-        <td class="text-end">${progressFormatted}${
-          m.progressDiff ?
-            ` <span class="badge bg-danger ms-1">+${m.progressDiff.toLocaleString()}</span>`
-          : ''
-        }</td>
-        <td class="text-end">${apFormatted}${
+        <td class="text-end">${apFormatted}</td>
+        <td class="text-end">${progressFormatted}</td>
+        <td class="text-end">${
           m.actionPointsDiff ?
-            ` <span class="badge bg-danger ms-1">+${m.actionPointsDiff.toLocaleString()}</span>`
+            `<span class="red">+${m.actionPointsDiff.toLocaleString()}</span>`
           : ''
         }</td>
       </tr>`;
@@ -201,7 +199,7 @@ function renderQuantumContributionsCard(members, lastSavedTimestamp) {
   }
 
   if (isChangesOnly && renderedCount === 0) {
-    cardHTML += `<tr><td colspan="3" class="text-center text-muted fst-italic py-2" data-i18n="no_active_changes">No active changes since last save</td></tr>`;
+    cardHTML += `<tr><td colspan="4" class="text-center text-muted fst-italic py-2" data-i18n="no_active_changes">No active changes since last save</td></tr>`;
   }
 
   cardHTML += `</tbody></table></div></div></div>`;
