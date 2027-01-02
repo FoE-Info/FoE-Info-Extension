@@ -40,14 +40,53 @@ function isEntityEqual(a, b) {
   return true;
 }
 
+const indexedAliases = new WeakMap();
+
+function getAliasLedger(entitiesMap) {
+  let ledger = indexedAliases.get(entitiesMap);
+  if (!ledger) {
+    ledger = new Map();
+    indexedAliases.set(entitiesMap, ledger);
+  }
+  return ledger;
+}
+
 function indexEntityAliases(entitiesMap, entity) {
   if (!entitiesMap || !entity || !entity.id) return;
-  const previous = entitiesMap.get(entity.id);
 
-  entitiesMap.set(entity.id, entity);
+  const rawEntityId =
+    typeof entity.id === 'string' ?
+      entity.id.replace(/^building_entity_/, '')
+    : entity.id;
+
+  const previous =
+    entitiesMap.get(entity.id) ||
+    (rawEntityId !== entity.id ? entitiesMap.get(rawEntityId) : null) ||
+    (typeof rawEntityId === 'string' ?
+      entitiesMap.get(`building_entity_${rawEntityId}`)
+    : null);
+
+  const ledger = getAliasLedger(entitiesMap);
+  const priorEntries = ledger.get(rawEntityId);
+  if (priorEntries) {
+    for (const [key, value] of priorEntries) {
+      if (entitiesMap.get(key) === value) {
+        entitiesMap.delete(key);
+      }
+    }
+    ledger.delete(rawEntityId);
+  }
+
+  const nextEntries = new Map();
+  const setAlias = (key, value) => {
+    entitiesMap.set(key, value);
+    nextEntries.set(key, value);
+  };
+
+  setAlias(entity.id, entity);
 
   if (entity.asset_id) {
-    entitiesMap.set(entity.asset_id, entity);
+    setAlias(entity.asset_id, entity);
   }
 
   // Index sub-levels if present
@@ -55,8 +94,8 @@ function indexEntityAliases(entitiesMap, entity) {
     entity.entity_levels.forEach((lvl) => {
       if (lvl && lvl.id) {
         const merged = { ...lvl, name: lvl.name || entity.name };
-        entitiesMap.set(lvl.id, merged);
-        if (lvl.asset_id) entitiesMap.set(lvl.asset_id, merged);
+        setAlias(lvl.id, merged);
+        if (lvl.asset_id) setAlias(lvl.asset_id, merged);
       }
     });
   }
@@ -64,15 +103,16 @@ function indexEntityAliases(entitiesMap, entity) {
   // Strip building_entity_ prefix alias and register cleanId fallback
   // (peekEntity normalizes W_/R_/M_ prefixes down to cleanId on read).
   if (typeof entity.id === 'string') {
-    const rawEntityId = entity.id.replace(/^building_entity_/, '');
-    if (rawEntityId !== entity.id) entitiesMap.set(rawEntityId, entity);
+    if (rawEntityId !== entity.id) setAlias(rawEntityId, entity);
 
     const cleanId = cleanEntityId(rawEntityId);
     if (cleanId && cleanId !== entity.id && cleanId !== rawEntityId) {
       const cur = entitiesMap.get(cleanId);
-      if (!cur || cur === previous) entitiesMap.set(cleanId, entity);
+      if (!cur || cur === previous) setAlias(cleanId, entity);
     }
   }
+
+  ledger.set(rawEntityId, nextEntries);
 }
 
 function peekEntity(entitiesMap, id) {

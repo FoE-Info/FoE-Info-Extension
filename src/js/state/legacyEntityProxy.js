@@ -30,10 +30,13 @@ function createLegacyCityEntityProxy(store) {
           if (prop === canonicalId) {
             store.registerEntity(value);
           } else {
-            if (!store.entities.has(canonicalId)) {
-              store.registerEntity({ ...value, id: canonicalId });
+            store.registerEntity(
+              value.id === canonicalId ? value : { ...value, id: canonicalId },
+            );
+            const canonical = store.entities.get(canonicalId);
+            if (store.peekEntity(prop) !== canonical) {
+              store.entities.set(prop, canonical || value);
             }
-            store.entities.set(prop, value);
           }
           return true;
         }

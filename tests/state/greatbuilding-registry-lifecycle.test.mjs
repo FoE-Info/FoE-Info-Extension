@@ -276,4 +276,125 @@ test('GreatBuildingRegistry lifecycle: bound, aliasing, world reset', async (t) 
       );
     },
   );
+
+  await t.test(
+    'eviction removes stale alias buckets and prevents resurrection on re-registration',
+    () => {
+      const cap = registry.registryCapacity ?? DOCUMENTED_CAPACITY;
+      registerGreatBuilding({ ...entityAt(0), id: 100, entity_id: 555 }, 1001);
+      assert.equal(getGreatBuilding(1001, 100)?.id, 100);
+      assert.equal(getGreatBuilding(null, 555)?.id, 100);
+
+      for (let i = 1; i <= cap; i++) {
+        registerGreatBuilding(entityAt(i), 2000 + i);
+      }
+
+      assert.equal(getGreatBuilding(1001, 100), null);
+      assert.equal(getGreatBuilding(null, 100), null);
+      assert.equal(getGreatBuilding(null, 555), null);
+      assert.equal(registry.getAliasIndex().has('100'), false);
+      assert.equal(registry.getAliasIndex().has('555'), false);
+
+      registerGreatBuilding({ ...entityAt(0), id: 100, entity_id: 556 }, 1001);
+      assert.equal(
+        getGreatBuilding(null, 555),
+        null,
+        'evicted alias bucket 555 must not resurrect after re-registration',
+      );
+      assert.equal(registry.getAliasIndex().has('555'), false);
+      assert.equal(getGreatBuilding(null, 556)?.id, 100);
+      assert.equal(registry.getAliasIndex().get('556')?.has('1001_100'), true);
+    },
+  );
+
+  await t.test(
+    'eviction removes underscore-containing primary eid buckets from the alias index',
+    () => {
+      const cap = registry.registryCapacity ?? DOCUMENTED_CAPACITY;
+      registerGreatBuilding(
+        { city_entity_id: slug, type: 'greatbuilding', level: 10 },
+        1001,
+      );
+      assert.equal(registry.getAliasIndex().has(slug), true);
+
+      for (let i = 1; i <= cap; i++) {
+        registerGreatBuilding(entityAt(i), 2000 + i);
+      }
+
+      assert.equal(getGreatBuilding(1001, slug), null);
+      assert.equal(getGreatBuilding(null, slug), null);
+      assert.equal(registry.getAliasIndex().has(slug), false);
+    },
+  );
+
+  await t.test(
+    'alias-changing re-registration retires superseded alias buckets',
+    () => {
+      const base = { ...entityAt(1), id: 100, entity_id: 888 };
+      registerGreatBuilding(base, 1001);
+      assert.equal(getGreatBuilding(null, 888)?.id, 100);
+      assert.equal(registry.getAliasIndex().has('888'), true);
+
+      // Re-register with same level and entity_id aligned to id.
+      registerGreatBuilding({ ...base, entity_id: 100 }, 1001);
+      assert.equal(
+        getGreatBuilding(null, 888),
+        null,
+        'superseded alias bucket 888 must be retired when entity_id matches id',
+      );
+      assert.equal(registry.getAliasIndex().has('888'), false);
+      assert.equal(getGreatBuilding(1001, 100)?.id, 100);
+      assert.equal(getGreatBuilding(null, 100)?.id, 100);
+
+      // Re-register with a new alias and updated level.
+      registerGreatBuilding({ ...base, entity_id: 889, level: 25 }, 1001);
+      assert.equal(getGreatBuilding(null, 889)?.level, 25);
+      registerGreatBuilding({ ...base, entity_id: 890, level: 26 }, 1001);
+      assert.equal(
+        getGreatBuilding(null, 889),
+        null,
+        'superseded alias bucket 889 must be retired when alias changes',
+      );
+      assert.equal(registry.getAliasIndex().has('889'), false);
+      assert.equal(getGreatBuilding(null, 890)?.level, 26);
+      assert.equal(registry.getAliasIndex().get('890')?.has('1001_100'), true);
+    },
+  );
+
+  await t.test(
+    'world switch clears alias buckets and owner-0 precedence survives LRU touches',
+    async () => {
+      registerGreatBuilding({ ...entityAt(1), id: 200, level: 10 }, 0);
+      registerGreatBuilding({ ...entityAt(1), id: 200, level: 20 }, 1001);
+      // Touch owner copy; owner-0 record must remain preferred for ownerless lookup.
+      assert.equal(getGreatBuilding(1001, 200)?.level, 20);
+      assert.equal(getGreatBuilding(null, 200)?.player_id, 0);
+
+      registerGreatBuilding({ ...entityAt(2), id: 300, entity_id: 650 }, 3001);
+      assert.equal(getGreatBuilding(null, 650)?.id, 300);
+
+      globalThis.__webpack_require__ = () => {};
+      t.after(() => {
+        delete globalThis.__webpack_require__;
+      });
+
+      let switchToWorld;
+      bindNetworkBridge({
+        storage: {
+          setWorld() {},
+          registerKnownWorld() {},
+          isPlayableWorld: () => true,
+          getWorldSettings: async () => ({}),
+        },
+        networkListeners: (deps) => {
+          switchToWorld = deps.switchToWorld;
+        },
+      });
+
+      await switchToWorld('zz1');
+      registerGreatBuilding({ ...entityAt(2), id: 300, entity_id: 651 }, 3001);
+      assert.equal(getGreatBuilding(null, 650), null);
+      assert.equal(getGreatBuilding(null, 651)?.id, 300);
+    },
+  );
 });

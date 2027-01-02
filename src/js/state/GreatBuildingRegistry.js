@@ -48,6 +48,12 @@ const gbRegistry = new Map();
  * under its canonical composite key, so one logical entry costs one key.
  */
 const byEid = new Map();
+/**
+ * Reverse filing ledger: canonical key -> Set of eid keys currently filed in
+ * `byEid` for that canonical entry (at most 3 keys: eId, entity.id,
+ * entity.entity_id). Keeps eviction and alias-changing re-registration bounded.
+ */
+const filedKeys = new Map();
 
 /** Canonicalize the owner half of a composite key so numeric and string owner
  * ids ('0' vs 0, '123' vs 123) do not fragment a logical entry. */
@@ -68,21 +74,47 @@ function touch(key, value) {
 }
 
 function unindexKey(canonical) {
-  const removed = gbRegistry.get(canonical);
-  const eidKey = String(removed?.id ?? canonical.split('_')[1]);
-  const bucket = byEid.get(eidKey);
-  if (bucket) {
-    bucket.delete(canonical);
-    if (bucket.size === 0) byEid.delete(eidKey);
+  const keys = filedKeys.get(canonical);
+  if (!keys) return;
+  for (const eidKey of keys) {
+    const bucket = byEid.get(eidKey);
+    if (bucket) {
+      bucket.delete(canonical);
+      if (bucket.size === 0) byEid.delete(eidKey);
+    }
   }
+  filedKeys.delete(canonical);
+}
+
+function fileCanonicalKeys(canonical, nextKeys) {
+  const prevKeys = filedKeys.get(canonical);
+  if (prevKeys) {
+    for (const oldKey of prevKeys) {
+      if (nextKeys.has(oldKey)) continue;
+      const bucket = byEid.get(oldKey);
+      if (bucket) {
+        bucket.delete(canonical);
+        if (bucket.size === 0) byEid.delete(oldKey);
+      }
+    }
+  }
+  for (const eidKey of nextKeys) {
+    let bucket = byEid.get(eidKey);
+    if (!bucket) {
+      bucket = new Set();
+      byEid.set(eidKey, bucket);
+    }
+    bucket.add(canonical);
+  }
+  filedKeys.set(canonical, nextKeys);
 }
 
 function evictIfNeeded() {
   while (gbRegistry.size > CAPACITY) {
     // Map iteration is insertion-ordered, so the first key is the LRU head.
     const oldest = gbRegistry.keys().next().value;
-    gbRegistry.delete(oldest);
     unindexKey(oldest);
+    gbRegistry.delete(oldest);
   }
 }
 
@@ -284,9 +316,21 @@ function registerGreatBuilding(entity, playerId) {
     (resolvedTier !== null ||
       (sameOwner && existing.currentTierDerived === true));
 
+  const eidString = String(eId);
+  const nextKeys = new Set([eidString]);
+  if (entity.id !== undefined) nextKeys.add(String(entity.id));
+  if (entity.entity_id !== undefined) nextKeys.add(String(entity.entity_id));
+
+  const prevKeys = filedKeys.get(canonical);
+  const sameFiledKeys =
+    prevKeys !== undefined &&
+    prevKeys.size === nextKeys.size &&
+    [...nextKeys].every((k) => prevKeys.has(k));
+
   const currentCanonical = gbRegistry.get(canonical);
   if (
     currentCanonical &&
+    sameFiledKeys &&
     currentCanonical.id === eId &&
     currentCanonical.entity_id === eId &&
     currentCanonical.cityentity_id === cityEntityId &&
@@ -300,10 +344,7 @@ function registerGreatBuilding(entity, playerId) {
     currentCanonical.connected === connected &&
     (currentCanonical.currentTier?.value ?? currentCanonical.currentTier) ===
       (currentTier?.value ?? currentTier) &&
-    currentCanonical.currentTierDerived === currentTierDerived &&
-    (entity.entity_id === undefined ||
-      String(entity.entity_id) === String(eId) ||
-      byEid.get(String(entity.entity_id))?.has(canonical))
+    currentCanonical.currentTierDerived === currentTierDerived
   ) {
     return currentCanonical;
   }
@@ -329,35 +370,7 @@ function registerGreatBuilding(entity, playerId) {
   // Re-registering replaces the existing canonical entry in place (same key),
   // so repeated visits to a building do not grow the map.
   touch(canonical, normalized);
-  const eidString = String(eId);
-  let bucket = byEid.get(eidString);
-  if (!bucket) {
-    bucket = new Set();
-    byEid.set(eidString, bucket);
-  }
-  bucket.add(canonical);
-  // Same-record alias ids (payload 'id'/'entity_id' disagreeing with the
-  // registry's own eId) join the index — but the entry itself stays one key.
-  if (entity.id !== undefined && String(entity.id) !== eidString) {
-    let aliasBucket = byEid.get(String(entity.id));
-    if (!aliasBucket) {
-      aliasBucket = new Set();
-      byEid.set(String(entity.id), aliasBucket);
-    }
-    aliasBucket.add(canonical);
-  }
-  if (
-    entity.entity_id !== undefined &&
-    String(entity.entity_id) !== eidString &&
-    String(entity.entity_id) !== String(entity.id)
-  ) {
-    let aliasBucket = byEid.get(String(entity.entity_id));
-    if (!aliasBucket) {
-      aliasBucket = new Set();
-      byEid.set(String(entity.entity_id), aliasBucket);
-    }
-    aliasBucket.add(canonical);
-  }
+  fileCanonicalKeys(canonical, nextKeys);
 
   evictIfNeeded();
   return normalized;
@@ -425,13 +438,18 @@ function getGreatBuilding(playerId, entityId) {
 }
 
 function reset() {
-  // Idempotent: clears both the canonical map and the derived index.
+  // Idempotent: clears the canonical map, derived index, and filing ledger.
   gbRegistry.clear();
   byEid.clear();
+  filedKeys.clear();
 }
 
 function getRegistry() {
   return gbRegistry;
+}
+
+function getAliasIndex() {
+  return byEid;
 }
 
 /** Number of logical entries currently held (post-normalization, post-cap). */
@@ -441,6 +459,7 @@ function getEntryCount() {
 
 module.exports = {
   calculateLevelCost,
+  getAliasIndex,
   getGreatBuilding,
   getRegistry,
   getEntryCount,

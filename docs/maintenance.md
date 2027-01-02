@@ -1,5 +1,27 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Alias eviction and stale entity references
+
+Reproduced and fixed stale alias retention in both
+`GreatBuildingRegistry` (`src/js/state/GreatBuildingRegistry.js`) and
+metadata entity indexing (`src/js/state/entityResolver.js`,
+`src/js/state/legacyEntityProxy.js`). Five synthetic reproducers failed
+before the fix:
+
+- Evicted `GreatBuildingRegistry` entries left `entity_id` alias buckets in
+  `byEid` that resurrected when the same canonical key was re-registered under
+  a new alias, and underscore-containing primary `eId` buckets leaked on
+  eviction. Alias-changing re-registration also left superseded buckets active.
+- Replacing a `MetadataStore` entity left stale `asset_id`, `entity_levels`,
+  and `building_entity_` keys in `metadataStore.entities`, failed to refresh
+  `cleanId` on unprefixed-to-prefixed replacement, and aliased writes through
+  `legacyEntityProxy` skipped updating an existing canonical entry.
+
+Fixes are documented in [game data](game-data.md#alias-eviction-and-replacement-cleanup).
+All 81 targeted state and metadata tests passed along with full `npm run verify`.
+Evidence is synthetic; `MetadataStore.reset()` subscriber ownership and
+cross-context storage write concurrency remain open.
+
 ## 2027-01-02 · Startup render after a world reset
 
 Reproduced an old resolver's fallback render after a world switch and a

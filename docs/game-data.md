@@ -259,6 +259,38 @@ expired or incompatible entries alone neither signal readiness nor replay
 a previous startup. A pending startup can still proceed after the initial
 snapshot with no usable entries, allowing resolution from other sources.
 
+### Alias eviction and replacement cleanup
+
+Two alias-index paths previously retained stale keys across eviction or
+replacement:
+
+- **`GreatBuildingRegistry` (`src/js/state/GreatBuildingRegistry.js`):**
+  LRU eviction deleted the canonical entry before unindexing and fell back
+  to `canonical.split('_')[1]`, leaving extra `entity_id` alias buckets and
+  underscore-containing `eId` primary buckets orphaned in `byEid`. Alias-changing
+  re-registrations also skipped retiring superseded buckets (including via the
+  no-op early-return guard when only `entity_id` changed). A per-canonical
+  filing ledger (`filedKeys`) now records every derived `byEid` key for each
+  canonical entry, retires superseded buckets on re-registration, unindexes all
+  filed buckets before deleting evicted entries, and clears on `reset()`.
+  [Registry lifecycle tests](../tests/state/greatbuilding-registry-lifecycle.test.mjs)
+  verify both lookup results and `getAliasIndex()` membership across eviction,
+  underscore `eId` eviction, alias changes, world reset, and `0_` precedence.
+- **Metadata entity aliases (`src/js/state/entityResolver.js`,
+  `src/js/state/legacyEntityProxy.js`):** Replacing an entity in
+  `metadataStore.entities` previously left old `asset_id`, removed
+  `entity_levels` keys, and mismatched `building_entity_` keys pointing to
+  stale objects, and switching from unprefixed to prefixed `id` skipped
+  updating `cleanId`. `indexEntityAliases` now tracks indexed aliases per map
+  and canonical `rawEntityId` in a `WeakMap` ledger, deleting only entries
+  still pointing to the superseded object before re-indexing so unrelated
+  entities are never clobbered. `legacyEntityProxy`'s `set` trap now delegates
+  aliased updates through `store.registerEntity` and avoids writing redundant
+  untracked keys when `peekEntity` already resolves the canonical entry.
+  [Resolver tests](../tests/state/entity-resolver.test.mjs) and
+  [store tests](../tests/state/metadata-store.test.mjs) verify index membership
+  and lookup results.
+
 ### Reload reset, descriptor ordering and deduplication · 2027-01-01
 
 A passive HAR scan of the active Brave FoE-Info panel (2,168 total entries;

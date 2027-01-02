@@ -264,4 +264,28 @@ test('MetadataStore - Deduplication on Identical vs Changed Data & Proxy Aliases
     store.getEntity('SpaceAgeMars_Landmark2')?.name,
     'Space Landmark - Upgraded',
   );
+
+  // 5. Writing a changed entity through a prefixed proxy key updates canonical
+  //    and cleanId aliases and retires old asset_id without leaving a stale key.
+  store.registerEntity({
+    id: 'W_MultiAge_ProxyCastle',
+    asset_id: 'proxy_castle_v1',
+    name: 'Proxy Castle v1',
+  });
+  proxy['building_entity_W_MultiAge_ProxyCastle'] = {
+    id: 'W_MultiAge_ProxyCastle',
+    asset_id: 'proxy_castle_v2',
+    name: 'Proxy Castle v2',
+  };
+  assert.equal(
+    store.getEntity('W_MultiAge_ProxyCastle')?.name,
+    'Proxy Castle v2',
+  );
+  assert.equal(store.getEntity('ProxyCastle')?.name, 'Proxy Castle v2');
+  assert.equal(
+    store.entities.has('building_entity_W_MultiAge_ProxyCastle'),
+    false,
+  );
+  assert.equal(store.entities.has('proxy_castle_v1'), false);
+  assert.equal(store.getEntity('proxy_castle_v2')?.name, 'Proxy Castle v2');
 });

@@ -92,3 +92,101 @@ test('entityResolver - reportEntityLookup bounded tracking', () => {
   reportEntityLookup(misses, null, null);
   reportEntityLookup(null, 'some_id', null);
 });
+
+test('entityResolver - replacement removes stale asset_id and entity_levels aliases without clobbering unrelated entities', () => {
+  const map = new Map();
+  const unrelated = {
+    id: 'R_MultiAge_Tower',
+    asset_id: 'shared_asset',
+    name: 'Unrelated Tower',
+  };
+  indexEntityAliases(map, unrelated);
+
+  const v1 = {
+    id: 'W_MultiAge_Tower',
+    asset_id: 'tower_v1_asset',
+    name: 'Tower v1',
+    entity_levels: [
+      { id: 'tower_l1', asset_id: 'tower_l1_v1', name: 'L1 v1' },
+      { id: 'tower_l2', asset_id: 'tower_l2_v1', name: 'L2 v1' },
+    ],
+  };
+  indexEntityAliases(map, v1);
+
+  // Unrelated entity keeps ownership of colliding cleanId 'Tower'.
+  assert.equal(map.get('Tower'), unrelated);
+
+  // Take over v1's asset_id with another entity to verify cleanup checks identity.
+  const otherOwner = {
+    id: 'W_MultiAge_Other',
+    asset_id: 'tower_l1_v1',
+    name: 'Other Owner',
+  };
+  indexEntityAliases(map, otherOwner);
+
+  const v2 = {
+    id: 'W_MultiAge_Tower',
+    asset_id: 'tower_v2_asset',
+    name: 'Tower v2',
+    entity_levels: [{ id: 'tower_l1', asset_id: 'tower_l1_v2', name: 'L1 v2' }],
+  };
+  indexEntityAliases(map, v2);
+
+  // Stale aliases owned by v1 are removed from the map index.
+  assert.equal(map.has('tower_v1_asset'), false);
+  assert.equal(peekEntity(map, 'tower_v1_asset'), null);
+  assert.equal(map.has('tower_l2'), false);
+  assert.equal(peekEntity(map, 'tower_l2'), null);
+  assert.equal(map.has('tower_l2_v1'), false);
+  assert.equal(peekEntity(map, 'tower_l2_v1'), null);
+
+  // Current aliases resolve to v2.
+  assert.equal(peekEntity(map, 'W_MultiAge_Tower')?.name, 'Tower v2');
+  assert.equal(peekEntity(map, 'tower_v2_asset')?.name, 'Tower v2');
+  assert.equal(peekEntity(map, 'tower_l1')?.name, 'L1 v2');
+  assert.equal(peekEntity(map, 'tower_l1_v2')?.name, 'L1 v2');
+
+  // Unrelated entities are untouched.
+  assert.equal(map.get('Tower'), unrelated);
+  assert.equal(map.get('tower_l1_v1'), otherOwner);
+});
+
+test('entityResolver - prefixed and unprefixed replacements clear stale aliases and refresh cleanId', () => {
+  const map = new Map();
+
+  // Prefixed -> unprefixed replacement
+  indexEntityAliases(map, {
+    id: 'building_entity_W_MultiAge_Keep',
+    asset_id: 'keep_v1',
+    name: 'Keep v1',
+  });
+  indexEntityAliases(map, {
+    id: 'W_MultiAge_Keep',
+    asset_id: 'keep_v2',
+    name: 'Keep v2',
+  });
+
+  assert.equal(map.has('building_entity_W_MultiAge_Keep'), false);
+  assert.equal(map.has('keep_v1'), false);
+  assert.equal(
+    peekEntity(map, 'building_entity_W_MultiAge_Keep')?.name,
+    'Keep v2',
+  );
+  assert.equal(peekEntity(map, 'Keep')?.name, 'Keep v2');
+
+  // Unprefixed -> prefixed replacement
+  indexEntityAliases(map, {
+    id: 'W_MultiAge_Fort',
+    asset_id: 'fort_v1',
+    name: 'Fort v1',
+  });
+  indexEntityAliases(map, {
+    id: 'building_entity_W_MultiAge_Fort',
+    asset_id: 'fort_v2',
+    name: 'Fort v2',
+  });
+
+  assert.equal(map.has('fort_v1'), false);
+  assert.equal(peekEntity(map, 'W_MultiAge_Fort')?.name, 'Fort v2');
+  assert.equal(peekEntity(map, 'Fort')?.name, 'Fort v2');
+});
