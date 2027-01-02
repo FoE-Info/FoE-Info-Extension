@@ -40,6 +40,9 @@ test('handleStorageChange applies world-scoped options for current world', () =>
     applyCardVisibility: () => calls.push(['applyCardVisibility']),
     setDonationPercent: (val) => calls.push(['setDonationPercent', val]),
     setCurrentPercent: (val) => calls.push(['setCurrentPercent', val]),
+    setDonationGoldPercent: (val) =>
+      calls.push(['setDonationGoldPercent', val]),
+    setCurrentGoldPercent: (val) => calls.push(['setCurrentGoldPercent', val]),
     setDonationSuffix: (val) => calls.push(['setDonationSuffix', val]),
     setTargetsTopic: (val) => calls.push(['setTargetsTopic', val]),
     setTargetText: (val) => calls.push(['setTargetText', val]),
@@ -54,6 +57,7 @@ test('handleStorageChange applies world-scoped options for current world', () =>
         showOptions: { showBonus: true },
         donation: {
           percent: 190,
+          goldPercent: 125,
           suffix: 'arc',
           targets: 'p1',
           targetText: 'p1 target',
@@ -72,6 +76,8 @@ test('handleStorageChange applies world-scoped options for current world', () =>
     ['applyCardVisibility'],
     ['setDonationPercent', 190],
     ['setCurrentPercent', 190],
+    ['setDonationGoldPercent', 125],
+    ['setCurrentGoldPercent', 125],
     ['setDonationSuffix', 'arc'],
     ['setTargetsTopic', 'p1'],
     ['setTargetText', 'p1 target'],
@@ -110,6 +116,9 @@ test('handleStorageChange handles legacy global settings', () => {
     setToolOptions: (val) => calls.push(['setToolOptions', val]),
     setDonationPercent: (val) => calls.push(['setDonationPercent', val]),
     setCurrentPercent: (val) => calls.push(['setCurrentPercent', val]),
+    setDonationGoldPercent: (val) =>
+      calls.push(['setDonationGoldPercent', val]),
+    setCurrentGoldPercent: (val) => calls.push(['setCurrentGoldPercent', val]),
     setDonationSuffix: (val) => calls.push(['setDonationSuffix', val]),
     setUrl: (val) => calls.push(['setUrl', val]),
   };
@@ -190,6 +199,9 @@ test('handleReceiveStorage applies legacy fallbacks when curWorldData is absent'
     setToolOptions: (val) => calls.push(['setToolOptions', val]),
     setDonationPercent: (val) => calls.push(['setDonationPercent', val]),
     setCurrentPercent: (val) => calls.push(['setCurrentPercent', val]),
+    setDonationGoldPercent: (val) =>
+      calls.push(['setDonationGoldPercent', val]),
+    setCurrentGoldPercent: (val) => calls.push(['setCurrentGoldPercent', val]),
     setDonationSuffix: (val) => calls.push(['setDonationSuffix', val]),
     setUrl: (val) => calls.push(['setUrl', val]),
   };

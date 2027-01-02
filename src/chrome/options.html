@@ -235,21 +235,40 @@
                   <span data-i18n="opt_hide_unsafe">Hide Unsafe Spots</span>
                   <input type="checkbox" id="hideUnsafe" name="hideUnsafe" />
                 </label>
-                <label for="donationPercent">
-                  <span data-i18n="opt_donation_percent">Donation %</span>
-                  <input
-                    class="form-control"
-                    type="number"
-                    id="donationPercent"
-                    name="donationPercent"
-                    value="190"
-                    min="0"
-                    max="200"
-                    step="1"
-                    inputmode="numeric"
-                    required
-                  />
-                </label>
+                <div class="d-flex flex-wrap gap-3">
+                  <label for="donationPercent">
+                    <span data-i18n="opt_donation_percent">Donation %</span>
+                    (<span data-i18n="gb_tier_copper">Copper</span>)
+                    <input
+                      class="form-control"
+                      type="number"
+                      id="donationPercent"
+                      name="donationPercent"
+                      value="190"
+                      min="0"
+                      max="250"
+                      step="1"
+                      inputmode="numeric"
+                      required
+                    />
+                  </label>
+                  <label for="donationGoldPercent">
+                    <span data-i18n="opt_donation_percent">Donation %</span>
+                    (<span data-i18n="gb_tier_gold">Gold</span>)
+                    <input
+                      class="form-control"
+                      type="number"
+                      id="donationGoldPercent"
+                      name="donationGoldPercent"
+                      value="120"
+                      min="0"
+                      max="250"
+                      step="1"
+                      inputmode="numeric"
+                      required
+                    />
+                  </label>
+                </div>
                 <label for="GBRewards">
                   <span data-i18n="opt_show_gb_rewards">Show GB Rewards</span>
                   <input type="checkbox" id="GBRewards" name="GBRewards" />

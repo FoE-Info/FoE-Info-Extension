@@ -67,6 +67,7 @@ function buildStorageDeps(config = {}) {
     setTargetsTopic: (val) => state?.setTargetsTopic?.(val),
     setTargetText: (val) => state?.setTargetText?.(val),
     setCurrentPercent: config.setCurrentPercent,
+    setCurrentGoldPercent: config.setCurrentGoldPercent,
     setUrl: (val) => state?.setUrl?.(val),
     setToolOptions: resolveDep(
       config,
@@ -82,8 +83,13 @@ function buildStorageDeps(config = {}) {
     resolveMissingCityEntitiesFromMap: config.resolveMissingCityEntitiesFromMap,
     renderLiveCityStats: config.renderLiveCityStats,
     startupService: config.startupService,
-    setDonationPercent: config.setDonationPercent,
-    setDonationSuffix: config.setDonationSuffix,
+    setDonationPercent:
+      config.setDonationPercent || ((val) => state?.setDonationPercent?.(val)),
+    setDonationGoldPercent:
+      config.setDonationGoldPercent ||
+      ((val) => state?.setDonationGoldPercent?.(val)),
+    setDonationSuffix:
+      config.setDonationSuffix || ((val) => state?.setDonationSuffix?.(val)),
     setLanguage: config.setLanguage,
     setMetadataLoaded: config.setMetadataLoaded,
     getLastStartupMsg: config.getLastStartupMsg,
@@ -161,6 +167,7 @@ function bootstrapExtensionUi(options = {}) {
     renderLiveCityStats: options.renderLiveCityStats,
     startupService: options.startupService,
     setCurrentPercent: options.setCurrentPercent,
+    setCurrentGoldPercent: options.setCurrentGoldPercent,
     setResourceDefs: options.setResourceDefs,
     processMetadataData: options.processMetadataData,
     getLanguage: () => language,

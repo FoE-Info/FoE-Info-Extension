@@ -128,9 +128,12 @@ function bindNetworkBridge(config = {}) {
     setTargetsTopic: config.setTargetsTopic || state?.setTargetsTopic,
     setTargetText: config.setTargetText || state?.setTargetText,
     setUrl: config.setUrl || state?.setUrl,
-    setDonationPercent: config.setDonationPercent,
+    setDonationPercent: config.setDonationPercent || state?.setDonationPercent,
+    setDonationGoldPercent:
+      config.setDonationGoldPercent || state?.setDonationGoldPercent,
     setCurrentPercent: config.setCurrentPercent,
-    setDonationSuffix: config.setDonationSuffix,
+    setCurrentGoldPercent: config.setCurrentGoldPercent,
+    setDonationSuffix: config.setDonationSuffix || state?.setDonationSuffix,
     setToolOptions: resolveDep(
       config,
       'setToolOptions',

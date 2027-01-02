@@ -56,6 +56,15 @@ const CHECKBOX_CONFIG = [
   { id: 'showSupplyBoost', key: 'showSupplyBoost', fallback: true },
 ];
 
+function parseDonationPercent(el, fallback) {
+  if (!el || String(el.value ?? '').trim() === '') return fallback;
+  let value = Number(el.value);
+  if (!Number.isFinite(value)) return fallback;
+  if (value > 250) value = 250;
+  if (value < 0) value = 0;
+  return value;
+}
+
 function readWorldSettingsFromForm() {
   const showOptions = {};
   for (const { id, key, fallback } of CHECKBOX_CONFIG) {
@@ -71,15 +80,18 @@ function readWorldSettingsFromForm() {
   showOptions.GBGtimeMode =
     gbgTimeModeEl?.value === 'local' ? 'local' : 'server';
 
-  const donationPercentEl = document.getElementById('donationPercent');
-  let donationPercent =
-    donationPercentEl ? Number(donationPercentEl.value) : 190;
-  if (isNaN(donationPercent)) donationPercent = 190;
-  if (donationPercent > 200) donationPercent = 200;
-  if (donationPercent < 0) donationPercent = 0;
+  const donationPercent = parseDonationPercent(
+    document.getElementById('donationPercent'),
+    190,
+  );
+  const donationGoldPercent = parseDonationPercent(
+    document.getElementById('donationGoldPercent'),
+    120,
+  );
 
   const donation = {
     percent: donationPercent,
+    goldPercent: donationGoldPercent,
     suffix: document.getElementById('donationSuffix')?.value ?? '',
     targets: document.getElementById('targets')?.value?.trim() || 'Targets',
     targetText: document.getElementById('targetText')?.value ?? '',
@@ -183,6 +195,11 @@ function populateForm(worldSettings = {}, globalSettings = {}) {
   const donationPercentEl = document.getElementById('donationPercent');
   if (donationPercentEl && donation.percent !== undefined) {
     donationPercentEl.value = donation.percent;
+  }
+
+  const donationGoldPercentEl = document.getElementById('donationGoldPercent');
+  if (donationGoldPercentEl) {
+    donationGoldPercentEl.value = donation.goldPercent ?? 120;
   }
 
   const donationSuffixEl = document.getElementById('donationSuffix');

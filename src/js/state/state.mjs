@@ -112,7 +112,23 @@ export let Goods = {
 export let EpocTime = 0;
 export let GameOrigin = '';
 export let donationPercent = 190;
+export function setDonationPercent(val) {
+  const num = Number(val);
+  if (Number.isFinite(num) && num >= 0) {
+    donationPercent = num;
+  }
+}
+export let donationGoldPercent = 120;
+export function setDonationGoldPercent(val) {
+  const num = Number(val);
+  if (Number.isFinite(num) && num >= 0) {
+    donationGoldPercent = num;
+  }
+}
 export let donationSuffix = '';
+export function setDonationSuffix(val) {
+  donationSuffix = typeof val === 'string' ? val : '';
+}
 
 export let Bonus = {
   aid: 0,

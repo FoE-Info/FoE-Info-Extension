@@ -1,5 +1,35 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Configurable Copper & Gold GB donation percentages
+
+Added per-world configuration for both Copper and Gold Great Building donation
+percentages and fixed missing runtime state mutator wiring:
+
+- **Options UI & storage (`src/chrome/options.html`, `src/css/options.scss`,
+  `src/js/ui/optionsForm.js`, `src/js/state/factoryDefaults.js`):** Replaced
+  the single `Donation %` input with `Donation % (Copper)` (`donationPercent`,
+  default `190`) and `Donation % (Gold)` (`donationGoldPercent`, default
+  `120`), both persisted per world under `world:<id>.donation.{percent,goldPercent}`
+  with `0–250` bounds matching `rateParser.js` and automatic `120` fallback for
+  existing stored worlds.
+- **Runtime wiring & state mutators (`src/js/state/state.mjs`,
+  `src/types/state.d.ts`, `src/js/msg/GreatBuildingsService.js`,
+  `src/js/state/storageWorldSettings.js`, `src/js/ui/indexUiBindings.js`,
+  `src/js/ui/networkBridge.js`, `src/js/index.mjs`):** Added
+  `currentGoldPercent` / `setCurrentGoldPercent` in `GreatBuildingsService`
+  (replacing the hardcoded `120` fallback while preserving conversation title
+  overrides), and wired `setDonationPercent`, `setDonationGoldPercent`, and
+  `setDonationSuffix` in `state.mjs`, `indexUiBindings.js`, and
+  `networkBridge.js` so `ConversationService.getTeasers` (`setCurrentPercent(0)`)
+  and `donationSuffix` preserve user-configured per-world settings instead of
+  falling back to `190` / `''`.
+- **Regression tests:** Updated `tests/ui/options-form.test.mjs`,
+  `tests/state/factory-defaults.test.mjs`,
+  `tests/state/storage-world-settings.test.mjs`,
+  `tests/state/storage-listener.test.mjs`,
+  `tests/ui/index-ui-bindings.test.mjs`, and
+  `tests/msg/great-buildings-options.test.mjs`.
+
 ## 2027-01-02 · Live QI sweep: fix QI change diffs, ranking view leak, and QI army isolation
 
 Passive live CDP inspection of an active Quantum Incursions session on `en7`

@@ -22,6 +22,7 @@ function setupMockDOM() {
     elements[id] = createMockElement({ checked: true });
   }
   elements['donationPercent'] = createMockElement({ value: '185' });
+  elements['donationGoldPercent'] = createMockElement({ value: '125' });
   elements['donationSuffix'] = createMockElement({ value: ' Arc' });
   elements['targets'] = createMockElement({ value: 'targets_list' });
   elements['targetText'] = createMockElement({ value: 'Target #1' });
@@ -70,6 +71,7 @@ test('optionsForm - readWorldSettingsFromForm and readGlobalSettingsFromForm', (
   assert.strictEqual(worldSettingsLocal.showOptions.GBGtimeMode, 'local');
 
   assert.strictEqual(worldSettings.donation.percent, 185);
+  assert.strictEqual(worldSettings.donation.goldPercent, 125);
   assert.strictEqual(worldSettings.donation.suffix, ' Arc');
   assert.strictEqual(worldSettings.donation.targets, 'targets_list');
   assert.strictEqual(worldSettings.donation.targetText, 'Target #1');
@@ -88,6 +90,22 @@ test('optionsForm - readWorldSettingsFromForm and readGlobalSettingsFromForm', (
   assert.strictEqual(readWorldSettingsFromForm().toolOptions.minSize, 50);
   elements['minSize'].value = '';
   assert.strictEqual(readWorldSettingsFromForm().toolOptions.minSize, 50);
+
+  // Donation % clamping & empty fallbacks for both tiers
+  elements['donationPercent'].value = '';
+  elements['donationGoldPercent'].value = '';
+  let clamped = readWorldSettingsFromForm();
+  assert.strictEqual(clamped.donation.percent, 190);
+  assert.strictEqual(clamped.donation.goldPercent, 120);
+
+  elements['donationPercent'].value = '300';
+  elements['donationGoldPercent'].value = '-5';
+  clamped = readWorldSettingsFromForm();
+  assert.strictEqual(clamped.donation.percent, 250);
+  assert.strictEqual(clamped.donation.goldPercent, 0);
+
+  elements['donationPercent'].value = '185';
+  elements['donationGoldPercent'].value = '125';
 
   // When targets is empty or whitespace, defaults to 'Targets'
   elements['targets'].value = '';
@@ -130,6 +148,7 @@ test('optionsForm - populateForm binds settings to DOM', () => {
       },
       donation: {
         percent: 195,
+        goldPercent: 122,
         suffix: ' FP',
         targets: 'new_targets',
         targetText: 'Take safe spot',
@@ -153,6 +172,7 @@ test('optionsForm - populateForm binds settings to DOM', () => {
   assert.strictEqual(elements['quantumLeaderboard'].checked, false);
   assert.strictEqual(elements['GBGtimeMode'].value, 'local');
   assert.strictEqual(elements['donationPercent'].value, 195);
+  assert.strictEqual(elements['donationGoldPercent'].value, 122);
   assert.strictEqual(elements['donationSuffix'].value, ' FP');
   assert.strictEqual(elements['targets'].value, 'new_targets');
   assert.strictEqual(elements['targetText'].value, 'Take safe spot');
@@ -179,6 +199,7 @@ test('optionsForm - populateForm binds settings to DOM', () => {
   assert.strictEqual(elements['targets'].value, 'Targets');
   populateForm({ donation: {} }, {});
   assert.strictEqual(elements['targets'].value, 'Targets');
+  assert.strictEqual(elements['donationGoldPercent'].value, 120);
 });
 
 test('optionsForm - invalid destination URLs are rejected at intake', () => {

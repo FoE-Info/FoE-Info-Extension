@@ -20,6 +20,8 @@ test('applyWorldConfig handles safe defaults and applies full world configuratio
     applyCardVisibility: () => calls.push(['applyCardVisibility']),
     setDonationPercent: (v) => calls.push(['setDonationPercent', v]),
     setCurrentPercent: (v) => calls.push(['setCurrentPercent', v]),
+    setDonationGoldPercent: (v) => calls.push(['setDonationGoldPercent', v]),
+    setCurrentGoldPercent: (v) => calls.push(['setCurrentGoldPercent', v]),
     setDonationSuffix: (v) => calls.push(['setDonationSuffix', v]),
     setTargetsTopic: (v) => calls.push(['setTargetsTopic', v]),
     setTargetText: (v) => calls.push(['setTargetText', v]),
@@ -32,6 +34,7 @@ test('applyWorldConfig handles safe defaults and applies full world configuratio
     showOptions: { showCity: true },
     donation: {
       percent: 195,
+      goldPercent: 125,
       suffix: 'pts',
       targets: 't1',
       targetText: 'target msg',
@@ -48,12 +51,27 @@ test('applyWorldConfig handles safe defaults and applies full world configuratio
     ['applyCardVisibility'],
     ['setDonationPercent', 195],
     ['setCurrentPercent', 195],
+    ['setDonationGoldPercent', 125],
+    ['setCurrentGoldPercent', 125],
     ['setDonationSuffix', 'pts'],
     ['setTargetsTopic', 't1'],
     ['setTargetText', 'target msg'],
     ['setUrl', { default: 'https://webhook.site' }],
     ['collapseOptions', 'collapse1', true],
     ['collapseOptions', 'collapse2', false],
+  ]);
+
+  // Pre-update world snapshots without goldPercent default cleanly to 120
+  calls.length = 0;
+  applyWorldConfig({ donation: { percent: 192 } }, deps);
+  assert.deepStrictEqual(calls, [
+    ['setDonationPercent', 192],
+    ['setCurrentPercent', 192],
+    ['setDonationGoldPercent', 120],
+    ['setCurrentGoldPercent', 120],
+    ['setDonationSuffix', undefined],
+    ['setTargetsTopic', undefined],
+    ['setTargetText', undefined],
   ]);
 });
 
@@ -93,6 +111,8 @@ test('applyLegacyWorldFallbacks handles known keys and rejects unknown keys', ()
     setToolOptions: (v) => calls.push(['setToolOptions', v]),
     setDonationPercent: (v) => calls.push(['setDonationPercent', v]),
     setCurrentPercent: (v) => calls.push(['setCurrentPercent', v]),
+    setDonationGoldPercent: (v) => calls.push(['setDonationGoldPercent', v]),
+    setCurrentGoldPercent: (v) => calls.push(['setCurrentGoldPercent', v]),
     setDonationSuffix: (v) => calls.push(['setDonationSuffix', v]),
     setUrl: (v) => calls.push(['setUrl', v]),
   };

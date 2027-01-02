@@ -216,6 +216,7 @@ describe('indexUiBindings initIndexUiBindings', () => {
       renderLiveCityStats() {},
       startupService() {},
       setCurrentPercent() {},
+      setCurrentGoldPercent() {},
       setResourceDefs() {},
       processMetadataData() {},
       getServiceLastStartupMsg() {},
@@ -233,6 +234,7 @@ describe('indexUiBindings initIndexUiBindings', () => {
       renderLiveCityStats() {},
       startupService() {},
       setCurrentPercent() {},
+      setCurrentGoldPercent() {},
       setResourceDefs() {},
       processMetadataData() {},
       getServiceLastStartupMsg() {},
@@ -335,7 +337,10 @@ describe('indexUiBindings initIndexUiBindings', () => {
 
     const expectedImports = new Map([
       ['./msg/StartupService.js', ['renderLiveCityStats', 'startupService']],
-      ['./msg/GreatBuildingsService.js', ['setCurrentPercent']],
+      [
+        './msg/GreatBuildingsService.js',
+        ['setCurrentPercent', 'setCurrentGoldPercent'],
+      ],
       ['./msg/ResourceService.js', ['setResourceDefs']],
       ['./msg/MetadataService.js', ['processMetadataData']],
     ]);
@@ -358,6 +363,7 @@ describe('indexUiBindings initIndexUiBindings', () => {
       'renderLiveCityStats',
       'startupService',
       'setCurrentPercent',
+      'setCurrentGoldPercent',
       'setResourceDefs',
       'processMetadataData',
     ]) {

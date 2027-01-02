@@ -40,6 +40,7 @@ test('createFreshWorldSettings returns an unfrozen, deeply-mutable copy', () => 
   // Deep mutation on fresh instance
   fresh.showOptions.showBonus = false;
   fresh.donation.percent = 200;
+  fresh.donation.goldPercent = 130;
   fresh.donation.suffix = 'arc';
   fresh.webhooks.discordTargetURL = 'https://discord.test';
   fresh.caches.hiddenInvestments.push('12345');
@@ -47,6 +48,7 @@ test('createFreshWorldSettings returns an unfrozen, deeply-mutable copy', () => 
   // Verify factory template remains unchanged and frozen
   assert.strictEqual(FACTORY_WORLD_SETTINGS.showOptions.showBonus, true);
   assert.strictEqual(FACTORY_WORLD_SETTINGS.donation.percent, 190);
+  assert.strictEqual(FACTORY_WORLD_SETTINGS.donation.goldPercent, 120);
   assert.strictEqual(FACTORY_WORLD_SETTINGS.donation.suffix, '');
   assert.strictEqual(FACTORY_WORLD_SETTINGS.webhooks.discordTargetURL, '');
   assert.deepStrictEqual(FACTORY_WORLD_SETTINGS.caches.hiddenInvestments, []);

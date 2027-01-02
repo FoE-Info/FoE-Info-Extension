@@ -53,6 +53,7 @@ const defaultState = {
   PlayerID: 0,
   PlayerName: '',
   donationPercent: 190,
+  donationGoldPercent: 120,
   donationSuffix: '',
   donationDIV: null,
   donation2DIV: null,
@@ -126,6 +127,8 @@ let Top = [0, 0, 0, 0, 0, 0];
 let GBrewards = [0, 0, 0, 0, 0];
 let Reward = [0, 0, 0, 0, 0];
 let currentPercent = state?.donationPercent ? state.donationPercent : 190;
+let currentGoldPercent =
+  state?.donationGoldPercent ? state.donationGoldPercent : 120;
 let conversationRates = null;
 let rankings;
 let rankingsLevel;
@@ -347,9 +350,20 @@ function fCheckOutput() {
 
 function setCurrentPercent(percent) {
   conversationRates = null;
-  if (percent) currentPercent = percent;
-  else currentPercent = state?.donationPercent || 190;
+  if (percent) {
+    currentPercent = percent;
+  } else {
+    currentPercent = state?.donationPercent || 190;
+    currentGoldPercent = state?.donationGoldPercent || 120;
+  }
   logger?.debug('Donation percentage requested:', percent);
+}
+
+function setCurrentGoldPercent(percent) {
+  conversationRates = null;
+  if (percent) currentGoldPercent = percent;
+  else currentGoldPercent = state?.donationGoldPercent || 120;
+  logger?.debug('Gold donation percentage requested:', percent);
 }
 
 function setConversationRates(rates) {
@@ -443,7 +457,7 @@ function createGreatBuildingsService({
       GBrewards,
       currentPercent:
         getGreatBuildingTier(GBselected) === 'gold' ?
-          (conversationRates?.gold ?? 120)
+          (conversationRates?.gold ?? currentGoldPercent)
         : (conversationRates?.copper ?? currentPercent),
       City,
       PlayerID: pId,
@@ -633,6 +647,7 @@ function createGreatBuildingsService({
     showGreatBuldingDonation: localShowGreatBuldingDonation,
     getConstructionRanking: localGetConstructionRanking,
     setCurrentPercent,
+    setCurrentGoldPercent,
     setConversationRates,
     getContributions,
     fCheckOutput,
@@ -661,6 +676,7 @@ exports.showGreatBuldingDonation =
 exports.getConstructionRanking =
   defaultGreatBuildingsService.getConstructionRanking;
 exports.setCurrentPercent = setCurrentPercent;
+exports.setCurrentGoldPercent = setCurrentGoldPercent;
 exports.setConversationRates = setConversationRates;
 exports.getContributions = getContributions;
 exports.fCheckOutput = fCheckOutput;

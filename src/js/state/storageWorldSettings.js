@@ -70,6 +70,9 @@ function applyWorldConfig(worldData, deps = {}) {
   if (worldData.donation) {
     deps.setDonationPercent?.(worldData.donation.percent);
     deps.setCurrentPercent?.(worldData.donation.percent);
+    const goldPercent = worldData.donation.goldPercent ?? 120;
+    deps.setDonationGoldPercent?.(goldPercent);
+    deps.setCurrentGoldPercent?.(goldPercent);
     deps.setDonationSuffix?.(worldData.donation.suffix);
     deps.setTargetsTopic?.(worldData.donation.targets);
     deps.setTargetText?.(worldData.donation.targetText);

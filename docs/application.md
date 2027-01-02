@@ -45,8 +45,9 @@ amount would exceed the FP remaining for the level.
 For other players' Gold buildings, unlocked research contribution boosts are
 added to the Gold Arc bonus when research progress and metadata are available.
 The City Overview displays this combined Gold bonus.
-Gold donation suggestions default to 1.2x; a rate specified in a conversation
-still takes precedence. Copper suggestions continue to use the configured rate.
+Copper (default 190%) and Gold (default 120%) donation rates are both
+configurable per world in Options; a rate specified in a conversation title
+still takes precedence.
 Titles such as `1.92 / 1.2` specify the Copper rate first and Gold rate second.
 
 ### Panel Notes

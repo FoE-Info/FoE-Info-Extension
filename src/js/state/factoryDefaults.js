@@ -54,6 +54,7 @@ const FACTORY_WORLD_SETTINGS = Object.freeze({
   }),
   donation: Object.freeze({
     percent: 190,
+    goldPercent: 120,
     suffix: '',
     targets: 'Targets',
     targetText: '',

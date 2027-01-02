@@ -364,7 +364,7 @@ test('Great Buildings Options & Donation Helper Suite', async (t) => {
   );
 
   await t.test(
-    'uses 1.2 for gold unless a conversation specifies a rate',
+    'uses configured copper and gold rates unless a conversation specifies a rate',
     () => {
       showGreatBuldingDonation();
       const selected = greatBuildingsState.getDonation().GBselected;
@@ -374,13 +374,27 @@ test('Great Buildings Options & Donation Helper Suite', async (t) => {
         greatBuildingsService.setCurrentPercent(0);
         showGreatBuldingDonation();
         assert.equal(greatBuildingsState.getDonation().currentPercent, 120);
+
+        greatBuildingsService.setCurrentGoldPercent(128);
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 128);
+
         greatBuildingsService.setConversationRates({ copper: 192, gold: 125 });
         showGreatBuldingDonation();
         assert.equal(greatBuildingsState.getDonation().currentPercent, 125);
+
+        greatBuildingsService.setConversationRates(null);
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 128);
+
         selected.currentTier = { value: 'copper' };
         greatBuildingsService.setCurrentPercent(0);
         showGreatBuldingDonation();
         assert.equal(greatBuildingsState.getDonation().currentPercent, 190);
+
+        selected.currentTier = { value: 'gold' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 120);
       } finally {
         selected.currentTier = previousTier;
         greatBuildingsService.setCurrentPercent(0);

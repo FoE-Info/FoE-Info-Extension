@@ -187,6 +187,7 @@ export interface CityState {
   EpocTime: number;
   GameOrigin: string;
   donationPercent: number;
+  donationGoldPercent: number;
   donationSuffix: string;
   metadataLoaded: boolean;
   hiddenRewards: HiddenRewardPayload[];

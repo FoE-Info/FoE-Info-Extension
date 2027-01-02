@@ -3,7 +3,10 @@ import browser from 'webextension-polyfill';
 import * as bootstrap from './ui/panelBootstrap.mjs';
 import '../css/main.scss';
 import { rewardObserve, showReward } from './fn/RewardRenderer.mjs';
-import { setCurrentPercent } from './msg/GreatBuildingsService.js';
+import {
+  setCurrentGoldPercent,
+  setCurrentPercent,
+} from './msg/GreatBuildingsService.js';
 import {
   processMetadataData,
   processMetadataEntry,
@@ -168,6 +171,7 @@ initIndexUiBindings({
   renderLiveCityStats,
   startupService,
   setCurrentPercent,
+  setCurrentGoldPercent,
   setResourceDefs,
   processMetadataData,
   tool: browser?.runtime?.getManifest?.() || {},
