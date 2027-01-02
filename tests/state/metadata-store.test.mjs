@@ -289,3 +289,41 @@ test('MetadataStore - Deduplication on Identical vs Changed Data & Proxy Aliases
   assert.equal(store.entities.has('proxy_castle_v1'), false);
   assert.equal(store.getEntity('proxy_castle_v2')?.name, 'Proxy Castle v2');
 });
+
+test('MetadataStore - reset clears data while preserving subscribers and keeping reattachment idempotent', () => {
+  const store = new MetadataStore();
+  const events = [];
+  const listener = (event) => events.push(event);
+  const unsubscribe = store.subscribe(listener);
+
+  store.registerEntity({ id: 'W_MultiAge_BeforeReset', name: 'Before' });
+  store.markReady();
+  assert.equal(store.isReady(), true);
+  events.length = 0;
+
+  store.reset();
+
+  assert.equal(store.entities.size, 0);
+  assert.equal(store.isReady(), false);
+  assert.equal(store.getEntity('W_MultiAge_BeforeReset'), null);
+
+  // Subscriber attached before reset remains active.
+  store.registerEntity({ id: 'W_MultiAge_AfterReset', name: 'After' });
+  assert.equal(events.length, 1);
+  assert.equal(events[0].type, 'entity');
+  assert.equal(events[0].id, 'W_MultiAge_AfterReset');
+
+  // Re-subscribing the same listener after reset stays Set-idempotent (delivers once).
+  store.subscribe(listener);
+  store.notifySubscribers({ type: 'metadataUpdated' });
+  assert.equal(
+    events.filter((e) => e.type === 'metadataUpdated').length,
+    1,
+    'reattached subscriber must receive each update once',
+  );
+
+  // Original unsubscribe handle still detaches the subscriber after reset.
+  unsubscribe();
+  store.notifySubscribers({ type: 'metadataUpdated' });
+  assert.equal(events.filter((e) => e.type === 'metadataUpdated').length, 1);
+});

@@ -147,11 +147,13 @@ avoid replacing the placeholder with intermediate aggregates.
 `state/MetadataStore.js` owns entity aliases and metadata subscriptions.
 `subscribeMetadataRenders` in the startup service coalesces notifications over
 50 milliseconds, then refreshes collection times, notifies Blue Galaxy state,
-and attempts the guarded city stats render, yielding between those steps. This
-subscription is installed against the module's singleton store; the
-`createStartupService` factory passes injected stores into entity processing but
-does not install a separate subscription for them. Store reset clears subscribers,
-so callers must account for subscription lifecycle when resetting the store.
+and attempts the guarded city stats render, yielding between those steps, and
+cancels any pending timer on unsubscribe. This subscription is installed against
+the module's singleton store; the `createStartupService` factory passes injected
+stores into entity processing but does not install a separate subscription for
+them. `MetadataStore.reset()` clears cached data and readiness state while
+preserving attached subscribers, and `subscribe()` is Set-idempotent on
+reattachment.
 
 ## Architectural Layers
 

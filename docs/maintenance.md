@@ -1,5 +1,25 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Keep `MetadataStore` subscribers alive across `reset()`
+
+Reproduced and fixed subscriber loss across `MetadataStore.reset()`
+(`src/js/state/MetadataStore.js`) and dangling coalescing timers on
+`subscribeMetadataRenders` cleanup (`src/js/msg/StartupService.js`). Both new
+synthetic tests failed before the fix:
+
+- `MetadataStore.reset()` previously replaced `this._subscribers` with a fresh
+  `Set`, silently dropping attached listeners (such as `StartupService`'s
+  module-level render subscription). `_subscribers` is now initialized once in
+  the constructor so `reset()` is data-only and reattachment stays Set-idempotent.
+- `subscribeMetadataRenders()` now clears any pending 50 ms coalescing timer
+  and halts post-yield steps when unsubscribed.
+
+Updated [architecture](architecture.md#startup-metadata-and-render-coordination)
+and [historical research](historical-research.md). All 72 targeted tests and
+full `npm run verify` passed. Evidence is synthetic; `reset()` remains unwired
+from world switches, and cross-context storage write concurrency (T204) remains
+open.
+
 ## 2027-01-02 · Alias eviction and stale entity references
 
 Reproduced and fixed stale alias retention in both

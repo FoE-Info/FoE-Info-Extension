@@ -33,6 +33,8 @@ class MetadataStore {
   constructor() {
     this._relations = new MetadataRelations();
     this._collections = new MetadataDomainCollections();
+    // Subscribers are owned by the store instance so data resets do not drop listeners.
+    this._subscribers = new Set();
     this.reset();
   }
 
@@ -49,7 +51,6 @@ class MetadataStore {
     this._readyPromise = new Promise((resolve) => {
       this._resolveReady = resolve;
     });
-    this._subscribers = new Set();
   }
 
   whenReady() {

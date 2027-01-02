@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import orchestrator from '../../src/js/msg/StartupService.js';
 import { setWorld } from '../../src/js/state/cityMetadataCache.js';
+import metadataStorePkg from '../../src/js/state/MetadataStore.js';
 import { bindStartupMetadataLoading } from '../../src/js/ui/startupPanel.js';
+
+const { MetadataStore } = metadataStorePkg;
 
 bindStartupMetadataLoading();
 
@@ -110,3 +113,37 @@ for (const reload of [false, true]) {
     assert.deepEqual(renders, ['new']);
   });
 }
+
+test('metadata render subscription survives store reset, renders once, and cancels pending timer on unsubscribe', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const store = new MetadataStore();
+  const calls = [];
+  const unsubscribe = orchestrator.subscribeMetadataRenders({
+    metadataStore: store,
+    onRenderBuildingCollectionTimes: () => calls.push('times'),
+    onRenderGalaxy: () => calls.push('galaxy'),
+    onRenderLiveCityStats: () => calls.push('stats'),
+    onRefreshStaleEntities: () => calls.push('stale'),
+  });
+
+  const flushYields = async () => {
+    for (let i = 0; i < 3; i++) {
+      await Promise.resolve();
+      t.mock.timers.tick(0);
+    }
+    await Promise.resolve();
+  };
+
+  store.reset();
+  store.notifySubscribers({ type: 'metadataUpdated' });
+  t.mock.timers.tick(50);
+  await flushYields();
+  assert.deepEqual(calls, ['stale', 'times', 'galaxy', 'stats']);
+
+  calls.length = 0;
+  store.notifySubscribers({ type: 'metadataUpdated' });
+  unsubscribe();
+  t.mock.timers.tick(50);
+  await flushYields();
+  assert.deepEqual(calls, []);
+});

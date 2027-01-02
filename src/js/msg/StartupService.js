@@ -811,11 +811,14 @@ function subscribeMetadataRenders({
 
   let metadataRenderTimer = null;
   let needsStaleCheck = false;
-  return metadataStore.subscribe((event) => {
+  let active = true;
+  const unsubscribe = metadataStore.subscribe((event) => {
+    if (!active) return;
     if (event?.type === 'metadataUpdated') needsStaleCheck = true;
     if (metadataRenderTimer) return;
     metadataRenderTimer = setTimeout(async () => {
       metadataRenderTimer = null;
+      if (!active) return;
       const checkStale = needsStaleCheck;
       needsStaleCheck = false;
       if (checkStale && typeof onRefreshStaleEntities === 'function') {
@@ -835,12 +838,14 @@ function subscribeMetadataRenders({
         );
       }
       await yieldToMain();
+      if (!active) return;
       try {
         onRenderGalaxy();
       } catch (err) {
         console.error('[FoEInfo] Failed to re-render galaxy:', err);
       }
       await yieldToMain();
+      if (!active) return;
       try {
         onRenderLiveCityStats();
       } catch (err) {
@@ -848,6 +853,16 @@ function subscribeMetadataRenders({
       }
     }, 50);
   });
+
+  return () => {
+    active = false;
+    if (metadataRenderTimer) {
+      clearTimeout(metadataRenderTimer);
+      metadataRenderTimer = null;
+    }
+    needsStaleCheck = false;
+    if (typeof unsubscribe === 'function') unsubscribe();
+  };
 }
 
 // ============================================================================
