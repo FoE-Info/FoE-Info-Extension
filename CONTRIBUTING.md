@@ -24,6 +24,21 @@ contracts, locale parity, tests, focused coverage, development builds, productio
 builds, and bundle budgets. CI runs the same command after `npm ci` with hooks
 disabled. CodeQL and dependency review remain separate workflows.
 
+For a JSON report, run `npm run verify -- --summary "$dir/verify.json"` with
+`dir` set to a dedicated OS temporary directory. Use a new filename each time.
+The report records HEAD (null when unavailable), attempted stages, durations in
+milliseconds, exit codes and the first failed stage. Record local edits separately.
+A write failure fails a successful gate and preserves an existing stage failure.
+Remove the temporary directory after review, including on failure.
+
+The Windows CI job runs navigation checks and focused browser discovery, path
+and verification tests. Live Chrome and Edge attachment still requires separate
+passive observation.
+
+The gate requires AGENTS.md to retain relative inline links to Current work,
+the documentation index, architecture, security, repository contracts, browser
+debugging and this guide. Link labels may change.
+
 Run `npm run check:docs` to check relative inline links and Markdown heading
 anchors in AGENTS.md, docs/index.md and the Current work section of
 docs/maintenance.md. Use plain Markdown headings for navigation targets.

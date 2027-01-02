@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
-import { dirname, resolve, sep } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parsers } from 'prettier/plugins/markdown';
 
@@ -40,6 +40,15 @@ export function checkDocs(root) {
     }
     return cache.get(path);
   }
+  const required = new Set([
+    'docs/maintenance.md#current-work',
+    'docs/index.md',
+    'docs/architecture.md',
+    'docs/security-architecture.md',
+    'docs/repository-contracts.md',
+    'docs/browser-debugging.md',
+    'CONTRIBUTING.md',
+  ]);
   let count = 0;
   for (const source of ['AGENTS.md', 'docs/index.md', 'docs/maintenance.md']) {
     const path = resolve(root, source);
@@ -70,6 +79,12 @@ export function checkDocs(root) {
         const [file, hash] = node.url.split('#');
         const name = decodeURIComponent(file.split('?')[0]);
         const target = name ? resolve(dirname(path), name) : path;
+        if (source === 'AGENTS.md') {
+          const destination = relative(root, target).split(sep).join('/');
+          required.delete(destination);
+          if (hash)
+            required.delete(destination + '#' + decodeURIComponent(hash));
+        }
         if (
           !target.startsWith(resolve(root) + sep) ||
           !statSync(target, { throwIfNoEntry: false })?.isFile()
@@ -84,6 +99,10 @@ export function checkDocs(root) {
       } catch (error) {
         errors.push(location + ' ' + error.message);
       }
+    }
+    if (source === 'AGENTS.md') {
+      for (const link of required)
+        errors.push('AGENTS.md: missing required link to ' + link);
     }
   }
   return { count, errors };

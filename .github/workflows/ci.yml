@@ -40,3 +40,18 @@ jobs:
 
       - name: Run verification gate
         run: npm run verify
+
+  windows-tooling:
+    name: Windows tooling
+    runs-on: windows-latest
+    env:
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.8.2
+          cache: npm
+      - run: npm ci
+      - run: npm run check:docs
+      - run: node --test tests/scripts/cdp.test.mjs tests/scripts/check-docs.test.mjs tests/scripts/verify.test.mjs

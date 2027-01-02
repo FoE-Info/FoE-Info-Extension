@@ -24,6 +24,19 @@ Follow the [passive browser procedure](browser-debugging.md) for each check.
 Record the build, observations and limitations in a dated entry. For production
 and combat hypotheses, see [investigations worth continuing](historical-research.md#investigations-worth-continuing).
 
+## 2027-01-02 · Required navigation, verification reports and Windows CI
+
+- **Revision / build** — Based on `4314b22` with local tooling and documentation changes.
+- **Evidence source** — Linux verification, synthetic Markdown and an isolated npm fixture.
+- **Observation** — Removing a required destination previously passed link validation.
+  The checker now requires the seven entrypoint destinations regardless of label.
+  [Verification](../CONTRIBUTING.md#verification) documents optional JSON reports
+  and the focused Windows job.
+- **Verification** — All 13 local gate stages passed with a JSON report. The
+  failing CLI fixture separately confirmed exit code 7 in the process and report.
+- **Remaining work** — Confirm the Windows CI run. Live Chrome and Edge discovery
+  and attachment remain separate checks requiring passive observation.
+
 ## 2027-01-02 · Documentation navigation checks
 
 - **Revision / build** — Based on `9b6eff4` with local documentation and gate changes.
