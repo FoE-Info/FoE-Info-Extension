@@ -28,16 +28,27 @@ and combat hypotheses, see [investigations worth continuing](historical-research
 
 - **Revision / build** — Based on `0881bca` with local CI, test and guide changes.
 - **Evidence source** — Workflow configuration tests, a failing npm fixture
-  and a Linux verification run.
+  and a Linux verification run, followed by hosted job logs and downloaded
+  GitHub Actions artifacts.
 - **Observation** — CI previously left stage results in logs alone. Verify now
   uploads the [JSON summary](../CONTRIBUTING.md#verification) after success or
   failure, keeping the gate mandatory and naming artifacts by run attempt.
 - **Verification** — 2,320 tests passed with one skip. All 13 verification
   stages passed. The failing fixture preserved exit code 7 in the summary
   and process status.
-- **Limitations and remaining work** — Confirm artifact retrieval on the next
-  successful and failed hosted runs. Setup failures and cancellations may
-  produce no artifact.
+- **Hosted success** — [CI run 53298863271](https://github.com/FoE-Info/FoE-Info-Extension/actions/runs/53298863271)
+  passed Verify and Windows tooling on `development` at `1520098`. The report
+  recorded a clean checkout, 13 passing stages, `failedStage: null` and exit code 0.
+- **Hosted failure** — [CI run 53300841785](https://github.com/FoE-Info/FoE-Info-Extension/actions/runs/53300841785)
+  at `64df012` injected a missing link into AGENTS.md on the Linux runner.
+  After `version:check` passed, `audit:refs:published` reported the missing
+  path and stopped the gate. Verify failed and the upload succeeded. The
+  report matched the log, with `dirty: true` and exit code 1. The temporary
+  branch was deleted with `development` unchanged.
+- **Artifact integrity** — Both downloaded `verification-1` archives matched
+  GitHub's SHA-256 digests. Each contained only `verify.json` with the correct
+  revision.
+- **Limitations** — Setup failures and cancellations may produce no artifact.
 
 ## 2027-01-02 · Verification working-tree status
 
