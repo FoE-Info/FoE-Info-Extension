@@ -21,7 +21,7 @@ function loadHarVisitFixtures() {
 
 test('HAR ground truth: 16 anonymized visited player cities', async (t) => {
   const { VisitedCityStatsCalculator } =
-    await import('../../src/js/fn/VisitedCityStatsCalculator.js');
+    await import('../../src/js/calc/VisitedCityStatsCalculator.js');
 
   const fixtures = loadHarVisitFixtures();
 

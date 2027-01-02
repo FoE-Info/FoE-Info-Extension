@@ -11,7 +11,7 @@ try {
 
 let translateContainer = () => {};
 try {
-  ({ translateContainer } = require('../fn/i18n.js'));
+  ({ translateContainer } = require('../utils/i18n.js'));
 } catch {}
 
 let storage = {
@@ -19,7 +19,7 @@ let storage = {
   remove: () => {},
 };
 try {
-  storage = require('../fn/storage.js');
+  storage = require('../utils/storage.js');
 } catch {}
 
 let formatDateTime = (val) => String(val);
@@ -47,13 +47,13 @@ function configurePresentation(callbacks = {}) {
 
 let showOptions = {};
 try {
-  const showOpt = require('../vars/showOptions.mjs');
+  const showOpt = require('../state/showOptions.mjs');
   showOptions = showOpt.showOptions || showOpt;
 } catch {}
 
 let defaultState = {};
 try {
-  defaultState = require('../vars/state.mjs');
+  defaultState = require('../state/state.mjs');
 } catch {}
 
 const BattlegroundPerformance = defaultState.BattlegroundPerformance || [];
@@ -486,9 +486,9 @@ function handlePlayerLeaderboard(
       browser?.storage?.local ||
       globalThis.chrome?.storage?.local;
     if (storageApi?.get) {
-      storageApi
-        .get([gOrigin, gOrigin + 'BGtime'])
-        .then((items) => {
+      void (async () => {
+        try {
+          const items = await storageApi.get([gOrigin, gOrigin + 'BGtime']);
           logger?.debug('Retrieved GBG storage items:', items);
           if (items && items[gOrigin] && Array.isArray(items[gOrigin])) {
             gMembers.length = 0;
@@ -530,10 +530,10 @@ function handlePlayerLeaderboard(
           );
           storage.set(gOrigin, localPerfList);
           storage.set(gOrigin + 'BGtime', eTime);
-        })
-        .catch((err) => {
+        } catch (err) {
           logger?.error('Failed to get GBG storage:', err);
-        });
+        }
+      })();
     }
 
     if (donDIV) {

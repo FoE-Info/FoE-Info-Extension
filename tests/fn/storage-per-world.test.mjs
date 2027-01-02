@@ -139,7 +139,7 @@ test('Per-World Storage Subsystem', async (t) => {
       assert.ok(settings);
       assert.strictEqual(settings.showOptions.showBonus, true);
       assert.strictEqual(settings.donation.percent, 190);
-      assert.deepStrictEqual(settings.caches.hiddenInvestments, []);
+      assert.deepStrictEqual(settings.caches, {});
 
       // Verify stored in mock chrome.storage.local
       assert.ok(mock.store['world:en16']);
@@ -209,7 +209,6 @@ test('Per-World Storage Subsystem', async (t) => {
       mock.store['targetText'] = 'Take safe spot';
       mock.store['url'] = { discordTargetURL: 'https://discord.com/api/test' };
       mock.store['tool'] = { language: 'de' };
-      mock.store['hiddenInvestments'] = [1001, 1002];
 
       await initStorage();
 
@@ -225,7 +224,7 @@ test('Per-World Storage Subsystem', async (t) => {
         en7.webhooks.discordTargetURL,
         'https://discord.com/api/test',
       );
-      assert.deepStrictEqual(en7.caches.hiddenInvestments, [1001, 1002]);
+      assert.deepStrictEqual(en7.caches, {});
 
       // Check global:settings
       const globals = mock.store['global:settings'];
@@ -240,15 +239,8 @@ test('Per-World Storage Subsystem', async (t) => {
     setWorld('en7');
     await getWorldSettings('en7');
 
-    // Test getSync for hiddenInvestments
-    assert.deepStrictEqual(getSync('hiddenInvestments'), []);
-
-    // Test set for hiddenInvestments
-    setStorage('hiddenInvestments', [42, 99]);
-    assert.deepStrictEqual(getSync('hiddenInvestments'), [42, 99]);
-
-    // Test set for showOptions via investSettings shim
-    setStorage('investSettings', { showBonus: false });
+    // Test set for showOptions (world-scoped panel toggle)
+    setStorage('showOptions', { showBonus: false });
     assert.strictEqual(getSync('showOptions').showBonus, false);
 
     // Test set for toolOptions per-world persistence

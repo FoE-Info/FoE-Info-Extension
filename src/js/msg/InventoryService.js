@@ -253,7 +253,7 @@ class InventoryService {
     this.lastUpdated = Date.now();
 
     try {
-      const state = this.state || require('../vars/state.mjs');
+      const state = this.state || require('../state/state.mjs');
       if (state) {
         if (typeof state.setAvailablePacksFP === 'function') {
           state.setAvailablePacksFP(fpSum.toNumber());

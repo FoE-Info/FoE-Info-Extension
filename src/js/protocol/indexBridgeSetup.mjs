@@ -1,7 +1,7 @@
 /**
  * indexBridgeSetup.js
  *
- * Configures MessageDispatcher with all RPC services and legacy bridge handlers.
+ * Configures MessageDispatcher with all RPC services.
  * Decoupled from monolithic src/js/index.mjs.
  */
 
@@ -18,6 +18,14 @@ import { registerAllServices } from '../msg/registerServices.js';
 import resourcePresentation from '../msg/ResourceService.js';
 import rewardPresentation from '../msg/RewardService.js';
 import startupPresentation from '../msg/StartupService.js';
+import { showOptions } from '../state/showOptions.mjs';
+import {
+  GBselected,
+  getPlayerName,
+  MyInfo,
+  playerNameCache,
+  setPlayerName,
+} from '../state/state.mjs';
 import element from '../ui/AddElement.js';
 import {
   getCurrentView,
@@ -33,15 +41,6 @@ import serviceDom, {
   showGuildOverview,
 } from '../ui/serviceDomBridge.js';
 import { createLogger } from '../utils/logger.js';
-import { showOptions } from '../vars/showOptions.mjs';
-import {
-  GBselected,
-  getPlayerName,
-  MyInfo,
-  playerNameCache,
-  setPlayerName,
-} from '../vars/state.mjs';
-import { registerLegacyBridge } from './legacyBridge.js';
 
 const configuredDispatchers = new WeakSet();
 
@@ -109,6 +108,4 @@ export function setupIndexBridge(dispatcher, options = {}) {
       },
     );
   });
-
-  registerLegacyBridge(dispatcher);
 }

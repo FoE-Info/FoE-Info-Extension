@@ -3,7 +3,6 @@
  *
  * Unified Great Building investments summary panel (#invested) controller:
  * - Investment calculations & net profit/loss summary
- * - Storage settings & hidden investments persistence
  * - Interactive copy and collapse event attachments
  * - Reactive InvestedState subscription (bindInvestedPanel)
  */
@@ -11,7 +10,7 @@
 const { calculateInvestments } = require('../calc/InvestedCalculator.js');
 let element = {};
 try {
-  element = require('../fn/AddElement.mjs');
+  element = require('./AddElement.js');
 } catch {}
 let collapse = {};
 try {
@@ -19,15 +18,11 @@ try {
 } catch {}
 let copy = {};
 try {
-  copy = require('../fn/copy.mjs');
+  copy = require('../utils/copy.js');
 } catch {}
 let helper = {};
 try {
   helper = require('../fn/helper.mjs');
-} catch {}
-let storage = {};
-try {
-  storage = require('../fn/storage.js');
 } catch {}
 let showOptions = {};
 try {
@@ -45,43 +40,6 @@ const cityinvested = state.cityinvested;
 let cachedContributions = [];
 let cachedArcBonus = 90;
 let cachedArcBonusGold = 0;
-
-function getStoredHiddenKeys() {
-  const sync = storage.getSync ? storage.getSync('hiddenInvestments') : null;
-  if (Array.isArray(sync)) return new Set(sync);
-  try {
-    const raw =
-      typeof localStorage !== 'undefined' ?
-        localStorage.getItem('hiddenInvestments')
-      : null;
-    if (raw) return new Set(JSON.parse(raw));
-  } catch {}
-  return new Set();
-}
-
-function getStoredInvestSettings() {
-  const sync = storage.getSync ? storage.getSync('investSettings') : null;
-  if (sync && typeof sync === 'object') {
-    return {
-      showHiddenGb: Boolean(sync.showHiddenGb),
-      calculateOnlySafeProfit: Boolean(sync.calculateOnlySafeProfit),
-    };
-  }
-  try {
-    const raw =
-      typeof localStorage !== 'undefined' ?
-        localStorage.getItem('investSettings')
-      : null;
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        showHiddenGb: Boolean(parsed.showHiddenGb),
-        calculateOnlySafeProfit: Boolean(parsed.calculateOnlySafeProfit),
-      };
-    }
-  } catch {}
-  return { showHiddenGb: false, calculateOnlySafeProfit: false };
-}
 
 /**
  * Main rendering orchestrator for Great Building contributions.
@@ -120,13 +78,11 @@ function renderInvestedPanel(
     return;
   }
 
-  const hiddenKeys = getStoredHiddenKeys();
-  const settings = getStoredInvestSettings();
   const data = calculateInvestments(
     cachedContributions,
     cachedArcBonus,
-    hiddenKeys,
-    { ...settings, arcBonusGold: cachedArcBonusGold },
+    undefined,
+    { arcBonusGold: cachedArcBonusGold },
   );
 
   const isCollapsed = Boolean(collapse?.collapseInvested);
@@ -213,8 +169,6 @@ function bindInvestedPanel(
 module.exports = {
   renderInvestedPanel,
   bindInvestedPanel,
-  getStoredHiddenKeys,
-  getStoredInvestSettings,
 };
 module.exports.default = renderInvestedPanel;
 module.exports.renderInvestedPanel = renderInvestedPanel;

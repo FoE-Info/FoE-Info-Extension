@@ -44,9 +44,6 @@ async function migrateLegacyStorage(all, local) {
   if (all.tool?.language) {
     globalSettings.language = all.tool.language;
   }
-  if (all.hiddenInvestments && Array.isArray(all.hiddenInvestments)) {
-    migratedWorld.caches.hiddenInvestments = all.hiddenInvestments;
-  }
   for (const collapseKey of LEGACY_COLLAPSE_KEYS) {
     if (typeof all[collapseKey] === 'boolean') {
       migratedWorld.collapses[collapseKey] = all[collapseKey];
@@ -77,18 +74,18 @@ const LEGACY_FLAT_KEYS = [
   'url',
   'tool',
   'toolOptions',
-  'hiddenInvestments',
-  'investSettings',
   ...LEGACY_COLLAPSE_KEYS,
 ];
 
 async function cleanLegacyFlatKeys(local) {
   if (!local || typeof local.remove !== 'function') return;
-  await local.remove(LEGACY_FLAT_KEYS).catch((error) => {
+  try {
+    await local.remove(LEGACY_FLAT_KEYS);
+  } catch (error) {
     require('./logger.js')
       .createLogger('StorageMigration')
       .warn('Legacy storage cleanup failed', error);
-  });
+  }
 }
 
 module.exports = {

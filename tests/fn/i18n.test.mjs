@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import pkg from '../../src/js/fn/i18n.js';
+import pkg from '../../src/js/utils/i18n.js';
 
 const {
   getLocale,

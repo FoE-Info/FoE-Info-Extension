@@ -202,9 +202,16 @@ function setupI18nBridge(
         locale: currentLocale,
         load: (map) => ({
           done: (cb) => {
-            loadAll(map).then(() => {
-              if (typeof cb === 'function') cb();
-            });
+            void (async () => {
+              try {
+                await loadAll(map);
+                if (typeof cb === 'function') cb();
+              } catch (error) {
+                require('./logger.js')
+                  .createLogger('I18n')
+                  .warn('Translation load failed:', error);
+              }
+            })();
             return this;
           },
         }),

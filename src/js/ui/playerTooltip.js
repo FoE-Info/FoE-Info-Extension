@@ -8,7 +8,7 @@
 
 let extractPlayerIds = null;
 try {
-  ({ extractPlayerIds } = require('../fn/renderCityStats.js'));
+  ({ extractPlayerIds } = require('./renderCityStats.js'));
 } catch {
   extractPlayerIds = (obj) =>
     obj ? Object.values(obj).filter((x) => typeof x === 'number') : [];
@@ -59,7 +59,7 @@ let updatePlayerNameCache = function (id, name, opts) {
 };
 
 try {
-  const state = require('../vars/state.mjs');
+  const state = require('../state/state.mjs');
   if (state.GameOrigin) GameOrigin = state.GameOrigin;
   if (state.ignoredPlayers) ignoredPlayers = state.ignoredPlayers;
   if (state.playerNameCache) playerNameCache = state.playerNameCache;
@@ -120,7 +120,7 @@ function scheduleRetry(key, status) {
 function getPlayerNameCache() {
   if (typeof require !== 'undefined') {
     try {
-      return require('../vars/state.mjs').playerNameCache || playerNameCache;
+      return require('../state/state.mjs').playerNameCache || playerNameCache;
     } catch {}
   }
   return playerNameCache;
@@ -129,7 +129,7 @@ function getPlayerNameCache() {
 function getDeletedPlayerIds() {
   if (typeof require !== 'undefined') {
     try {
-      return require('../vars/state.mjs').deletedPlayerIds || deletedPlayerIds;
+      return require('../state/state.mjs').deletedPlayerIds || deletedPlayerIds;
     } catch {}
   }
   return deletedPlayerIds;
@@ -141,7 +141,7 @@ function getScoreDBOrigin(customOrigin) {
     (typeof require !== 'undefined' ?
       (() => {
         try {
-          return require('../vars/state.mjs').GameOrigin;
+          return require('../state/state.mjs').GameOrigin;
         } catch {
           return GameOrigin;
         }
@@ -188,10 +188,14 @@ function formatPlayerLabel(id) {
     if (typeof fetch === 'function') {
       // scoredb player-name lookup is best-effort enrichment, not required for
       // rendering the tooltip; keep it off the critical fetch queue.
-      fetch(`https://foe.scoredb.io/${origin}/Player/${id}`, {
-        priority: 'low',
-      })
-        .then((res) => {
+      void (async () => {
+        try {
+          const res = await fetch(
+            `https://foe.scoredb.io/${origin}/Player/${id}`,
+            {
+              priority: 'low',
+            },
+          );
           if (!res.ok) {
             // ScoreDB returns 500 for deleted players whose IDs remain in
             // FoE's ignore list. Require repeated 500s before treating an ID
@@ -215,20 +219,18 @@ function formatPlayerLabel(id) {
                 });
               }
               updateIgnoreListUI();
-              return null;
+              return;
             }
             if (isTransientStatus(res.status)) {
               // Rate limited or the service is down: the player may well exist.
               scheduleRetry(key, res.status);
-              return null;
+              return;
             }
             updatePlayerNameCache(id, null, { notFound: true });
             updateIgnoreListUI();
-            return null;
+            return;
           }
-          return res.text();
-        })
-        .then((html) => {
+          const html = await res.text();
           if (!html) return;
           const match = html.match(/<title>([^<-]+)\s*-\s*[^<]+<\/title>/i);
           if (match && match[1]) {
@@ -245,14 +247,13 @@ function formatPlayerLabel(id) {
             scheduleRetry(key, 0);
           }
           updateIgnoreListUI();
-        })
-        .catch(() => {
+        } catch {
           // Offline, DNS failure, abort: never a verdict about the player.
           scheduleRetry(key, 0);
-        })
-        .finally(() => {
+        } finally {
           pendingScoreDBFetches.delete(key);
-        });
+        }
+      })();
     } else {
       pendingScoreDBFetches.delete(key);
     }
@@ -269,7 +270,7 @@ function getUserTooltipHTML() {
     (typeof require !== 'undefined' ?
       (() => {
         try {
-          return require('../vars/state.mjs').ignoredPlayers;
+          return require('../state/state.mjs').ignoredPlayers;
         } catch {
           return ignoredPlayers;
         }

@@ -17,7 +17,7 @@ try {
   element = require('./AddElement.js');
 } catch {
   try {
-    element = require('../fn/AddElement.mjs');
+    element = require('./AddElement.js');
   } catch {}
 }
 try {

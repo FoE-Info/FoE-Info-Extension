@@ -39,10 +39,10 @@ try {
   i18n = require('../utils/i18n.js');
 } catch {}
 try {
-  showOptions = require('../vars/showOptions.mjs').showOptions || showOptions;
+  showOptions = require('../state/showOptions.mjs').showOptions || showOptions;
 } catch {}
 try {
-  stateVars = require('../vars/state.mjs') || stateVars;
+  stateVars = require('../state/state.mjs') || stateVars;
 } catch {}
 
 let logger = null;

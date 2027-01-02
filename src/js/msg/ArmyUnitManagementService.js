@@ -12,11 +12,11 @@ if (typeof __webpack_require__ !== 'undefined') {
     helper = require('../fn/helper.mjs');
   } catch {}
   try {
-    const showOpt = require('../vars/showOptions.mjs');
+    const showOpt = require('../state/showOptions.mjs');
     showOptions = showOpt.showOptions || showOpt;
   } catch {}
   try {
-    defaultState = require('../vars/state.mjs');
+    defaultState = require('../state/state.mjs');
   } catch {}
 } else {
   try {

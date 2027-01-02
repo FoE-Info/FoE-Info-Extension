@@ -19,7 +19,7 @@ try {
 } catch {}
 let copy = {};
 try {
-  copy = require('../fn/copy.mjs');
+  copy = require('../utils/copy.js');
 } catch {}
 let globals = {};
 try {
@@ -28,7 +28,7 @@ try {
 const { setBattlegroundSize, setBuildingCostSize, toolOptions = {} } = globals;
 let translateContainer = () => {};
 try {
-  ({ translateContainer } = require('../fn/i18n.js'));
+  ({ translateContainer } = require('../utils/i18n.js'));
 } catch {}
 let post_webstore = {};
 try {
@@ -36,16 +36,16 @@ try {
 } catch {}
 let storage = {};
 try {
-  storage = require('../fn/storage.js');
+  storage = require('../utils/storage.js');
 } catch {}
 let showOptions = {};
 try {
-  showOptions = require('../vars/showOptions.mjs').showOptions || {};
+  showOptions = require('../state/showOptions.mjs').showOptions || {};
 } catch {}
 
 let stateVars = {};
 try {
-  stateVars = require('../vars/state.mjs');
+  stateVars = require('../state/state.mjs');
 } catch {}
 
 const {

@@ -13,15 +13,9 @@ const { fEraAbbreviation } = require('../calc/eraMapping.js');
 const { copyPlainText } = require('../utils/copy.js');
 const { formatArmyCopy } = require('./armyCopy.js');
 
-const logger = createLogger('ArmyPanel');
+const { safeRequire } = require('../utils/safeRequire.js');
 
-const safeRequire = (loader) => {
-  try {
-    return loader();
-  } catch {
-    return null;
-  }
-};
+const logger = createLogger('ArmyPanel');
 
 const element = safeRequire(() => require('./AddElement.js'));
 const collapse = safeRequire(() => require('../fn/collapse.mjs'));

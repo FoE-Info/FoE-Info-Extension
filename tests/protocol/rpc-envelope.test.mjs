@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cityMapService } from '../../src/js/msg/CityMapService.js';
 import registryPkg from '../../src/js/msg/registerServices.js';
-import { registerLegacyBridge } from '../../src/js/protocol/legacyBridge.js';
 import { messageDispatcher } from '../../src/js/protocol/MessageDispatcher.js';
 
 test('RPC Envelope Routing - end-to-end multi-service batch dispatch', async () => {
@@ -14,7 +13,6 @@ test('RPC Envelope Routing - end-to-end multi-service batch dispatch', async () 
     },
   });
   registryPkg.registerAllServices(messageDispatcher);
-  registerLegacyBridge(messageDispatcher);
 
   const envelope = [
     {

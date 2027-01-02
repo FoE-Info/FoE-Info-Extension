@@ -6,13 +6,13 @@
  */
 
 import * as helper from '../fn/helper.mjs';
-import * as storage from '../fn/storage.js';
 import * as metadataService from '../msg/MetadataService.js';
 import {
   renderLiveCityStats,
   lastStartupMsg as serviceLastStartupMsg,
   startupService,
 } from '../msg/StartupService.js';
+import * as storage from '../utils/storage.js';
 import * as entityDefsCache from './entityDefsCache.js';
 import { CityEntityDefs } from './state.mjs';
 

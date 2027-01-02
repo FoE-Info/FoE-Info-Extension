@@ -88,7 +88,7 @@ function loadLiveRenderer(goods, boost, cityOverrides = {}) {
   // Replace browser-bound dependencies, executing the full renderer unchanged.
   const dependencies = {
     '../state/CityDomainState.js': { City: city },
-    '../vars/state.mjs': { Goods: goods },
+    '../state/state.mjs': { Goods: goods },
     '../fn/helper.mjs': {
       numAges: ages.length,
       fAgefromLevel: (level) => ages[level - 1],

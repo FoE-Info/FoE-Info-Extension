@@ -12,7 +12,7 @@ let MyInfo = { name: '' };
 let url = {};
 if (typeof __webpack_require__ !== 'undefined') {
   try {
-    const state = require('../vars/state.mjs');
+    const state = require('../state/state.mjs');
     EpocTime = state.EpocTime;
     GameOrigin = state.GameOrigin;
     GBGdata = state.GBGdata;

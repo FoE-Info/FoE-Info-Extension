@@ -44,7 +44,7 @@ try {
 
 let copy = {};
 try {
-  copy = require('../fn/copy.mjs');
+  copy = require('../utils/copy.js');
 } catch {}
 
 const { escapeHTML } = require('../utils/escape.js');
@@ -62,7 +62,7 @@ try {
 
 let storage = {};
 try {
-  storage = require('../fn/storage.js');
+  storage = require('../utils/storage.js');
 } catch {}
 
 let socialState = null;
@@ -82,7 +82,7 @@ if (typeof __webpack_require__ !== 'undefined') {
 
 let showOptionsModule;
 try {
-  showOptionsModule = require('../vars/showOptions.mjs');
+  showOptionsModule = require('../state/showOptions.mjs');
 } catch {
   showOptionsModule = { showOptions: {} };
 }
@@ -90,7 +90,7 @@ const defaultOptions = showOptionsModule.showOptions || {};
 
 let stateModule;
 try {
-  stateModule = require('../vars/state.mjs');
+  stateModule = require('../state/state.mjs');
 } catch {
   stateModule = {};
 }
@@ -184,7 +184,7 @@ function getDonations_new(place, safe = [], donateSuggest = []) {
 function getPlayerLink(playerName, playerId, gameOrigin) {
   let stateMod = null;
   try {
-    stateMod = require('../vars/state.mjs');
+    stateMod = require('../state/state.mjs');
   } catch {}
   const name =
     playerName ||

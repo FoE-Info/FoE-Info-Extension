@@ -7,8 +7,8 @@
  * against the handlers actually registered by the extension at runtime.
  *
  * The registered set is collected exactly by driving the real registration
- * path (registerAllServices + registerLegacyBridge) against a fake dispatcher
- * and proxy handlers, so no source regex parsing is required.
+ * path (registerAllServices) against a fake dispatcher, so no source regex
+ * parsing is required.
  *
  * Usage:
  *   node scripts/rpc-contract.mjs          # Report mismatches (exit 0)
@@ -38,9 +38,9 @@ function loadJson(filePath, fallback) {
 }
 
 /**
- * Drive the real service + legacy-bridge registration against a fake
- * dispatcher to obtain the exact set of registered requestClass.requestMethod
- * keys, with the number of times each key was registered.
+ * Drive the real service registration against a fake dispatcher to obtain the
+ * exact set of registered requestClass.requestMethod keys, with the number of
+ * times each key was registered.
  *
  * @returns {Map<string, number>} key -> registration count
  */
@@ -67,20 +67,8 @@ export function collectRegisteredKeys() {
       return fakeDispatcher;
     },
   };
-  const proxyHandlers = new Proxy(
-    {},
-    {
-      get: () => () => {},
-    },
-  );
-
   const { registerAllServices } = require('../src/js/msg/registerServices.js');
   registerAllServices(fakeDispatcher);
-
-  const {
-    registerLegacyBridge,
-  } = require('../src/js/protocol/legacyBridge.js');
-  registerLegacyBridge(fakeDispatcher, proxyHandlers);
 
   return counts;
 }

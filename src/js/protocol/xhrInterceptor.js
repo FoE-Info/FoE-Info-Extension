@@ -58,6 +58,13 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
   const send = XHR.send;
 
   let debugEnabled = false;
+  const LOG_PREFIX = '[FoE-Info:XHRInterceptor] ';
+  function logDebug(msg, ...rest) {
+    if (debugEnabled) console.debug(LOG_PREFIX + msg, ...rest);
+  }
+  function logDebugErr(msg, err) {
+    logDebug(msg, err?.message || err);
+  }
 
   window.addEventListener('message', (event) => {
     if (
@@ -93,8 +100,8 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
   XHR.send = function (body) {
     this._foeBody = serializeBody(body);
     const sendUrl = this._foeUrl;
-    if (debugEnabled && isFoeUrl(sendUrl)) {
-      console.debug('[FoE-Info:XHRInterceptor] Outgoing XHR to:', sendUrl);
+    if (isFoeUrl(sendUrl)) {
+      logDebug('Outgoing XHR to:', sendUrl);
     }
     this.addEventListener('load', function () {
       try {
@@ -104,9 +111,9 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
             url,
           );
         if (inventory || isFoeUrl(url)) {
-          if (debugEnabled && !inventory) {
-            console.debug(
-              '[FoE-Info:XHRInterceptor] Intercepted XHR payload:',
+          if (!inventory) {
+            logDebug(
+              'Intercepted XHR payload:',
               url,
               'Length:',
               this.responseText ? this.responseText.length : 0,
@@ -117,7 +124,7 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
           window.postMessage(
             {
               type: 'FOE_INFO_XHR',
-              url: url,
+              url,
               body: inventory ? '' : this.responseText,
               postData: inventory ? null : this._foeBody,
             },
@@ -125,12 +132,7 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
           );
         }
       } catch (err) {
-        if (debugEnabled) {
-          console.debug(
-            '[FoE-Info:XHRInterceptor] XHR load dispatch failed:',
-            err && err.message ? err.message : err,
-          );
-        }
+        logDebugErr('XHR load dispatch failed:', err);
       }
     });
     return send.apply(this, arguments);
@@ -149,36 +151,26 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
           const targetOrigin = window.location.origin;
           if (!targetOrigin || targetOrigin === 'null') return response;
           const postData = serializeBody(args[1] && args[1].body);
-          response
-            .clone()
-            .text()
-            .then((body) => {
+          // Observe the clone in the background; never await it on the game's fetch.
+          void (async () => {
+            try {
+              const body = await response.clone().text();
               window.postMessage(
                 {
                   type: 'FOE_INFO_XHR',
-                  url: url,
-                  body: body,
-                  postData: postData,
+                  url,
+                  body,
+                  postData,
                 },
                 targetOrigin,
               );
-            })
-            .catch((err) => {
-              if (debugEnabled) {
-                console.debug(
-                  '[FoE-Info:XHRInterceptor] Fetch body read failed:',
-                  err && err.message ? err.message : err,
-                );
-              }
-            });
+            } catch (err) {
+              logDebugErr('Fetch body read failed:', err);
+            }
+          })();
         }
       } catch (err) {
-        if (debugEnabled) {
-          console.debug(
-            '[FoE-Info:XHRInterceptor] Fetch interception failed:',
-            err && err.message ? err.message : err,
-          );
-        }
+        logDebugErr('Fetch interception failed:', err);
       }
       return response;
     };
@@ -193,12 +185,7 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
         typeof rawData === 'string' &&
         (rawData.startsWith('[') || rawData.startsWith('{'))
       ) {
-        if (debugEnabled) {
-          console.debug(
-            '[FoE-Info:XHRInterceptor] Intercepted WebSocket payload, length:',
-            rawData.length,
-          );
-        }
+        logDebug('Intercepted WebSocket payload, length:', rawData.length);
         const targetOrigin = window.location.origin;
         if (!targetOrigin || targetOrigin === 'null') return;
         // The socket's real destination is the URL. Advertising
@@ -221,12 +208,7 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
       observedSockets.add(ws);
       const socketUrl = typeof ws.url === 'string' ? ws.url : '';
       if (!isFoeWebSocketUrl(socketUrl)) {
-        if (debugEnabled) {
-          console.debug(
-            '[FoE-Info:XHRInterceptor] Ignoring WebSocket to untrusted origin:',
-            socketUrl,
-          );
-        }
+        logDebug('Ignoring WebSocket to untrusted origin:', socketUrl);
         return;
       }
       try {
@@ -250,35 +232,20 @@ if (typeof window !== 'undefined' && !window.__foe_info_xhr_patched) {
                     .text()
                     .then((text) => dispatchWsText(text, socketUrl))
                     .catch((err) => {
-                      if (debugEnabled) {
-                        console.debug(
-                          '[FoE-Info:XHRInterceptor] WS Blob decode failed:',
-                          err && err.message ? err.message : err,
-                        );
-                      }
+                      logDebugErr('WS Blob decode failed:', err);
                     });
                   return;
                 }
               }
               dispatchWsText(rawData, socketUrl);
             } catch (err) {
-              if (debugEnabled) {
-                console.debug(
-                  '[FoE-Info:XHRInterceptor] WS message dispatch failed:',
-                  err && err.message ? err.message : err,
-                );
-              }
+              logDebugErr('WS message dispatch failed:', err);
             }
           },
           { capture: false, passive: true },
         );
       } catch (err) {
-        if (debugEnabled) {
-          console.debug(
-            '[FoE-Info:XHRInterceptor] WS listener attach failed:',
-            err && err.message ? err.message : err,
-          );
-        }
+        logDebugErr('WS listener attach failed:', err);
       }
     }
 

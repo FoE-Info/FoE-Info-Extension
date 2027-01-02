@@ -40,12 +40,12 @@ try {
 
 let defaultState;
 try {
-  defaultState = require('../vars/state.mjs');
+  defaultState = require('../state/state.mjs');
 } catch {}
 
 let defaultShowOptions;
 try {
-  defaultShowOptions = require('../vars/showOptions.mjs');
+  defaultShowOptions = require('../state/showOptions.mjs');
 } catch {}
 
 let defaultCardVisibility;

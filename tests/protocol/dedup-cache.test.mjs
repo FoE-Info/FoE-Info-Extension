@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import vm from 'node:vm';
 import dedupPkg from '../../src/js/protocol/dedupCache.js';
 import dispatcherPkg from '../../src/js/protocol/MessageDispatcher.js';
@@ -142,7 +143,7 @@ test('DedupCache - time-windowed deduplication and bounded eviction', async (t) 
         console,
         isInventoryAsset,
         evaluateRequestOrigin: () => ({ accepted: true, kind: 'cdn' }),
-        createLogger: () => ({ info() {}, debug() {} }),
+        createLogger: () => ({ info() {}, debug() {}, error() {} }),
         isDebugEnabled: () => false,
         createHostMessageHandler: ({ onReady }) => {
           ready = onReady;
@@ -159,7 +160,7 @@ test('DedupCache - time-windowed deduplication and bounded eviction', async (t) 
         },
       });
       vm.runInContext(source, context);
-      await Promise.resolve();
+      await setImmediate();
       shown(panelWindow);
       ready(panelWindow);
 

@@ -66,15 +66,14 @@ let state = defaultState;
 
 if (typeof __webpack_require__ !== 'undefined') {
   try {
-    element = require('../fn/AddElement.mjs');
     collapse = require('../fn/collapse.mjs');
-    copy = require('../fn/copy.mjs');
+    copy = require('../utils/copy.js');
     helper = require('../fn/helper.mjs');
-    const showOpt = require('../vars/showOptions.mjs');
+    const showOpt = require('../state/showOptions.mjs');
     showOptions = showOpt.showOptions || showOpt;
     const startup = require('./StartupService.js');
     City = startup.City || {};
-    state = require('../vars/state.mjs');
+    state = require('../state/state.mjs');
   } catch {}
 }
 

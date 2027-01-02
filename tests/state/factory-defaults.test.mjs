@@ -19,7 +19,6 @@ test('FACTORY_WORLD_SETTINGS and FACTORY_GLOBAL_SETTINGS are deeply frozen', () 
   assert.strictEqual(FACTORY_WORLD_SETTINGS.toolOptions.armySize, 185);
   assert.strictEqual(FACTORY_WORLD_SETTINGS.toolOptions.rewardSizeMode, 'auto');
   assert.ok(Object.isFrozen(FACTORY_WORLD_SETTINGS.caches));
-  assert.ok(Object.isFrozen(FACTORY_WORLD_SETTINGS.caches.hiddenInvestments));
 
   assert.ok(Object.isFrozen(FACTORY_GLOBAL_SETTINGS));
   assert.ok(Object.isFrozen(FACTORY_GLOBAL_SETTINGS.knownWorlds));
@@ -35,7 +34,6 @@ test('createFreshWorldSettings returns an unfrozen, deeply-mutable copy', () => 
   assert.strictEqual(Object.isFrozen(fresh.webhooks), false);
   assert.strictEqual(Object.isFrozen(fresh.toolOptions), false);
   assert.strictEqual(Object.isFrozen(fresh.caches), false);
-  assert.strictEqual(Object.isFrozen(fresh.caches.hiddenInvestments), false);
 
   // Deep mutation on fresh instance
   fresh.showOptions.showBonus = false;
@@ -43,7 +41,7 @@ test('createFreshWorldSettings returns an unfrozen, deeply-mutable copy', () => 
   fresh.donation.goldPercent = 130;
   fresh.donation.suffix = 'arc';
   fresh.webhooks.discordTargetURL = 'https://discord.test';
-  fresh.caches.hiddenInvestments.push('12345');
+  fresh.caches.probe = ['12345'];
 
   // Verify factory template remains unchanged and frozen
   assert.strictEqual(FACTORY_WORLD_SETTINGS.showOptions.showBonus, true);
@@ -51,7 +49,8 @@ test('createFreshWorldSettings returns an unfrozen, deeply-mutable copy', () => 
   assert.strictEqual(FACTORY_WORLD_SETTINGS.donation.goldPercent, 120);
   assert.strictEqual(FACTORY_WORLD_SETTINGS.donation.suffix, '');
   assert.strictEqual(FACTORY_WORLD_SETTINGS.webhooks.discordTargetURL, '');
-  assert.deepStrictEqual(FACTORY_WORLD_SETTINGS.caches.hiddenInvestments, []);
+  assert.deepStrictEqual(FACTORY_WORLD_SETTINGS.caches, {});
+  assert.deepStrictEqual(fresh.caches.probe, ['12345']);
 });
 
 test('all showOptions keys are present with correct boolean defaults', () => {

@@ -34,16 +34,9 @@ const {
 } = require('./runtimeLifecycle.js');
 const { bindNetworkBridge } = require('./networkBridge.js');
 
-const logger = createLogger('IndexUiBindings');
+const { safeRequire } = require('../utils/safeRequire.js');
 
-function safeRequire(loader) {
-  if (typeof __webpack_require__ === 'undefined') return undefined;
-  try {
-    return loader();
-  } catch {
-    return undefined;
-  }
-}
+const logger = createLogger('IndexUiBindings');
 
 function resolveDep(config, key, loader, exportName) {
   if (config && config[key] !== undefined) {
@@ -56,12 +49,16 @@ function resolveDep(config, key, loader, exportName) {
 }
 
 function buildStorageDeps(config = {}) {
-  const state = resolveDep(config, 'state', () => require('../vars/state.mjs'));
+  const state = resolveDep(config, 'state', () =>
+    require('../state/state.mjs'),
+  );
 
   return {
-    storage: resolveDep(config, 'storage', () => require('../fn/storage.js')),
+    storage: resolveDep(config, 'storage', () =>
+      require('../utils/storage.js'),
+    ),
     setOptions: resolveDep(config, 'setOptions', () =>
-      require('../vars/showOptions.mjs'),
+      require('../state/showOptions.mjs'),
     ),
     applyCardVisibility,
     setTargetsTopic: (val) => state?.setTargetsTopic?.(val),

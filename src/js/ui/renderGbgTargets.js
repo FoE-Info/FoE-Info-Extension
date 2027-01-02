@@ -15,7 +15,7 @@ const logger = createLogger('RenderGbgTargets');
 
 let element = null;
 try {
-  element = require('../fn/AddElement.mjs');
+  element = require('./AddElement.js');
 } catch {}
 let collapse = {};
 try {
@@ -37,7 +37,7 @@ try {
 // affordance only makes sense with a configured webhook.
 let url = null;
 try {
-  url = require('../vars/state.mjs').url || null;
+  url = require('../state/state.mjs').url || null;
 } catch {}
 
 const { renderGbgTargetMessage } = require('./serviceDomBridge.js');

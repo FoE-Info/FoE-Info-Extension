@@ -29,7 +29,7 @@ try {
   ({ renderCityStats } = require('./renderCityStats.js'));
 } catch {
   try {
-    ({ renderCityStats } = require('../fn/renderCityStats.js'));
+    ({ renderCityStats } = require('./renderCityStats.js'));
   } catch {}
 }
 
@@ -67,7 +67,7 @@ let Goods = null;
 let stateModule = null;
 let availablePacksFP = 0;
 try {
-  stateModule = require('../vars/state.mjs');
+  stateModule = require('../state/state.mjs');
   MyInfo = stateModule?.MyInfo;
   Goods = stateModule?.Goods;
   availablePacksFP = stateModule?.availablePacksFP || 0;
@@ -79,10 +79,15 @@ const {
   buildClanGoodsData,
 } = require('../calc/goodsTooltipFormatter.js');
 
-let getEraAcronym = (era) => String(era || '').toUpperCase();
+let getEraAcronym = null;
 try {
-  ({ getEraAcronym } = require('../calc/utils/eraUtils.js'));
+  ({
+    defaultGetEraAcronym: getEraAcronym,
+  } = require('./liveCityGoodsAggregator.js'));
 } catch {}
+if (typeof getEraAcronym !== 'function') {
+  getEraAcronym = (era) => String(era || '').toUpperCase();
+}
 
 let aggregateLiveGoods = null;
 try {

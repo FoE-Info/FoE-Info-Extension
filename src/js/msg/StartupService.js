@@ -25,12 +25,12 @@ const opt = (load, fallback) => {
     return fallback;
   }
 };
-const element = opt(() => require('../fn/AddElement.mjs'), {});
+let element = {};
 const collapse = opt(() => require('../fn/collapse.mjs'), {});
-const copy = opt(() => require('../fn/copy.mjs'), {});
+const copy = opt(() => require('../utils/copy.js'), {});
 const helper = opt(() => require('../fn/helper.mjs'), {});
 const { t = (k, f) => f || k, translateContainer = () => {} } = opt(
-  () => require('../fn/i18n.js'),
+  () => require('../utils/i18n.js'),
   {},
 );
 const { formatLiveName = (name) => name } = opt(
@@ -86,6 +86,7 @@ function configurePresentation(callbacks = {}) {
   for (const key of Object.keys(serviceDom)) {
     if (typeof callbacks[key] === 'function') serviceDom[key] = callbacks[key];
   }
+  if (callbacks.element !== undefined) element = callbacks.element;
   if (typeof callbacks.getToolOptions === 'function') {
     resolveToolOptions = callbacks.getToolOptions;
   }
@@ -125,11 +126,11 @@ function resolveArcBonusDefault(options = {}) {
 
 let showOptions = {};
 try {
-  ({ showOptions } = require('../vars/showOptions.mjs'));
+  ({ showOptions } = require('../state/showOptions.mjs'));
 } catch {}
 let state = {};
 try {
-  state = require('../vars/state.mjs');
+  state = require('../state/state.mjs');
 } catch {}
 
 const { clearArmyUnits } = require('./ArmyUnitManagementService.js');
@@ -829,12 +830,17 @@ function scheduleStartupRender({
         }
       });
       if (pending && typeof pending.then === 'function') {
-        Promise.resolve(pending).then(() => {
-          if (resolved || run !== activeRenderRun) return;
-          resolved = true;
-          clearTimeout(fallbackTimer);
-          renderFallback();
-        }, handleFailure);
+        void (async () => {
+          try {
+            await pending;
+            if (resolved || run !== activeRenderRun) return;
+            resolved = true;
+            clearTimeout(fallbackTimer);
+            renderFallback();
+          } catch (error) {
+            handleFailure(error);
+          }
+        })();
       }
     } catch (err) {
       handleFailure(err);

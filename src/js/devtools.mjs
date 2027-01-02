@@ -66,24 +66,34 @@ if (typeof window !== 'undefined') {
 let firstRelevantRequestIntercepted = false;
 
 // Create DevTools panel
-browser.devtools.panels.create(EXT_NAME, null, 'panel.html').then((panel) => {
-  panel.onShown.addListener((win) => {
-    devtoolsLogger.info(
-      `[TIMING:P1] DevTools panel.onShown fired | t = ${performance.now().toFixed(2)}ms`,
+async function createPanel() {
+  try {
+    const panel = await browser.devtools.panels.create(
+      EXT_NAME,
+      null,
+      'panel.html',
     );
-    generation++;
-    panelWindow = win;
-    panelReady = false;
-    // Re-handshake on every show: the panel page persists across hide/show, so
-    // the single proactive READY may already have fired.
-    postToWindow(win, MESSAGE_TYPES.HOST_PING);
-  });
-  panel.onHidden.addListener(() => {
-    generation++;
-    panelWindow = null;
-    panelReady = false;
-  });
-});
+    panel.onShown.addListener((win) => {
+      devtoolsLogger.info(
+        `[TIMING:P1] DevTools panel.onShown fired | t = ${performance.now().toFixed(2)}ms`,
+      );
+      generation++;
+      panelWindow = win;
+      panelReady = false;
+      // Re-handshake on every show: the panel page persists across hide/show, so
+      // the single proactive READY may already have fired.
+      postToWindow(win, MESSAGE_TYPES.HOST_PING);
+    });
+    panel.onHidden.addListener(() => {
+      generation++;
+      panelWindow = null;
+      panelReady = false;
+    });
+  } catch (error) {
+    devtoolsLogger.error('Failed to create DevTools panel:', error);
+  }
+}
+void createPanel();
 
 if (typeof window !== 'undefined') {
   window.addEventListener('unload', () => {
@@ -98,7 +108,7 @@ if (typeof window !== 'undefined') {
 }
 
 // Pass network entries directly to the panel via the structured channel
-browser.devtools.network.onRequestFinished.addListener((request) => {
+browser.devtools.network.onRequestFinished.addListener(async (request) => {
   if (!panelReady || !panelWindow) return;
   // Share a single deadline across the body read and the panel message queue.
   const expiresAt = Date.now() + 1000;
@@ -187,20 +197,19 @@ browser.devtools.network.onRequestFinished.addListener((request) => {
     }
 
     if (res && typeof res.then === 'function') {
-      res
-        .then((result) => {
-          // webextension-polyfill resolves [content, encoding]; native Chromium
-          // browser.devtools.network.Request.getContent() resolves { content, encoding }.
-          const [content, encoding] =
-            Array.isArray(result) ? [result[0], result[1] || '']
-            : result && typeof result === 'object' && 'content' in result ?
-              [result.content, result.encoding || '']
-            : [result, ''];
-          handleContent(content, encoding);
-        })
-        .catch(() => {
-          handleContent(null, '');
-        });
+      try {
+        const result = await res;
+        // webextension-polyfill resolves [content, encoding]; native Chromium
+        // browser.devtools.network.Request.getContent() resolves { content, encoding }.
+        const [content, encoding] =
+          Array.isArray(result) ? [result[0], result[1] || '']
+          : result && typeof result === 'object' && 'content' in result ?
+            [result.content, result.encoding || '']
+          : [result, ''];
+        handleContent(content, encoding);
+      } catch {
+        handleContent(null, '');
+      }
     }
   } catch {
     handleContent(null, '');

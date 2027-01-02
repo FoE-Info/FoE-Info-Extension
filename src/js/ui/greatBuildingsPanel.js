@@ -26,7 +26,7 @@ try {
   element = require('./AddElement.js');
 } catch {
   try {
-    element = require('../fn/AddElement.mjs');
+    element = require('./AddElement.js');
   } catch {}
 }
 
@@ -37,7 +37,7 @@ try {
 
 let copy = {};
 try {
-  copy = require('../fn/copy.mjs');
+  copy = require('../utils/copy.js');
 } catch {}
 
 let helper = {};
@@ -58,6 +58,11 @@ try {
 let GreatBuildingCalculator = {};
 try {
   GreatBuildingCalculator = require('../calc/GreatBuildingCalculator.js');
+} catch {}
+
+let statFormatters = null;
+try {
+  statFormatters = require('./components/statFormatters.js');
 } catch {}
 
 let defaultShowOptions = {};
@@ -203,13 +208,12 @@ function defaultCalculateArcReward(baseFp, arcBonusPercent = 90) {
     return GreatBuildingCalculator.calculateArcReward(baseFp, arcBonusPercent);
   }
   const BN = BigNumber || (typeof global !== 'undefined' && global.BigNumber);
-  if (BN) {
+  if (BN && statFormatters?.toHalfUpGoodsBn) {
     const base = new BN(baseFp || 0);
     const bonus = new BN(arcBonusPercent ?? 90);
     const multiplier = new BN(1).plus(bonus.dividedBy(100));
-    return base
-      .multipliedBy(multiplier)
-      .integerValue(BN.ROUND_HALF_UP)
+    return statFormatters
+      .toHalfUpGoodsBn(base.multipliedBy(multiplier))
       .toNumber();
   }
   return Math.round(

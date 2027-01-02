@@ -668,9 +668,7 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
       assert.equal(cached.current, 1500);
       assert.equal(cached.name, 'The Arc');
 
-      // 2. Now simulate legacyBridge routing with MessageDispatcher
-      const bridgePkg = await import('../../src/js/protocol/legacyBridge.js');
-      const { registerLegacyBridge } = bridgePkg.default || bridgePkg;
+      // 2. Now simulate modern routing with MessageDispatcher
       const dispatcherPkg =
         await import('../../src/js/protocol/MessageDispatcher.js');
       const { MessageDispatcher } = dispatcherPkg.default || dispatcherPkg;
@@ -697,11 +695,6 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
         }
       };
 
-      registerLegacyBridge(dispatcher, {
-        GBselected: mockGBselected,
-        GreatBuildingRegistry: gbRegistryPkg.default || gbRegistryPkg,
-        getConstruction: mockGetConstruction,
-      });
       greatBuildingsService.register(dispatcher, {
         GBselected: mockGBselected,
         GreatBuildingRegistry: gbRegistryPkg.default || gbRegistryPkg,
@@ -756,8 +749,6 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
   await t.test(
     'reopening own GB after visiting another player updates GBselected and does not stay stuck on foreign GB',
     async () => {
-      const bridgePkg = await import('../../src/js/protocol/legacyBridge.js');
-      const { registerLegacyBridge } = bridgePkg.default || bridgePkg;
       const dispatcherPkg =
         await import('../../src/js/protocol/MessageDispatcher.js');
       const { MessageDispatcher } = dispatcherPkg.default || dispatcherPkg;
@@ -798,7 +789,6 @@ test('Great Buildings Unified Panel & Registry Suite', async (t) => {
         MyInfo: mockMyInfo,
         startupService: () => {},
       };
-      registerLegacyBridge(dispatcher, bridgeOptions);
       greatBuildingsService.register(dispatcher, bridgeOptions);
       cityMapService.register(dispatcher, bridgeOptions);
       otherPlayerService.register(dispatcher, bridgeOptions);

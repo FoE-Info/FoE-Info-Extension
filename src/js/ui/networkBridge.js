@@ -8,16 +8,9 @@ const {
   initNetworkListeners: initNetworkListenersDefault,
 } = require('../protocol/networkListener.js');
 
-const logger = createLogger('NetworkBridge');
+const { safeRequire } = require('../utils/safeRequire.js');
 
-function safeRequire(loader) {
-  if (typeof __webpack_require__ === 'undefined') return undefined;
-  try {
-    return loader();
-  } catch {
-    return undefined;
-  }
-}
+const logger = createLogger('NetworkBridge');
 
 function resolveDep(config, key, loader, exportName) {
   if (config && config[key] !== undefined) {
@@ -92,12 +85,14 @@ function createWorldSwitcher(deps = {}) {
 function bindNetworkBridge(config = {}) {
   const browserObj = config.browser;
   const storage = resolveDep(config, 'storage', () =>
-    require('../fn/storage.js'),
+    require('../utils/storage.js'),
   );
-  const state = resolveDep(config, 'state', () => require('../vars/state.mjs'));
+  const state = resolveDep(config, 'state', () =>
+    require('../state/state.mjs'),
+  );
   const setGameOrigin = state?.setGameOrigin || config.setGameOrigin;
   const setOptions = resolveDep(config, 'setOptions', () =>
-    require('../vars/showOptions.mjs'),
+    require('../state/showOptions.mjs'),
   );
 
   const getInspectedWorldId =

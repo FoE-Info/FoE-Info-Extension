@@ -35,7 +35,7 @@ test('BonusService - getLimitedBonuses does not infinitely accumulate City.Forge
   const { getLimitedBonuses, resetDailyBonusAccumulator } =
     await import('../../src/js/msg/BonusService.mjs');
   const { City } = await import('../../src/js/state/CityDomainState.js');
-  const { showOptions } = await import('../../src/js/vars/showOptions.mjs');
+  const { showOptions } = await import('../../src/js/state/showOptions.mjs');
 
   showOptions.showBonus = true;
   resetDailyBonusAccumulator();
@@ -66,7 +66,7 @@ test('StartupService.resetCityStartupState clears daily bonus accumulator', asyn
   const { City } = await import('../../src/js/state/CityDomainState.js');
   const { resetCityStartupState } =
     await import('../../src/js/msg/StartupService.js');
-  const { showOptions } = await import('../../src/js/vars/showOptions.mjs');
+  const { showOptions } = await import('../../src/js/state/showOptions.mjs');
 
   showOptions.showBonus = true;
   resetDailyBonusAccumulator();
@@ -94,7 +94,7 @@ test('BonusService - double_collection percentage does not become Blue Galaxy ch
     await import('../../src/js/msg/BonusService.mjs');
   const { blueGalaxyState } =
     await import('../../src/js/state/CityDomainState.js');
-  const { showOptions } = await import('../../src/js/vars/showOptions.mjs');
+  const { showOptions } = await import('../../src/js/state/showOptions.mjs');
 
   showOptions.showBonus = true;
   resetDailyBonusAccumulator();
@@ -133,7 +133,7 @@ test('BonusService - limited bonuses use remaining amount instead of strength', 
   const { getLimitedBonuses, resetDailyBonusAccumulator } =
     await import('../../src/js/msg/BonusService.mjs');
   const { bonusState } = await import('../../src/js/state/CityDomainState.js');
-  const { showOptions } = await import('../../src/js/vars/showOptions.mjs');
+  const { showOptions } = await import('../../src/js/state/showOptions.mjs');
 
   showOptions.showBonus = true;
   resetDailyBonusAccumulator();
@@ -175,7 +175,7 @@ test('BonusService - limited bonus entries carrying only amount are still read',
   const { getLimitedBonuses, resetDailyBonusAccumulator } =
     await import('../../src/js/msg/BonusService.mjs');
   const { bonusState } = await import('../../src/js/state/CityDomainState.js');
-  const { showOptions } = await import('../../src/js/vars/showOptions.mjs');
+  const { showOptions } = await import('../../src/js/state/showOptions.mjs');
 
   showOptions.showBonus = true;
   resetDailyBonusAccumulator();
@@ -192,7 +192,7 @@ test('limited bonus snapshot preserves unknown counts and clears stale bonuses',
   const { getLimitedBonuses } =
     await import('../../src/js/msg/BonusService.mjs');
   const { bonusState } = await import('../../src/js/state/CityDomainState.js');
-  const { showOptions } = await import('../../src/js/vars/showOptions.mjs');
+  const { showOptions } = await import('../../src/js/state/showOptions.mjs');
   showOptions.showBonus = true;
   getLimitedBonuses({
     responseData: [
@@ -278,7 +278,7 @@ test('Blue Galaxy charges stay in the dedicated panel without a duplicate genera
   } = await import('../../src/js/msg/BonusService.mjs');
   const { bonusState, blueGalaxyState } =
     await import('../../src/js/state/CityDomainState.js');
-  const { showOptions } = await import('../../src/js/vars/showOptions.mjs');
+  const { showOptions } = await import('../../src/js/state/showOptions.mjs');
   showOptions.showBonus = true;
   resetDailyBonusAccumulator();
   getLimitedBonuses({

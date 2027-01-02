@@ -16,17 +16,11 @@ const { applyCardVisibility, getCurrentView } = require('./cardVisibility.js');
 
 const logger = createLogger('ResourcePanel');
 
-const safeRequire = (loader) => {
-  try {
-    return loader();
-  } catch {
-    return null;
-  }
-};
+const { safeRequire } = require('../utils/safeRequire.js');
 
-const element = safeRequire(() => require('../fn/AddElement.mjs'));
+const element = safeRequire(() => require('./AddElement.js'));
 const collapse = safeRequire(() => require('../fn/collapse.mjs'));
-const i18n = safeRequire(() => require('../fn/i18n.js'));
+const i18n = safeRequire(() => require('../utils/i18n.js'));
 const helper = safeRequire(() => require('../fn/helper.mjs'));
 const panelResize = safeRequire(() => require('./panelResize.js'));
 let globals = safeRequire(() => require('../fn/globals.mjs'));

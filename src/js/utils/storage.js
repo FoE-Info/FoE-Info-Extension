@@ -48,9 +48,13 @@ function isUncachedMetadataKey(key) {
  * failure (fire-and-forget callers avoid unhandled rejection crashes).
  */
 function persistWorldSettings(promise) {
-  promise.catch((err) =>
-    console.error('world settings persist failed:', err?.message || err),
-  );
+  void (async () => {
+    try {
+      await promise;
+    } catch (err) {
+      console.error('world settings persist failed:', err?.message || err);
+    }
+  })();
   return promise;
 }
 
@@ -80,18 +84,7 @@ function setStorage(name, value) {
   }
 
   const currentWorld = getCurrentWorld();
-  if (name === 'hiddenInvestments') {
-    if (memoryWorldCache[currentWorld]) {
-      memoryWorldCache[currentWorld].caches = {
-        ...memoryWorldCache[currentWorld].caches,
-        hiddenInvestments: value,
-      };
-    }
-    return persistWorldSettings(
-      saveWorldSettings(currentWorld, { caches: { hiddenInvestments: value } }),
-    );
-  }
-  if (name === 'investSettings' || name === 'showOptions') {
+  if (name === 'showOptions') {
     if (memoryWorldCache[currentWorld]) {
       memoryWorldCache[currentWorld].showOptions = {
         ...memoryWorldCache[currentWorld].showOptions,
@@ -109,9 +102,13 @@ function setStorage(name, value) {
 
   const local = getStorageLocal();
   if (local) {
-    local
-      .set({ [cleanKey]: value })
-      .catch((err) => console.warn('setStorage error:', err));
+    void (async () => {
+      try {
+        await local.set({ [cleanKey]: value });
+      } catch (err) {
+        console.warn('setStorage error:', err);
+      }
+    })();
   }
 }
 
@@ -126,9 +123,7 @@ function getStorage(name, callback) {
   const settings = memoryWorldCache[getCurrentWorld()];
   let val;
   if (settings) {
-    if (name === 'hiddenInvestments') val = settings.caches?.hiddenInvestments;
-    else if (name === 'investSettings' || name === 'showOptions')
-      val = settings.showOptions;
+    if (name === 'showOptions') val = settings.showOptions;
     else if (name.startsWith('collapse')) val = settings.collapses?.[name];
     else if (name === 'donation') val = settings.donation;
     else if (name === 'url') val = settings.webhooks;
@@ -140,9 +135,9 @@ function getStorage(name, callback) {
     if (typeof callback === 'function') callback(null, val ?? null);
     return Promise.resolve(val ?? null);
   }
-  return local
-    .get(cleanKey)
-    .then((result) => {
+  return (async () => {
+    try {
+      const result = await local.get(cleanKey);
       const stored = result ? result[cleanKey] : null;
       if (stored !== undefined && !isUncachedMetadataKey(cleanKey)) {
         storageCache[cleanKey] = stored;
@@ -150,12 +145,12 @@ function getStorage(name, callback) {
       const finalVal = stored !== undefined ? stored : (val ?? null);
       if (typeof callback === 'function') callback(null, finalVal);
       return finalVal;
-    })
-    .catch((err) => {
+    } catch (err) {
       console.warn('getStorage error:', err);
       if (typeof callback === 'function') callback(err, val ?? null);
       return val ?? null;
-    });
+    }
+  })();
 }
 
 function getSync(name) {
@@ -164,10 +159,7 @@ function getSync(name) {
   const worldScoped = isWorldScopedKey(name);
   const settings = memoryWorldCache[getCurrentWorld()];
   if (settings) {
-    if (name === 'hiddenInvestments')
-      return settings.caches?.hiddenInvestments || [];
-    if (name === 'investSettings' || name === 'showOptions')
-      return settings.showOptions || {};
+    if (name === 'showOptions') return settings.showOptions || {};
     if (name === 'donation') return settings.donation || {};
     if (name === 'url') return settings.webhooks || {};
     if (name.startsWith('collapse')) return settings.collapses?.[name] ?? null;
@@ -193,9 +185,13 @@ function setCollapse(name, value) {
   );
   const local = getStorageLocal();
   if (local) {
-    local
-      .remove(cleanKey)
-      .catch((err) => console.warn('setCollapse cleanup error:', err));
+    void (async () => {
+      try {
+        await local.remove(cleanKey);
+      } catch (err) {
+        console.warn('setCollapse cleanup error:', err);
+      }
+    })();
   }
   return persistPromise;
 }
@@ -213,9 +209,13 @@ function removeStorage(name) {
   delete storageCache[cleanKey];
   const local = getStorageLocal();
   if (local) {
-    local
-      .remove(cleanKey)
-      .catch((err) => console.warn('removeStorage error:', err));
+    void (async () => {
+      try {
+        await local.remove(cleanKey);
+      } catch (err) {
+        console.warn('removeStorage error:', err);
+      }
+    })();
   }
 }
 

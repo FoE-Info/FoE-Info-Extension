@@ -14,7 +14,7 @@ try {
 
 let defaultState = {};
 try {
-  defaultState = require('../vars/state.mjs');
+  defaultState = require('../state/state.mjs');
 } catch {
   // Defensive fallback for environments where state.js is not loaded or during Node testing
 }

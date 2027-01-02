@@ -272,5 +272,5 @@ class VisitedCityStatsCalculator {
 // No module-level singleton: building one here would mean capturing
 // `../state/MetadataStore.js` at load time, which is exactly the calc -> state
 // edge this module no longer has. The composition point in
-// fn/VisitedCityStatsCalculator.js builds it with an injected store.
+// Callers (e.g. OtherPlayerService) construct an instance with an injected store.
 module.exports = { VisitedCityStatsCalculator };

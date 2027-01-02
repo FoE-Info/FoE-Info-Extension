@@ -670,3 +670,34 @@ test('Inventory URL hint traverses MAIN XHR, isolated bridge, and panel intake w
     unbind();
   }
 });
+
+test(
+  'fetch observer returns the original response before the cloned body settles',
+  { timeout: 1000 },
+  async () => {
+    const { ctx, fakeWindow, postedMessages } = buildSandbox();
+    let resolveBody;
+    const body = new Promise((resolve) => {
+      resolveBody = resolve;
+    });
+    const response = { clone: () => ({ text: () => body }) };
+    const calls = [];
+    fakeWindow.fetch = async function (...args) {
+      calls.push({ receiver: this, args });
+      return response;
+    };
+    vm.runInNewContext(interceptorSource, ctx);
+    const url = 'https://forgeofempires.com/game/json';
+    const init = { method: 'POST', body: '{"request":1}' };
+    assert.equal(await fakeWindow.fetch(url, init), response);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].receiver, fakeWindow);
+    assert.deepEqual(calls[0].args, [url, init]);
+    assert.equal(postedMessages.length, 0);
+    resolveBody('{"response":true}');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(postedMessages.length, 1);
+    assert.equal(postedMessages[0].body, '{"response":true}');
+    assert.equal(postedMessages[0].postData, init.body);
+  },
+);

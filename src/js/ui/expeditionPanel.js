@@ -228,7 +228,7 @@ function attachTableHandlers(container) {
     copyBtn.addEventListener('click', (e) => {
       e.preventDefault();
       try {
-        require('../fn/copy.mjs')?.fExpeditionCopy?.();
+        require('../utils/copy.js')?.fExpeditionCopy?.();
       } catch {}
     });
   }
@@ -237,7 +237,7 @@ function attachTableHandlers(container) {
     copyChampBtn.addEventListener('click', (e) => {
       e.preventDefault();
       try {
-        require('../fn/copy.mjs')?.fGEChampionshipCopy?.();
+        require('../utils/copy.js')?.fGEChampionshipCopy?.();
       } catch {}
     });
   }
@@ -246,7 +246,7 @@ function attachTableHandlers(container) {
     copyContribBtn.addEventListener('click', (e) => {
       e.preventDefault();
       try {
-        require('../fn/copy.mjs')?.fGEContributionCopy?.();
+        require('../utils/copy.js')?.fGEContributionCopy?.();
       } catch {}
     });
   }
@@ -282,7 +282,7 @@ function attachTableHandlers(container) {
     }
   }
   try {
-    require('../fn/i18n.js')?.translateContainer?.(container);
+    require('../utils/i18n.js')?.translateContainer?.(container);
   } catch {}
 }
 
@@ -291,7 +291,7 @@ function renderExpeditionPanel(contentHtml) {
   if (!container) return null;
 
   try {
-    const showOpt = require('../vars/showOptions.mjs');
+    const showOpt = require('../state/showOptions.mjs');
     const opts = showOpt.showOptions || showOpt || {};
     if (opts.showExpedition === false) {
       container.style.display = 'none';
@@ -311,7 +311,7 @@ function renderExpeditionPanel(contentHtml) {
 
 function resolveShowOptions() {
   try {
-    const mod = require('../vars/showOptions.mjs');
+    const mod = require('../state/showOptions.mjs');
     return mod.showOptions || mod || {};
   } catch {
     return {};

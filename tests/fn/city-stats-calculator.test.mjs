@@ -209,7 +209,7 @@ test('CityStatsCalculator - 15 Metrics Full Engine Test', async (t) => {
 
 test('renderCityStats - Dashboard UI Rendering & Unblurred Parity', async (t) => {
   const { renderCityStats, formatStatNumber } =
-    await import('../../src/js/fn/renderCityStats.js');
+    await import('../../src/js/ui/renderCityStats.js');
 
   const mockStats = {
     coins: { total: new BigNumber(12500000), boostPercent: new BigNumber(150) },
@@ -387,7 +387,7 @@ test('renderCityStats - Dashboard UI Rendering & Unblurred Parity', async (t) =>
     'extractPlayerIds handles arrays and object dictionaries',
     async () => {
       const { extractPlayerIds } =
-        await import('../../src/js/fn/renderCityStats.js');
+        await import('../../src/js/ui/renderCityStats.js');
 
       // Array of IDs
       assert.deepEqual(extractPlayerIds([101, 102]), [101, 102]);

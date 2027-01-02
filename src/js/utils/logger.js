@@ -62,12 +62,13 @@ function setDebugEnabled(val, { persist = true } = {}) {
   if (persist) {
     const storage = getBrowserStorage();
     if (storage?.set) {
-      try {
-        const p = storage.set({ debugEnabled: next });
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {});
+      void (async () => {
+        try {
+          await storage.set({ debugEnabled: next });
+        } catch {
+          /* Best-effort diagnostic preference. */
         }
-      } catch {}
+      })();
     }
   }
 
@@ -161,7 +162,13 @@ async function initDebugState() {
 
 // Auto-initialize if in a browser context
 if (typeof window !== 'undefined' || typeof self !== 'undefined') {
-  initDebugState().catch(() => {});
+  void (async () => {
+    try {
+      await initDebugState();
+    } catch {
+      /* Optional diagnostic preference. */
+    }
+  })();
 }
 
 function _resetForTesting() {

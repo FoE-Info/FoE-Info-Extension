@@ -19,7 +19,7 @@ const CANONICAL_LOCALES = {
   it: 'i18n/it.json',
 };
 
-function logStorageUsage(browserObj) {
+async function logStorageUsage(browserObj) {
   if (
     browserObj &&
     browserObj.storage &&
@@ -27,12 +27,10 @@ function logStorageUsage(browserObj) {
     typeof browserObj.storage.local.getBytesInUse === 'function'
   ) {
     try {
-      browserObj.storage.local
-        .getBytesInUse(null)
-        .then((size) => logger.debug('getBytesInUse', size))
-        .catch((err) => logger.warn('getBytesInUse error:', err));
-    } catch (e) {
-      logger.warn('getBytesInUse exception:', e);
+      const size = await browserObj.storage.local.getBytesInUse(null);
+      logger.debug('getBytesInUse', size);
+    } catch (err) {
+      logger.warn('getBytesInUse error:', err);
     }
   }
 }
@@ -53,7 +51,7 @@ function resolveTranslateContainer(config) {
     return config.translateContainer;
   }
   try {
-    return require('../fn/i18n.js').translateContainer;
+    return require('../utils/i18n.js').translateContainer;
   } catch {
     return () => {};
   }
@@ -76,59 +74,53 @@ function resolveDollar(config) {
  * @param {Object} [storageDeps]
  * @returns {Promise<void>}
  */
-function initStorageBootstrap(config = {}, storageDeps = {}) {
+async function initStorageBootstrap(config = {}, storageDeps = {}) {
   const browserObj = config.browser;
   if (!browserObj?.storage?.local?.get) {
-    return Promise.resolve();
+    return;
   }
 
   const handleReceiveStorageFn = resolveHandleReceiveStorage(config);
   const translateContainerFn = resolveTranslateContainer(config);
   const jq = resolveDollar(config);
 
-  return Promise.resolve(true)
-    .then(() => {
-      logStorageUsage(browserObj);
+  try {
+    void logStorageUsage(browserObj);
+    const stored = await browserObj.storage.local.get(null);
+    handleReceiveStorageFn(stored, storageDeps);
 
-      return browserObj.storage.local
-        .get(null)
-        .then((stored) => {
-          handleReceiveStorageFn(stored, storageDeps);
+    if (
+      (typeof DEV !== 'undefined' && DEV) ||
+      (typeof process !== 'undefined' &&
+        process.env?.NODE_ENV === 'development')
+    ) {
+      if (typeof jq !== 'undefined' && jq?.i18n) {
+        jq.i18n.debug = true;
+      }
+    }
 
-          if (
-            typeof process !== 'undefined' &&
-            process.env?.NODE_ENV === 'development'
-          ) {
-            if (typeof jq !== 'undefined' && jq?.i18n) {
-              jq.i18n.debug = true;
-            }
-          }
+    const language =
+      typeof config.getLanguage === 'function' ? config.getLanguage() : 'auto';
 
-          const language =
-            typeof config.getLanguage === 'function' ?
-              config.getLanguage()
-            : 'auto';
+    if (typeof jq === 'undefined' || typeof jq?.i18n !== 'function') {
+      logger.debug('jQuery i18n unavailable; skipping translation load');
+      return;
+    }
 
-          if (typeof jq === 'undefined' || typeof jq?.i18n !== 'function') {
-            logger.debug('jQuery i18n unavailable; skipping translation load');
-            return;
-          }
+    if (language !== 'auto') {
+      jq.i18n({ locale: language });
+    }
+    logger.debug(language, jq.i18n().locale, jq.i18n.debug);
 
-          if (language !== 'auto') {
-            jq.i18n({ locale: language });
-          }
-          logger.debug(language, jq.i18n().locale, jq.i18n.debug);
-
-          jq.i18n()
-            .load(CANONICAL_LOCALES)
-            .done(function () {
-              translateContainerFn(config.document?.body);
-              logger.debug('i18n.load OK');
-            });
-        })
-        .catch((err) => logger.warn('storage bootstrap failed:', err));
-    })
-    .catch((err) => logger.warn('storage bootstrap promise failed:', err));
+    jq.i18n()
+      .load(CANONICAL_LOCALES)
+      .done(function () {
+        translateContainerFn(config.document?.body);
+        logger.debug('i18n.load OK');
+      });
+  } catch (err) {
+    logger.warn('storage bootstrap failed:', err);
+  }
 }
 
 module.exports = {

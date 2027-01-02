@@ -78,9 +78,7 @@ const FACTORY_WORLD_SETTINGS = Object.freeze({
     buildingCostSize: 200,
     minSize: 50,
   }),
-  caches: Object.freeze({
-    hiddenInvestments: Object.freeze([]),
-  }),
+  caches: Object.freeze({}),
   collapses: Object.freeze({}),
 });
 

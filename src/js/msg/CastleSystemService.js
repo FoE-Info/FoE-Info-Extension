@@ -15,7 +15,7 @@ const {
 
 let defaultCastleDefs = [];
 try {
-  defaultCastleDefs = require('../vars/state.mjs').CastleDefs || [];
+  defaultCastleDefs = require('../state/state.mjs').CastleDefs || [];
 } catch {}
 
 let logger = null;

@@ -55,19 +55,19 @@ function disconnectTreasuryResize() {
 }
 
 try {
-  defaultElement = require('../fn/AddElement.mjs');
+  defaultElement = require('./AddElement.js');
 } catch {}
 try {
   defaultCollapse = require('../fn/collapse.mjs');
 } catch {}
 try {
-  defaultCopy = require('../fn/copy.mjs');
+  defaultCopy = require('../utils/copy.js');
 } catch {}
 try {
   defaultHelper = require('../fn/helper.mjs');
 } catch {}
 try {
-  defaultShowOptions = require('../vars/showOptions.mjs');
+  defaultShowOptions = require('../state/showOptions.mjs');
 } catch {}
 try {
   defaultToolOptions = require('../fn/globals.mjs').toolOptions;
@@ -84,7 +84,7 @@ try {
   defaultPanelResize = require('./panelResize.js');
 } catch {}
 try {
-  defaultTranslateContainer = require('../fn/i18n.js').translateContainer;
+  defaultTranslateContainer = require('../utils/i18n.js').translateContainer;
 } catch {}
 
 // ============================================================================

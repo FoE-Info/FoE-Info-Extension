@@ -15,12 +15,34 @@ try {
   } = require('../calc/goodsTooltipFormatter.js'));
 } catch {}
 
-let defaultGetEraAcronym = (era) => String(era || '').toUpperCase();
+let logger = null;
 try {
-  ({
-    getEraAcronym: defaultGetEraAcronym,
-  } = require('../calc/utils/eraUtils.js'));
+  const { createLogger } = require('../utils/logger.js');
+  logger = createLogger('LiveCityGoodsAggregator');
 } catch {}
+
+let _getEraAcronym = null;
+let _eraFallbackWarned = false;
+function loadGetEraAcronym() {
+  if (_getEraAcronym) return _getEraAcronym;
+  try {
+    _getEraAcronym = require('../calc/utils/eraUtils.js').getEraAcronym;
+  } catch {}
+  return _getEraAcronym;
+}
+function defaultGetEraAcronym(era) {
+  const fn = loadGetEraAcronym();
+  if (fn) return fn(era);
+  if (!_eraFallbackWarned) {
+    _eraFallbackWarned = true;
+    try {
+      logger?.warn?.(
+        'getEraAcronym unavailable — falling back to uppercased era key',
+      );
+    } catch {}
+  }
+  return String(era || '').toUpperCase();
+}
 
 /**
  * Aggregates live goods production across eras.
@@ -124,5 +146,8 @@ function aggregateLiveGoods({
 
 module.exports = {
   aggregateLiveGoods,
+  defaultGetEraAcronym,
+  getEraAcronym: defaultGetEraAcronym,
+  loadGetEraAcronym,
 };
 module.exports.default = module.exports;

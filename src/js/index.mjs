@@ -3,7 +3,6 @@ import browser from 'webextension-polyfill';
 import { onWorldChange } from './state/cityMetadataCache.js';
 import * as bootstrap from './ui/panelBootstrap.mjs';
 import '../css/main.scss';
-import { rewardObserve, showReward } from './fn/RewardRenderer.mjs';
 import {
   setCurrentGoldPercent,
   setCurrentPercent,
@@ -32,15 +31,6 @@ import {
   setLastStartupMsg,
 } from './state/indexEntityDefs.mjs';
 import {
-  setupPanelContainers,
-  setupPanelHeader,
-} from './ui/containerBinding.js';
-import { initIndexUiBindings } from './ui/indexUiBindings.js';
-import { installPanelResizeHandles } from './ui/panelResizeRegistry.js';
-import { initializeUIBindings } from './ui/renderBindings.js';
-import { initTheme } from './ui/themeManager.js';
-import { isDebugEnabled, onDebugToggle, toggleDebug } from './utils/logger.js';
-import {
   battlegroundDIV,
   cityrewards,
   donation2DIV,
@@ -51,7 +41,17 @@ import {
   greatbuilding,
   output,
   targets,
-} from './vars/state.mjs';
+} from './state/state.mjs';
+import {
+  setupPanelContainers,
+  setupPanelHeader,
+} from './ui/containerBinding.js';
+import { initIndexUiBindings } from './ui/indexUiBindings.js';
+import { installPanelResizeHandles } from './ui/panelResizeRegistry.js';
+import { initializeUIBindings } from './ui/renderBindings.js';
+import { rewardObserve, showReward } from './ui/RewardRenderer.mjs';
+import { initTheme } from './ui/themeManager.js';
+import { isDebugEnabled, onDebugToggle, toggleDebug } from './utils/logger.js';
 
 initializeUIBindings();
 
@@ -145,7 +145,7 @@ export {
   logRpcMessage,
   rpcLog,
 };
-export * from './vars/state.mjs';
+export * from './state/state.mjs';
 export * from './state/indexEntityDefs.mjs';
 export { processMetadataEntry, processMetadataData };
 export { renderTreasuryPanel as processTreasuryData } from './ui/panelDispatcher.js';

@@ -52,7 +52,13 @@ function bindRuntimeLifecycle(config = {}) {
       return;
     }
     if (requestingCheck && typeof requestingCheck.then === 'function') {
-      requestingCheck.then(onRequested, onError);
+      void (async () => {
+        try {
+          onRequested(await requestingCheck);
+        } catch (error) {
+          onError(error);
+        }
+      })();
     }
   }
 }

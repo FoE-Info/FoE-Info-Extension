@@ -278,7 +278,7 @@ test('Player score resolution and persistence', async (t) => {
 
   await t.test('storage compatibility shim requires without throwing', () => {
     assert.doesNotThrow(() => {
-      require('../../src/js/fn/storage.js');
-    }, 'src/js/fn/storage.js should be requireable in CJS');
+      require('../../src/js/utils/storage.js');
+    }, 'src/js/utils/storage.js should be requireable in CJS');
   });
 });

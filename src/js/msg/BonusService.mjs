@@ -2,9 +2,9 @@
 import { messageDispatcher } from '../protocol/MessageDispatcher.js';
 import { blueGalaxyState, bonusState, City } from '../state/CityDomainState.js';
 import { metadataStore } from '../state/MetadataStore.js';
+import { showOptions } from '../state/showOptions.mjs';
+import { Bonus } from '../state/state.mjs';
 import { createLogger } from '../utils/logger.js';
-import { showOptions } from '../vars/showOptions.mjs';
-import { Bonus } from '../vars/state.mjs';
 
 const logger = createLogger('BonusService');
 

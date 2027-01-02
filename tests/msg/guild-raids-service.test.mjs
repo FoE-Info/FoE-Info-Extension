@@ -248,7 +248,7 @@ test('GuildRaidsService Suite', async (t) => {
     'reads saved QI snapshot asynchronously from browser.storage.local when no adapter is passed',
     async () => {
       const storageMod = await import('../../src/js/utils/storage.js');
-      const stateMod = await import('../../src/js/vars/state.mjs');
+      const stateMod = await import('../../src/js/state/state.mjs');
       const storage = storageMod.default || storageMod;
       const origin = stateMod.GameOrigin || 'default';
       const perfKey = `${origin}_qiPerformance`;

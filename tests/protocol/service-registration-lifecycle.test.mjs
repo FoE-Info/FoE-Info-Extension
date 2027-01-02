@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import registryPkg from '../../src/js/msg/registerServices.js';
-import resourceService from '../../src/js/msg/ResourceService.js';
 import { timeService } from '../../src/js/msg/TimeService.js';
-import { registerLegacyBridge } from '../../src/js/protocol/legacyBridge.js';
 import { MessageDispatcher } from '../../src/js/protocol/MessageDispatcher.js';
 
 const { registerAllServices, messageDispatcher } = registryPkg;
@@ -16,10 +14,33 @@ const clockUpdate = {
 test('actual modern and legacy resource bootstrap processes definitions once', async () => {
   const dispatcher = new MessageDispatcher();
   registerAllServices(dispatcher);
-  registerLegacyBridge(dispatcher, {
-    getPlayerResources: resourceService.getPlayerResources,
-    getResourceDefinitions: resourceService.getResourceDefinitions,
-  });
+  const counts = new Map();
+  const fakeDispatcher = {
+    register(requestClass, requestMethod) {
+      if (requestClass && requestMethod) {
+        const key = `${requestClass}.${requestMethod}`;
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      return fakeDispatcher;
+    },
+    registerFallback() {
+      return fakeDispatcher;
+    },
+    registerGlobalFallback() {
+      return fakeDispatcher;
+    },
+    registerDirectMetadata() {
+      return fakeDispatcher;
+    },
+    setPriority() {
+      return fakeDispatcher;
+    },
+  };
+  registryPkg.registerAllServices(fakeDispatcher);
+  assert.equal(counts.get('ResourceService.getResourceDefinitions'), 1);
+  assert.equal(counts.get('ResourceService.getPlayerResources'), 1);
+  const duplicates = [...counts.entries()].filter(([, count]) => count > 1);
+  assert.equal(duplicates.length, 0);
   let nameReads = 0;
   const definition = {
     id: 'wood',

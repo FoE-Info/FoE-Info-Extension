@@ -22,7 +22,7 @@ try {
 
 let defaultStorage = null;
 try {
-  defaultStorage = require('../fn/storage.js');
+  defaultStorage = require('../utils/storage.js');
 } catch {}
 
 let defaultMetadataService = null;

@@ -245,7 +245,7 @@ function showGalaxy({
   if (currentEpoch == null) {
     let globalEpoch = 0;
     try {
-      globalEpoch = require('../vars/state.mjs').EpocTime;
+      globalEpoch = require('../state/state.mjs').EpocTime;
     } catch {}
     currentEpoch =
       globalEpoch && globalEpoch > 1000000000 ?
@@ -256,7 +256,7 @@ function showGalaxy({
   let debugFlag = isDebug;
   if (debugFlag == null) {
     try {
-      debugFlag = require('../vars/state.mjs').debugEnabled;
+      debugFlag = require('../state/state.mjs').debugEnabled;
     } catch {
       debugFlag = false;
     }
@@ -278,14 +278,14 @@ function showGalaxy({
   let opts = showOptions;
   if (opts == null) {
     try {
-      opts = require('../vars/showOptions.mjs').showOptions;
+      opts = require('../state/showOptions.mjs').showOptions;
     } catch {}
   }
 
   let tFn = t;
   if (tFn == null) {
     try {
-      tFn = require('../fn/i18n.js').t;
+      tFn = require('../utils/i18n.js').t;
     } catch {}
   }
 

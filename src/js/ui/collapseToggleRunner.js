@@ -32,7 +32,7 @@ function getStorage() {
     return require('../utils/storage.js');
   } catch {
     try {
-      return require('../fn/storage.js');
+      return require('../utils/storage.js');
     } catch {
       return null;
     }
@@ -44,7 +44,7 @@ function getElement() {
     return require('./AddElement.js');
   } catch {
     try {
-      return require('../fn/AddElement.mjs');
+      return require('./AddElement.js');
     } catch {
       return null;
     }

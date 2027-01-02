@@ -24,7 +24,7 @@ try {
 } catch {}
 
 try {
-  storage = require('../fn/storage.js');
+  storage = require('../utils/storage.js');
 } catch {}
 
 try {
@@ -34,7 +34,20 @@ try {
   helper = require('../fn/helper.mjs');
 } catch {}
 try {
-  visitedStatsPkg = require('../fn/VisitedCityStatsCalculator.js');
+  const calcPkg = require('../calc/VisitedCityStatsCalculator.js');
+  const VisitedCityStatsCalculator = calcPkg.VisitedCityStatsCalculator;
+  let metadataStore = null;
+  try {
+    metadataStore = require('../state/MetadataStore.js').metadataStore;
+  } catch {}
+  if (VisitedCityStatsCalculator) {
+    const inst = new VisitedCityStatsCalculator(metadataStore);
+    visitedStatsPkg = {
+      VisitedCityStatsCalculator,
+      visitedCityStatsCalculator: inst,
+      calculateVisitedCityStats: inst.calculateVisitedCityStats.bind(inst),
+    };
+  }
 } catch {}
 try {
   ({ castleSystemService } = require('./CastleSystemService.js'));
@@ -66,7 +79,7 @@ let renderGuildPanel = () => {};
 
 let showOptions = {};
 try {
-  showOptions = require('../vars/showOptions.mjs').showOptions || {};
+  showOptions = require('../state/showOptions.mjs').showOptions || {};
 } catch {}
 
 let setPlayerName = () => {};
@@ -77,7 +90,7 @@ let PlayerID = 0;
 let gbSelected = null;
 
 try {
-  const state = require('../vars/state.mjs');
+  const state = require('../state/state.mjs');
   if (state) {
     if (state.setPlayerName) setPlayerName = state.setPlayerName;
     if (state.updatePlayerNameCache)

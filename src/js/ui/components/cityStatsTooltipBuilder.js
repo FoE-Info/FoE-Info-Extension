@@ -37,7 +37,7 @@ const escapeHtml = escapeHTML;
 // (which assigns textContent and would print the placeholders literally).
 let tr = (key) => key;
 try {
-  tr = require('../../fn/i18n.js').t;
+  tr = require('../../utils/i18n.js').t;
 } catch {}
 
 function buildFpTooltipHTML(

@@ -1,9 +1,9 @@
 /** Legacy helper facade re-exporting GB naming, formatters, i18n, and city lookups. */
 import { fGBname } from '../calc/gbNaming.js';
 import { metadataStore } from '../state/MetadataStore.js';
+import { CityEntityDefs, Goods, ResourceNames, url } from '../state/state.mjs';
 import { fResourceShortName as formattersResourceShortName } from '../utils/formatters.js';
-import { CityEntityDefs, Goods, ResourceNames, url } from '../vars/state.mjs';
-import { translateContainer as nativeTranslateContainer } from './i18n.js';
+import { translateContainer as nativeTranslateContainer } from '../utils/i18n.js';
 
 export {
   formatEntityId,

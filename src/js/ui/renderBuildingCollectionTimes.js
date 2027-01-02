@@ -9,7 +9,7 @@ const { sanitizeHTML } = require('../utils/html.mjs');
 
 let defaultShowOptions = null;
 try {
-  defaultShowOptions = require('../vars/showOptions.mjs').showOptions;
+  defaultShowOptions = require('../state/showOptions.mjs').showOptions;
 } catch {}
 
 let defaultCollapse = null;

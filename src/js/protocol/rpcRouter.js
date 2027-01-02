@@ -78,12 +78,13 @@ function setIgnoredRpcLoggingEnabled(value, { persist = true } = {}) {
   if (persist) {
     const storage = getBrowserStorage();
     if (storage?.set) {
-      try {
-        const p = storage.set({ [STORAGE_KEY]: next });
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {});
+      void (async () => {
+        try {
+          await storage.set({ [STORAGE_KEY]: next });
+        } catch {
+          /* Best-effort diagnostic preference. */
         }
-      } catch {}
+      })();
     }
   }
 
@@ -140,7 +141,13 @@ async function initIgnoredRpcState() {
 }
 
 if (typeof window !== 'undefined' || typeof self !== 'undefined') {
-  initIgnoredRpcState().catch(() => {});
+  void (async () => {
+    try {
+      await initIgnoredRpcState();
+    } catch {
+      /* Optional diagnostic preference. */
+    }
+  })();
   if (typeof window !== 'undefined') {
     window.foeShowIgnoredRpc = (value) =>
       value === undefined ?

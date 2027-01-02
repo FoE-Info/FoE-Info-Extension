@@ -16,7 +16,6 @@ import registryPkg from '../../src/js/msg/registerServices.js';
 import resourcePkg from '../../src/js/msg/ResourceService.js';
 import timePkg from '../../src/js/msg/TimeService.js';
 import treasuryPkg from '../../src/js/msg/TreasuryService.js';
-import { registerLegacyBridge } from '../../src/js/protocol/legacyBridge.js';
 import dispatcherPkg from '../../src/js/protocol/MessageDispatcher.js';
 import storePkg from '../../src/js/state/MetadataStore.js';
 
@@ -121,9 +120,8 @@ test('Domain Services Protocol & Registration Suite', async (t) => {
       assert.equal(directRes.strategy_points, 37732);
       assert.equal(directRes.mars_ore, 23241);
 
-      // Dispatcher integration via legacy bridge and ResourceService.register
+      // Dispatcher integration via ResourceService.register
       const dispatcher = new MessageDispatcher();
-      registerLegacyBridge(dispatcher, { getPlayerResources });
       if (resourcePkg.register) resourcePkg.register(dispatcher);
       const dispatchRes = await dispatcher.dispatchBatch([
         msg,
@@ -485,31 +483,36 @@ test('Domain Services Protocol & Registration Suite', async (t) => {
     },
   );
 
-  // Test 4: Shared RPC keys are owned by modern services, not the bridge
+  // Test 4: Shared RPC keys are owned by modern services with zero duplicates
   await t.test(
-    'legacyBridge: defers BoostService.getAllBoosts to the modern service',
-    async () => {
-      const dispatcher = new MessageDispatcher();
-      let captured = null;
-      registerLegacyBridge(dispatcher, {
-        boostServiceAllBoosts: (msg) => {
-          captured = msg;
+    'registerAllServices: registers BoostService.getAllBoosts exactly once with no duplicates',
+    () => {
+      const counts = new Map();
+      const fakeDispatcher = {
+        register(requestClass, requestMethod) {
+          if (requestClass && requestMethod) {
+            const key = `${requestClass}.${requestMethod}`;
+            counts.set(key, (counts.get(key) || 0) + 1);
+          }
+          return fakeDispatcher;
         },
-      });
-
-      const res = await dispatcher.dispatchSingle({
-        __class__: 'ServerRequest',
-        requestClass: 'BoostService',
-        requestMethod: 'getAllBoosts',
-        responseData: [],
-      });
-
-      assert.equal(captured, null);
-      assert.deepEqual(res, {
-        unhandled: true,
-        requestClass: 'BoostService',
-        requestMethod: 'getAllBoosts',
-      });
+        registerFallback() {
+          return fakeDispatcher;
+        },
+        registerGlobalFallback() {
+          return fakeDispatcher;
+        },
+        registerDirectMetadata() {
+          return fakeDispatcher;
+        },
+        setPriority() {
+          return fakeDispatcher;
+        },
+      };
+      registryPkg.registerAllServices(fakeDispatcher);
+      assert.equal(counts.get('BoostService.getAllBoosts'), 1);
+      const duplicates = [...counts.entries()].filter(([, count]) => count > 1);
+      assert.equal(duplicates.length, 0);
     },
   );
 
@@ -518,8 +521,6 @@ test('Domain Services Protocol & Registration Suite', async (t) => {
     'MetadataService: ResearchTechnology & AllyMetadata route to store without throwing',
     async () => {
       metadataStore.reset();
-      const dispatcher = new MessageDispatcher();
-      registerLegacyBridge(dispatcher, {});
       const processEntry = metadataPkg.processMetadataEntry;
 
       processEntry({

@@ -9,12 +9,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = path.resolve(__dirname, '../fixtures/visits');
 
 test('VisitedCityStatsCalculator Suite', async (t) => {
-  const { VisitedCityStatsCalculator, visitedCityStatsCalculator } =
-    await import('../../src/js/fn/VisitedCityStatsCalculator.js');
+  const { VisitedCityStatsCalculator } =
+    await import('../../src/js/calc/VisitedCityStatsCalculator.js');
   // One shared empty store for cases asserting shape/idempotence rather than
   // entity metadata. Tests that register entities build their own store. The
   // calculator now requires an injected store instead of capturing state/.
   const emptyStore = new MetadataStore();
+  const visitedCityStatsCalculator = new VisitedCityStatsCalculator(emptyStore);
 
   await t.test('instantiation and exports', () => {
     assert.ok(VisitedCityStatsCalculator);
@@ -133,7 +134,7 @@ test('VisitedCityStatsCalculator Suite', async (t) => {
     'renders with renderCityStats without error or missing keys',
     async () => {
       const { renderCityStats } =
-        await import('../../src/js/fn/renderCityStats.js');
+        await import('../../src/js/ui/renderCityStats.js');
       const fixturePath = path.join(FIXTURES_DIR, 'hood-01.json');
       if (!fs.existsSync(fixturePath)) return;
 

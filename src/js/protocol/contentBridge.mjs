@@ -26,14 +26,16 @@ if (typeof window !== 'undefined' && !window.__foe_info_bridge_active) {
   }
 
   if (browser?.storage?.local) {
-    browser.storage.local
-      .get('debugEnabled')
-      .then((res) => {
+    void (async () => {
+      try {
+        const res = await browser.storage.local.get('debugEnabled');
         if (res && typeof res.debugEnabled === 'boolean') {
           syncDebug(res.debugEnabled);
         }
-      })
-      .catch(() => {});
+      } catch {
+        /* Best-effort diagnostic preference. */
+      }
+    })();
 
     browser.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes.debugEnabled) {
@@ -81,30 +83,23 @@ if (typeof window !== 'undefined' && !window.__foe_info_bridge_active) {
       if (postData === '{}') {
         postData = null;
       }
-      try {
-        browser.runtime
-          .sendMessage({
+      void (async () => {
+        try {
+          await browser.runtime.sendMessage({
             type: 'FOE_INFO_NET_DATA',
             url: event.data.url,
             body: event.data.body,
             postData,
-          })
-          .catch((err) => {
-            if (debugEnabled) {
-              logger.debug(
-                'Runtime message failed (context may be invalid):',
-                err && err.message ? err.message : err,
-              );
-            }
           });
-      } catch (err) {
-        if (debugEnabled) {
-          logger.debug(
-            'Runtime sendMessage threw:',
-            err && err.message ? err.message : err,
-          );
+        } catch (err) {
+          if (debugEnabled) {
+            logger.debug(
+              'Runtime message failed (context may be invalid):',
+              err?.message || err,
+            );
+          }
         }
-      }
+      })();
     }
   });
 }

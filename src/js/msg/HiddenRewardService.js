@@ -54,7 +54,7 @@ try {
 } catch {}
 if (typeof __webpack_require__ !== 'undefined') {
   try {
-    defaultState = require('../vars/state.mjs');
+    defaultState = require('../state/state.mjs');
   } catch {}
 }
 

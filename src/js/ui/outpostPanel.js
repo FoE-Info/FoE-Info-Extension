@@ -12,22 +12,16 @@ const { escapeHTML } = require('../utils/escape.js');
 
 const logger = createLogger('OutpostPanel');
 
-const safeRequire = (loader) => {
-  try {
-    return loader();
-  } catch {
-    return null;
-  }
-};
+const { safeRequire } = require('../utils/safeRequire.js');
 
-const element = safeRequire(() => require('../fn/AddElement.mjs'));
+const element = safeRequire(() => require('./AddElement.js'));
 const collapse = safeRequire(() => require('../fn/collapse.mjs'));
 const helper = safeRequire(() => require('../fn/helper.mjs'));
 
 // Parameterised strings need `t()` with arguments — `data-i18n` assigns
 // textContent with none, so a value containing $1/$2 would print them
 // literally. safeRequire keeps the panel renderable without the module.
-const i18n = safeRequire(() => require('../fn/i18n.js'));
+const i18n = safeRequire(() => require('../utils/i18n.js'));
 const tr = (key, ...args) => i18n?.t?.(key, ...args) ?? key;
 
 let showOptions = null;
@@ -36,7 +30,7 @@ function getResolvedShowOptions() {
   if (showOptions) return showOptions;
   if (typeof __webpack_require__ !== 'undefined') {
     try {
-      const showOptModule = require('../vars/showOptions.mjs');
+      const showOptModule = require('../state/showOptions.mjs');
       return showOptModule.showOptions || showOptModule;
     } catch {}
   }

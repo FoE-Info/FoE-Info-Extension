@@ -36,7 +36,7 @@ try {
 
 let defaultState = {};
 try {
-  defaultState = require('../vars/state.mjs');
+  defaultState = require('../state/state.mjs');
 } catch {}
 
 function extractGridId(msg) {

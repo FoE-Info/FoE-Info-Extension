@@ -240,9 +240,11 @@ function setupPanelHeader({
       if (w) await setLastActiveWorld(w);
     } catch {}
     if (typeof browser !== 'undefined' && browser.runtime?.openOptionsPage) {
-      browser.runtime.openOptionsPage().catch(() => {
+      try {
+        await browser.runtime.openOptionsPage();
+      } catch {
         window.open(browser.runtime.getURL('options.html'));
-      });
+      }
     } else if (
       typeof chrome !== 'undefined' &&
       chrome.runtime?.openOptionsPage

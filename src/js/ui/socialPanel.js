@@ -20,26 +20,20 @@ const { renderCityStats } = require('./renderCityStats.js');
 
 const logger = createLogger('SocialPanel');
 
-function safeRequire(loader) {
-  try {
-    return loader();
-  } catch {
-    return null;
-  }
-}
+const { safeRequire } = require('../utils/safeRequire.js');
 
 const element = safeRequire(() => require('./AddElement.js'));
 const collapse = safeRequire(() => require('../fn/collapse.mjs'));
-const copy = safeRequire(() => require('../fn/copy.mjs'));
+const copy = safeRequire(() => require('../utils/copy.js'));
 
 let showOptionsPkg = null;
 try {
-  showOptionsPkg = require('../vars/showOptions.mjs');
+  showOptionsPkg = require('../state/showOptions.mjs');
 } catch {}
 
 let statePkg = null;
 try {
-  statePkg = require('../vars/state.mjs');
+  statePkg = require('../state/state.mjs');
 } catch {}
 
 let globalsPkg = null;
@@ -49,7 +43,7 @@ try {
 
 let translateContainer = null;
 try {
-  translateContainer = require('../fn/i18n.js').translateContainer;
+  translateContainer = require('../utils/i18n.js').translateContainer;
 } catch {}
 
 // ============================================================================

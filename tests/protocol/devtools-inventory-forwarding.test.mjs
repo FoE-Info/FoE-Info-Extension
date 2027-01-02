@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import vm from 'node:vm';
 import { isInventoryAsset } from '../../src/js/utils/inventorySignal.js';
 
@@ -72,7 +73,7 @@ test('DevTools forwards live inventory hints and discards stale HTTP work', asyn
     },
   });
   vm.runInContext(source, context);
-  await Promise.resolve();
+  await setImmediate();
   const url =
     'https://foeen.innogamescdn.com/assets/shared/gui/shop_inventory/shop_inventory_0-822fc9d8d.json';
   requestFinished({
@@ -143,12 +144,12 @@ test('DevTools forwards live inventory hints and discards stale HTTP work', asyn
       },
     });
   promiseRead();
-  await Promise.resolve();
+  await setImmediate();
   assert.equal(delivered[3].body, 'e30=');
   assert.equal(delivered[3].encoding, 'base64');
   promiseRead();
   navigated();
-  await Promise.resolve();
+  await setImmediate();
   assert.equal(delivered.length, 4);
 
   // Native Chromium globalThis.browser.devtools.network.Request.getContent()
@@ -160,7 +161,7 @@ test('DevTools forwards live inventory hints and discards stale HTTP work', asyn
       return Promise.resolve({ content: '[{"native":true}]', encoding: '' });
     },
   });
-  await Promise.resolve();
+  await setImmediate();
   assert.equal(delivered.length, 5);
   assert.equal(typeof delivered[4].body, 'string');
   assert.equal(delivered[4].body, '[{"native":true}]');
@@ -180,4 +181,42 @@ test('DevTools forwards live inventory hints and discards stale HTTP work', asyn
   assert.equal(quietCbCalls, 1);
   assert.equal(delivered.length, 6);
   assert.equal(delivered[5].body, '{"quiet":true}');
+});
+
+test('panel registration failures are reported without losing the network listener', async () => {
+  const source = fs
+    .readFileSync('src/js/devtools.mjs', 'utf8')
+    .replace(/^import[\s\S]*?;\n/gm, '');
+  for (const reject of [false, true]) {
+    const failure = new Error('panel unavailable');
+    const errors = [];
+    let listener;
+    const context = vm.createContext({
+      browser: {
+        devtools: {
+          panels: {
+            create() {
+              if (reject) return Promise.reject(failure);
+              throw failure;
+            },
+          },
+          network: {
+            onNavigated: { addListener() {} },
+            onRequestFinished: {
+              addListener(fn) {
+                listener = fn;
+              },
+            },
+          },
+        },
+      },
+      EXT_NAME: 'Test',
+      createLogger: () => ({ error: (...args) => errors.push(args) }),
+    });
+    vm.runInContext(source, context);
+    await setImmediate();
+    assert.equal(typeof listener, 'function');
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0][1], failure);
+  }
 });

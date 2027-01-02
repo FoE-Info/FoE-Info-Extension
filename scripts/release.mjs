@@ -104,9 +104,8 @@ run('gh', ['auth', 'status']);
 console.log('\n[1/5] Running verification gate...');
 run('npm', ['run', 'verify']);
 
-// 2. Build production assets and package zip
+// 2. Package production WebStore archive (verify already built prod)
 console.log('\n[2/5] Building and packaging production WebStore archive...');
-run('npm', ['run', 'build:prod']);
 run('node', [
   'scripts/package-extension.js',
   '--env=prod',
@@ -156,8 +155,64 @@ let notesFileArg = null;
 
 const changelogPath = resolve(ROOT, 'CHANGELOG.md');
 if (existsSync(changelogPath)) {
-  const changelog = readFileSync(changelogPath, 'utf8');
-  // Escape the dot so semver dots don't span unintended characters.
+  let changelog = readFileSync(changelogPath, 'utf8');
+
+  // --- Promotion step: move Unreleased entries into the new version section ---
+  const unreleasedMatch = changelog.match(
+    /## \[Unreleased\]\n([\s\S]*?)(?=\n## \[|$)/,
+  );
+  const unreleasedContent = unreleasedMatch ? unreleasedMatch[1].trim() : '';
+  const unreleasedHasBullets = unreleasedContent.length > 0;
+
+  if (unreleasedHasBullets) {
+    // Build the new version section from the Unreleased category blocks
+    // (Keep-a-Changelog order: Added, Changed, Fixed).
+    const categories = ['Added', 'Changed', 'Fixed'];
+    const sections = [];
+    for (const cat of categories) {
+      const catRe = new RegExp(
+        `[\\s\\S]*?### ${cat}\\n\\n([\\s\\S]*?)(?=\\n### (?:Added|Changed|Fixed)|\\n## \\[|$)`,
+      );
+      const catMatch = unreleasedContent.match(catRe);
+      if (catMatch && catMatch[1].trim().length > 0) {
+        sections.push(`### ${cat}\n\n${catMatch[1].trim()}`);
+      }
+    }
+    const newSectionBody = sections.join('\n\n');
+    const newSection = `## [${version}] - ${releaseDate}\n\n${newSectionBody}\n\n`;
+    const currentVersionPattern = RegExp.escape(version);
+    let insertIndex = changelog.indexOf(`## [${currentVersionPattern}]`);
+    if (insertIndex === -1) {
+      const unreleasedHeadingIndex = changelog.indexOf('## [Unreleased]');
+      const nextHeading = /\n## \[/.exec(
+        changelog.slice(unreleasedHeadingIndex),
+      );
+      insertIndex =
+        unreleasedHeadingIndex +
+        (nextHeading ?
+          nextHeading.index + 1
+        : changelog.length - unreleasedHeadingIndex);
+    }
+    changelog =
+      changelog.slice(0, insertIndex) +
+      newSection +
+      changelog.slice(insertIndex);
+  }
+
+  // Leave empty Unreleased scaffold (heading only, no bullets)
+  changelog = changelog.replace(
+    /## \[Unreleased\]\n([\s\S]*?)(?=\n## \[|$)/,
+    '## [Unreleased]\n\n',
+  );
+  if (changelog.includes('## [Unreleased]\n\n\n')) {
+    changelog = changelog.replaceAll(
+      '## [Unreleased]\n\n\n',
+      '## [Unreleased]\n\n',
+    );
+  }
+  writeFileSync(changelogPath, changelog, 'utf8');
+
+  // --- Existing notes extraction (must run after promotion) ---
   const versionPattern = RegExp.escape(version);
   const sectionMatch = changelog.match(
     new RegExp(`## \\[${versionPattern}\\][^\n]*\n([\\s\\S]*?)(?=\\n## \\[|$)`),

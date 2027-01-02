@@ -1,5 +1,61 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Maintenance cleanup: async error handling, dead hiddenInvestments, shim/legacyBridge retirement, and release changelog promotion
+
+Ported and reconciled the remaining maintenance and tooling improvements from
+the historical devbuild onto `development`:
+
+- **Non-blocking async error handling (`src/js/devtools.mjs`,
+  `src/js/popup.mjs`, `src/js/protocol/contentBridge.mjs`,
+  `src/js/protocol/xhrInterceptor.js`, `src/js/protocol/rpcRouter.js`,
+  `src/js/ui/containerBinding.js`, `src/js/ui/storageBootstrap.js`,
+  `src/js/ui/playerTooltip.js`, `src/js/ui/runtimeLifecycle.js`,
+  `src/js/options.js`, `src/js/msg/GuildBattlegroundService.js`,
+  `src/js/msg/StartupService.js`, `src/js/utils/i18n.js`,
+  `src/js/utils/logger.js`, `src/js/utils/storage.js`,
+  `src/js/utils/storageMigration.js`):**
+  - Replaced raw promise chains with explicit `async/await` + `try/catch`
+    error boundaries while preserving `development`'s sibling DevTools bridge,
+    native Chromium `{ content, encoding }` unpacking, and `worldStorage.js`
+    Web Locks. Added regression coverage in
+    `tests/protocol/devtools-inventory-forwarding.test.mjs` and
+    `tests/protocol/interceptor-catches.test.mjs`.
+- **Drop unreachable `hiddenInvestments` settings
+  (`src/js/ui/investedPanel.js`, `src/js/state/factoryDefaults.js`,
+  `src/js/utils/storage.js`, `src/js/utils/storageMigration.js`,
+  `src/i18n/*.json`):**
+  - Removed unreachable `hiddenInvestments`/`investSettings` storage branches,
+    world-cache slot, migration keys, and 3 orphaned locale labels (`hide_gb`,
+    `show_hidden_gb`, `unhide_gb`; `350` keys in parity across all 7 locales),
+    preserving Copper/Gold Arc bonus support (`arcBonusGold`). Added
+    `tests/ui/fp-status-trigger.test.mjs`.
+- **Retire compatibility shims, placeholder bridge, and duplicate loaders
+  (`src/js/utils/safeRequire.js`, `src/js/ui/liveCityGoodsAggregator.js`,
+  `src/js/ui/renderLiveCityStats.js`, `src/js/ui/greatBuildingsPanel.js`,
+  `src/js/protocol/indexBridgeSetup.mjs`, `scripts/rpc-contract.mjs`,
+  `src/js/msg/GreatBuildingsService.js`, `src/js/msg/StartupService.js`,
+  `src/js/msg/OtherPlayerService.js`, `docs/architecture.md`):**
+  - Deleted the deprecated `legacyBridge.js` placeholder, the retired `vars/`
+    directory (`state.mjs`, `showOptions.mjs`), and 7 retired `fn/` shims
+    (`AddElement.mjs`, `RewardRenderer.mjs`, `VisitedCityStatsCalculator.js`,
+    `copy.mjs`, `i18n.js`, `renderCityStats.js`, `storage.js`), repointing all
+    consumers to canonical `state/`, `utils/`, `ui/`, and `calc/` paths and
+    injecting `element` via `configurePresentation` to eliminate `msg/ -> ui/`
+    imports.
+- **Release changelog promotion (`scripts/release.mjs`,
+  `tests/scripts/release-promotion.test.mjs`):**
+  - Promoted `## [Unreleased]` entries in Keep-a-Changelog order (`Added`,
+    `Changed`, `Fixed`) into `## [<version>] - <date>` even when the version
+    heading does not yet exist, cleared the Unreleased scaffold, and fed the
+    promoted section to `--notes-file`.
+- **Verification:**
+  - Full `npm run verify` passed (`2311/2312` tests passing, `0` failed;
+    `contracts:audit`: `0` regressions across `206` files; `i18n:check`: `350`
+    keys at `100%` parity; `build:dev` and `build:prod` within bundle budgets —
+    `app.js` `732.7 KB`, `xhrInterceptor.js` `3.7 KB`), alongside
+    `npm run audit:refs` (`0` findings across `770` files) and
+    `npm run audit:callsites` (`0` surviving references).
+
 ## 2027-01-02 · QI & GBG baseline retention, context map, target webhook gate, and unified viewports
 
 Ported and reconciled the QI & GBG panel and baseline improvements from the

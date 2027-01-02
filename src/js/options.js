@@ -308,7 +308,13 @@ async function initOptions() {
     globals.lastActiveWorld !== activeWorld
   ) {
     if (!validKnown.includes(activeWorld)) validKnown.push(activeWorld);
-    registerKnownWorld(activeWorld).catch(() => {});
+    void (async () => {
+      try {
+        await registerKnownWorld(activeWorld);
+      } catch (error) {
+        logger.warn('Failed to register active world:', error);
+      }
+    })();
   }
   renderWorldSelector(validKnown, activeWorld);
 
@@ -351,8 +357,9 @@ async function initOptions() {
   formContainer.addEventListener('change', onFormInput);
 
   // 5. In background: discover any new open game worlds without blocking UI
-  discoverOpenGameWorlds()
-    .then(async (discovered) => {
+  void (async () => {
+    try {
+      const discovered = await discoverOpenGameWorlds();
       let hasNew = false;
       for (const w of discovered) {
         if (!w.endsWith('0') && !validKnown.includes(w)) {
@@ -367,15 +374,25 @@ async function initOptions() {
         ) || [activeWorld];
         renderWorldSelector(updatedKnown, activeWorld);
       }
-    })
-    .catch(() => {});
+    } catch (error) {
+      logger.debug('Open-world discovery unavailable:', error);
+    }
+  })();
+}
+
+async function startOptions() {
+  try {
+    await initOptions();
+  } catch (error) {
+    logger.error('Options initialization failed:', error);
+  }
 }
 
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initOptions);
+    document.addEventListener('DOMContentLoaded', startOptions);
   } else {
-    initOptions();
+    void startOptions();
   }
 }
 

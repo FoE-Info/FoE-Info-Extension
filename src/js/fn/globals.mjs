@@ -1,5 +1,5 @@
 /** Global runtime options and per-panel size accessors. */
-import * as storage from './storage.js';
+import * as storage from '../utils/storage.js';
 
 export let toolOptions = {
   armySize: 185,

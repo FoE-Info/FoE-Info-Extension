@@ -162,12 +162,11 @@ reattachment.
 | **Protocol**     | `src/js/protocol/` | Network interception, payload extraction, and route registration | Passive only; zero write-backs to game client                           |
 | **Services**     | `src/js/msg/`      | InnoGames JSON-RPC service handlers (`*Service.js`)              | Single responsibility; decouples RPC from DOM                           |
 | **Calculators**  | `src/js/calc/`     | Mathematical domain logic (boosts, GB investment, harvest yield) | Pure functions; zero DOM, zero jQuery, BigNumber precision for FP/locks |
-| **State**        | `src/js/state/`    | Session state stores and dynamic metadata lookups                | 100% dynamic from live RPC; zero static game JSON                       |
+| **State**        | `src/js/state/`    | Session state stores, panel options, view state, metadata cache  | 100% dynamic from live RPC; zero static game JSON                       |
 | **UI Renderers** | `src/js/ui/`       | Modular DOM templates, card builders, event listeners            | Bootstrap 5.3, scoped CSS, accessibility, strict sanitization           |
 | **Utilities**    | `src/js/utils/`    | Shared helpers: scoped logger, i18n dictionaries, storage        | Scoped loggers (`createLogger`) per module                              |
 | **Parsers**      | `src/js/parsers/`  | Game-payload parsers feeding state and services                  | Pure transforms; no DOM, no network                                     |
 | **Bindings**     | `src/js/fn/`       | Feature-scoped UI bindings and DOM helpers                       | Own their markup; reuse `utils/` helpers instead of duplicating them    |
-| **View State**   | `src/js/vars/`     | Panel option and view state                                      | No business rules; no RPC knowledge                                     |
 
 ## Non-Negotiable Architectural Invariants
 

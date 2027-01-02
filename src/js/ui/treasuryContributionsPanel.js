@@ -19,7 +19,7 @@ try {
 } catch {}
 try {
   defaults = require('../state/showOptions.mjs').showOptions;
-  ({ translateContainer } = require('../fn/i18n.js'));
+  ({ translateContainer } = require('../utils/i18n.js'));
 } catch {}
 
 const HEADERS = [

@@ -24,7 +24,7 @@ function configurePresentation(callbacks = {}) {
 let showOptions = {};
 if (typeof __webpack_require__ !== 'undefined') {
   try {
-    const showOpt = require('../vars/showOptions.mjs');
+    const showOpt = require('../state/showOptions.mjs');
     showOptions = showOpt.showOptions || showOpt;
   } catch {
     // showOptions not available in all build configurations; defaults apply.

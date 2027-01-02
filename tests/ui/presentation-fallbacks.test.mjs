@@ -148,7 +148,7 @@ test('tooltip invokes namespace setters supplied by the state dependency', async
   };
   const tooltip = loadModule(
     'src/js/ui/playerTooltip.js',
-    { '../vars/state.mjs': state },
+    { '../state/state.mjs': state },
     {
       fetch: async () => ({
         ok: true,
@@ -213,7 +213,7 @@ test('tooltip marks a player deleted after four ScoreDB 500 responses', async ()
   const loadTooltip = () =>
     loadModule(
       'src/js/ui/playerTooltip.js',
-      { '../vars/state.mjs': state },
+      { '../state/state.mjs': state },
       globals,
     );
 
@@ -261,7 +261,7 @@ test('tooltip does not count DNS failures as deleted-player evidence', async () 
   };
   const tooltip = loadModule(
     'src/js/ui/playerTooltip.js',
-    { '../vars/state.mjs': state },
+    { '../state/state.mjs': state },
     {
       fetch: async () => {
         throw new Error('DNS lookup failed');
@@ -295,7 +295,7 @@ test('tooltip treats an error page as temporary rather than deleted', async () =
   };
   const tooltip = loadModule(
     'src/js/ui/playerTooltip.js',
-    { '../vars/state.mjs': state },
+    { '../state/state.mjs': state },
     {
       fetch: async () => ({
         ok: true,

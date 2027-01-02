@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import treasuryPkg from '../../src/js/msg/TreasuryService.js';
-import legacyBridgePkg from '../../src/js/protocol/legacyBridge.js';
 import { MessageDispatcher } from '../../src/js/protocol/MessageDispatcher.js';
 
-const { registerLegacyBridge } = legacyBridgePkg;
 const { TreasuryService } = treasuryPkg;
 
 test('Guild Menu RPC Ingestion Suite', async (t) => {
@@ -24,10 +22,6 @@ test('Guild Menu RPC Ingestion Suite', async (t) => {
       const { otherPlayerService } = otherPlayerPkg.default || otherPlayerPkg;
 
       const dispatcher = new MessageDispatcher();
-      registerLegacyBridge(dispatcher, {
-        otherPlayerServiceUpdateActions: mockOtherPlayerServiceUpdateActions,
-        gbRegistry: { registerGreatBuilding: () => {} },
-      });
       otherPlayerService.register(dispatcher, {
         otherPlayerServiceUpdateActions: mockOtherPlayerServiceUpdateActions,
         gbRegistry: { registerGreatBuilding: () => {} },

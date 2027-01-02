@@ -7,6 +7,7 @@ import raids from '../../src/js/msg/GuildRaidsService.js';
 import inventory from '../../src/js/msg/InventoryService.js';
 import reward from '../../src/js/msg/RewardService.js';
 import startup from '../../src/js/msg/StartupService.js';
+import * as element from '../../src/js/ui/AddElement.js';
 import {
   getCurrentView,
   setCurrentView,
@@ -16,6 +17,7 @@ import serviceDom from '../../src/js/ui/serviceDomBridge.js';
 
 const callbacks = {
   ...serviceDom,
+  element,
   getCurrentView,
   setCurrentView,
   renderTargetMessage,

@@ -161,7 +161,7 @@ function targetFixtureDeps({ url, helper }) {
     '../utils/logger.js': {
       createLogger: () => ({ debug() {}, warn() {}, error() {} }),
     },
-    '../fn/AddElement.mjs': {
+    './AddElement.js': {
       close: () => '<span class="btn-close"></span>',
       post: (id) => `<button id="${id}">post</button>`,
       icon: () => '<span class="icon"></span>',
@@ -170,7 +170,7 @@ function targetFixtureDeps({ url, helper }) {
     '../fn/helper.mjs': helper,
     '../utils/escape.js': { escapeHTML: (value) => String(value ?? '') },
     '../fn/post.js': { postTargetsToDiscord() {} },
-    '../vars/state.mjs': { url },
+    '../state/state.mjs': { url },
   };
 }
 

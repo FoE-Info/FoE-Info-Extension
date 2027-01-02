@@ -18,7 +18,7 @@ const MAX_TREASURY_LOGS = 2000;
 
 if (typeof __webpack_require__ !== 'undefined') {
   try {
-    const showOptMod = require('../vars/showOptions.mjs');
+    const showOptMod = require('../state/showOptions.mjs');
     if (showOptMod?.showOptions) showOptions = showOptMod.showOptions;
   } catch {}
 }

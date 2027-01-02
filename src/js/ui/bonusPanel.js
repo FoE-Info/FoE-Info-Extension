@@ -13,17 +13,11 @@ const { metadataStore } = require('../state/MetadataStore.js');
 const { escapeHTML } = require('../utils/escape.js');
 const { t, translateContainer } = require('../utils/i18n.js');
 
+const { safeRequire } = require('../utils/safeRequire.js');
+
 const logger = createLogger('BonusPanel');
 
-const safeRequire = (loader) => {
-  try {
-    return loader();
-  } catch {
-    return null;
-  }
-};
-
-const element = safeRequire(() => require('../fn/AddElement.mjs'));
+const element = safeRequire(() => require('./AddElement.js'));
 const collapse = safeRequire(() => require('../fn/collapse.mjs'));
 
 function updateBonusAmount(id, amount) {

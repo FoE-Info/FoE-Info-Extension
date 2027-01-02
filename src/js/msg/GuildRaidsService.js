@@ -254,8 +254,8 @@ class GuildRaidsService {
           }
           return true;
         }
-        const storage = require('../fn/storage.js');
-        const defaultState = require('../vars/state.mjs');
+        const storage = require('../utils/storage.js');
+        const defaultState = require('../state/state.mjs');
         const prefix = `${defaultState?.GameOrigin || 'default'}_`;
         const r1 = storage.set(prefix + QI_BASELINE_KEY, entries);
         const r2 = storage.set(prefix + QI_BASELINE_TIME_KEY, savedAt);
@@ -412,9 +412,9 @@ class GuildRaidsService {
     }
 
     try {
-      const storage = require('../fn/storage.js');
+      const storage = require('../utils/storage.js');
       const worldStorage = require('../utils/worldStorage.js');
-      const defaultState = require('../vars/state.mjs');
+      const defaultState = require('../state/state.mjs');
       const prefix = `${defaultState?.GameOrigin || 'default'}_`;
       const key = prefix + QI_BASELINE_KEY;
       const timeKey = prefix + QI_BASELINE_TIME_KEY;
