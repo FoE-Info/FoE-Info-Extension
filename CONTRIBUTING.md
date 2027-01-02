@@ -34,6 +34,15 @@ milliseconds, exit codes and the first failed stage. Record local edits separate
 A write failure fails a successful gate and preserves an existing stage failure.
 Remove the temporary directory after review, including on failure.
 
+In GitHub Actions, open the CI run summary and download the
+`verification-<attempt>` artifact under **Artifacts** for the relevant run
+attempt. Extract `verify.json` in a dedicated OS temporary directory and
+remove it after review. Match `revision` to the checkout, then find
+`failedStage` in the Verify job log under `Verify: <stage>`. A null
+`failedStage` means all stages passed. Check the upload step if the job still
+failed. Only the JSON summary is uploaded, using the repository's artifact
+retention policy. Setup failures and cancellations can leave no report.
+
 The Windows CI job runs navigation checks and focused browser discovery, path
 and verification tests. Live Chrome and Edge attachment still requires separate
 passive observation.

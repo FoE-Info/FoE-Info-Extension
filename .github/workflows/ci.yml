@@ -39,7 +39,16 @@ jobs:
         run: npm ci
 
       - name: Run verification gate
-        run: npm run verify
+        id: verify
+        run: npm run verify -- --summary "$RUNNER_TEMP/verify.json"
+
+      - name: Upload verification summary
+        if: "!cancelled() && (steps.verify.outcome == 'success' || steps.verify.outcome == 'failure')"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verify.json
+          if-no-files-found: error
 
   windows-tooling:
     name: Windows tooling

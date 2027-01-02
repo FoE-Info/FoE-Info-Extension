@@ -24,6 +24,21 @@ Follow the [passive browser procedure](browser-debugging.md) for each check.
 Record the build, observations and limitations in a dated entry. For production
 and combat hypotheses, see [investigations worth continuing](historical-research.md#investigations-worth-continuing).
 
+## 2027-01-02 · CI verification artifacts
+
+- **Revision / build** — Based on `0881bca` with local CI, test and guide changes.
+- **Evidence source** — Workflow configuration tests, a failing npm fixture
+  and a Linux verification run.
+- **Observation** — CI previously left stage results in logs alone. Verify now
+  uploads the [JSON summary](../CONTRIBUTING.md#verification) after success or
+  failure, keeping the gate mandatory and naming artifacts by run attempt.
+- **Verification** — 2,320 tests passed with one skip. All 13 verification
+  stages passed. The failing fixture preserved exit code 7 in the summary
+  and process status.
+- **Limitations and remaining work** — Confirm artifact retrieval on the next
+  successful and failed hosted runs. Setup failures and cancellations may
+  produce no artifact.
+
 ## 2027-01-02 · Verification working-tree status
 
 - **Revision / build** — Based on `6c8639e` with local verification changes.
