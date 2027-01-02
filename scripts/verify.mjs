@@ -45,6 +45,17 @@ export function runGate(run = spawnSync) {
   return { stages: results, failedStage: null, exitCode: 0 };
 }
 
+export function readProvenance(cwd, env = process.env) {
+  const git = (...args) =>
+    spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+  const head = git('rev-parse', '--verify', 'HEAD');
+  const status = git('status', '--porcelain=v1', '--untracked-files=normal');
+  return {
+    revision: head.status === 0 ? head.stdout.trim() : null,
+    dirty: status.status === 0 ? status.stdout.length > 0 : null,
+  };
+}
+
 if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
@@ -52,20 +63,14 @@ if (
   const {
     values: { summary },
   } = parseArgs({ options: { summary: { type: 'string' } } });
-  const revision =
-    summary ?
-      spawnSync('git', ['rev-parse', 'HEAD'], {
-        cwd: root,
-        encoding: 'utf8',
-      }).stdout?.trim() || null
-    : null;
+  const provenance = summary ? readProvenance(root) : null;
   const result = runGate();
   process.exitCode = result.exitCode;
   if (summary) {
     try {
       writeFileSync(
         summary,
-        JSON.stringify({ revision, ...result }, null, 2) + '\n',
+        JSON.stringify({ ...provenance, ...result }, null, 2) + '\n',
         { flag: 'wx' },
       );
     } catch (error) {

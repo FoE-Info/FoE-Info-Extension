@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   mkdirSync,
@@ -11,7 +11,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { runGate, stages } from '../../scripts/verify.mjs';
+import { readProvenance, runGate, stages } from '../../scripts/verify.mjs';
+
+const fixtureEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+);
 
 test('verification records each successful stage in order', () => {
   const report = runGate(() => ({ status: 0 }));
@@ -50,13 +54,52 @@ test('CLI writes a JSON summary after a failing npm stage', (t) => {
   const file = join(root, 'gate summary.json');
   const result = spawnSync(process.execPath, [runner, '--summary', file], {
     cwd: root,
+    env: fixtureEnv,
     encoding: 'utf8',
   });
   assert.equal(result.status, 7, result.stderr);
   const report = JSON.parse(readFileSync(file, 'utf8'));
-  assert.ok(Object.hasOwn(report, 'revision'));
+  assert.equal(report.revision, null);
+  assert.equal(report.dirty, null);
   assert.equal(report.failedStage, stages[0]);
   assert.equal(report.exitCode, 7);
   assert.equal(report.stages.length, 1);
   assert.equal(report.stages[0].exitCode, 7);
+});
+
+test('provenance distinguishes clean, untracked, staged and unstaged changes', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'foe-verify.'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: root,
+      env: fixtureEnv,
+      encoding: 'utf8',
+    }).trim();
+  git('init', '-q');
+  writeFileSync(join(root, '.gitignore'), 'ignored.txt\n');
+  git('add', '.gitignore');
+  git(
+    '-c',
+    'user.name=Fixture',
+    '-c',
+    'user.email=test@example.invalid',
+    'commit',
+    '--no-gpg-sign',
+    '-qm',
+    'fixture',
+  );
+  const revision = git('rev-parse', 'HEAD');
+  writeFileSync(join(root, 'ignored.txt'), 'ignored');
+  assert.deepEqual(readProvenance(root, fixtureEnv), {
+    revision,
+    dirty: false,
+  });
+  writeFileSync(join(root, '.gitignore'), 'changed\nignored.txt\n');
+  assert.deepEqual(readProvenance(root, fixtureEnv), { revision, dirty: true });
+  writeFileSync(join(root, '.gitignore'), 'ignored.txt\n');
+  writeFileSync(join(root, 'new.txt'), 'new');
+  assert.deepEqual(readProvenance(root, fixtureEnv), { revision, dirty: true });
+  git('add', 'new.txt');
+  assert.deepEqual(readProvenance(root, fixtureEnv), { revision, dirty: true });
 });

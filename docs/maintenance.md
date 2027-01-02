@@ -24,6 +24,19 @@ Follow the [passive browser procedure](browser-debugging.md) for each check.
 Record the build, observations and limitations in a dated entry. For production
 and combat hypotheses, see [investigations worth continuing](historical-research.md#investigations-worth-continuing).
 
+## 2027-01-02 · Verification working-tree status
+
+- **Revision / build** — Based on `6c8639e` with local verification changes.
+- **Evidence source** — Temporary Git fixtures and a Linux verification run.
+- **Observation** — HEAD alone could identify both clean and modified builds.
+  The [optional summary](../CONTRIBUTING.md#verification) now records `dirty`
+  before the first stage. An unavailable Git status yields null.
+- **Verification** — All 13 stages passed and the local report showed `dirty: true`.
+  Fixtures covered clean, ignored, untracked, staged and unstaged files and
+  a directory outside Git.
+- **Limitations** — The flag does not identify edits or detect changes made
+  during verification. Continue describing local edits separately.
+
 ## 2027-01-02 · Required navigation, verification reports and Windows CI
 
 - **Revision / build** — Based on `4314b22` with local tooling and documentation changes.

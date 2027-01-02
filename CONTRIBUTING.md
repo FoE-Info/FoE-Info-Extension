@@ -26,7 +26,10 @@ disabled. CodeQL and dependency review remain separate workflows.
 
 For a JSON report, run `npm run verify -- --summary "$dir/verify.json"` with
 `dir` set to a dedicated OS temporary directory. Use a new filename each time.
-The report records HEAD (null when unavailable), attempted stages, durations in
+Before the first stage, the runner records HEAD (`revision`) and `dirty`. Each
+field is null if its Git query fails. `dirty` is true for staged, unstaged or
+nonignored untracked changes and false for a clean checkout. The report omits
+file names and contents. It also records attempted stages, durations in
 milliseconds, exit codes and the first failed stage. Record local edits separately.
 A write failure fails a successful gate and preserves an existing stage failure.
 Remove the temporary directory after review, including on failure.
