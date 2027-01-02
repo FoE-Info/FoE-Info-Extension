@@ -116,3 +116,9 @@ type(scope): imperative summary
 
 Open an issue at <https://github.com/FoE-Info/FoE-Info-Extension/issues>.
 For security issues, see [SECURITY.md](SECURITY.md).
+
+### Bootstrap styles
+
+Import Bootstrap through `src/css/_bootstrap.scss` so both entry points use
+the integer RGB channels Bootstrap 5 expects with Sass 2. Run `npm run build`
+to check both stylesheets.
