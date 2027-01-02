@@ -58,6 +58,25 @@ saving `9.3 MB`) while retaining all 24 eras:
   `GreatBuildingRegistry`, `GreatBuildingCalculator`, and `spatialUtils`,
   non-city class isolation, legacy disk compaction, lookup deduplication, alias
   reduction, and Bonus panel GB name deduplication.
+- **Post-fix live two-panel verification (`13fefa1`, Chromium 159 / Brave
+  Origin Flatpak, both `en16` and `en7` panels open after multi-city visits):**
+  - RAM `metadataStore.entities`: Panel 0 held `704` unique entities (`413`
+    `GenericCityEntity`, `12.04 KB`/Generic, `1.89×` alias ratio, `5,092.1 KB`,
+    `0` bloated, `0` non-city); Panel 1 held `761` unique entities (`509`
+    `GenericCityEntity`, `11.78 KB`/Generic vs `48.46 KB` before, `−75.7%`,
+    `1.97×` alias ratio, `6,172.3 KB`, `0` bloated, `0` non-city).
+  - Disk `chrome.storage.local`: `metadata:cityEntities:en16` auto-compacted to
+    `2,140.9 KB` (`286` entries, `7.49 KB`/entry vs `38.19 KB` before, `−80.4%`,
+    `0` bloated); `metadata:cityEntities:en7` auto-compacted to `1,954.7 KB`
+    (`271` entries, `7.21 KB`/entry vs `34.57 KB` before, `−79.1%`, `0`
+    bloated); `BuildingEntityLookup:en16` and `en7` dropped to `451.0 KB` each
+    (`2,935` keys, `0` prefixed duplicates, `−52.1%`). Total extension storage
+    dropped from `~14.2 MB` (`326` entities) to `5.15 MB` (`557` entities).
+  - Shared two-panel post-GC renderer heap measured `38.73 MB` total
+    (`~25.6 MB` / `~12.8 MB` per panel excluding `13.15 MB` of DEV-only
+    `window.foeRpcLog`; `2,452` DOM nodes, `287` listeners, `0` leaked
+    popovers/tooltips) vs `~103.4 MB` on the earlier two-panel `37b5620`
+    baseline.
 
 ## 2027-01-02 · Optimistic `BattlefieldService` losses and PvP/shop RPC scope
 
