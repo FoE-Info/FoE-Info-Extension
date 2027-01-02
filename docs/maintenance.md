@@ -1,5 +1,23 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Fix coverage-threshold path exclusion inside `test/` directories
+
+Investigated the Phase 1 failure where `npm run test:coverage` reported all 9
+monitored modules missing in a clone under `/tmp`:
+
+- **Root cause:** The failure was not `/tmp` vs `$HOME` — the Phase 1 clone was
+  named `/tmp/tmp.<id>/test` (and renamed to `.../repo` when moved under
+  `$HOME`). Without an explicit `--test-coverage-exclude`, Node's built-in
+  `--experimental-test-coverage` applies its default test-file detector against
+  full paths, silently excluding every `src/js/**` file whenever any parent
+  directory is named `test`.
+- **Fix (`scripts/quality/coverage-thresholds.mjs`):** Added explicit
+  `--test-coverage-exclude=tests/**` alongside
+  `--test-coverage-include=src/js/**` (evaluated relative to `cwd`), exported
+  `buildCoverageArgs` and `parseCoverageReport` with CRLF-safe line splitting
+  for Windows, and added a real temp-dir `<tmp>/test/` regression test in
+  `tests/scripts/coverage-thresholds.test.mjs`.
+
 ## 2027-01-02 · Deep fixture privacy sweep (`tests/fixtures/` + guard expansion)
 
 Audited every tracked JSON fixture under `tests/fixtures/` (`rpc/`, `forced/`,

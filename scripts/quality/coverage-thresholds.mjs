@@ -16,7 +16,7 @@
  * This command does not build.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -64,178 +64,198 @@ const TESTS = [
   'tests/calc/modular-calculators.test.mjs',
   'tests/protocol/devtools-bridge.test.mjs',
 ];
-for (const file of TESTS) {
-  if (!existsSync(join(ROOT, file))) {
-    console.error(`Missing coverage test: ${file}`);
-    process.exit(2);
-  }
-}
-console.log(`Measuring ${TESTS.length} focused test files…`);
-
-const result = spawnSync(
-  process.execPath,
-  [
+export function buildCoverageArgs(tests = TESTS) {
+  return [
     '--test',
     '--experimental-test-coverage',
     '--test-coverage-include=src/js/**',
-    ...TESTS,
-  ],
-  {
-    cwd: ROOT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env },
-    maxBuffer: 16 * 1024 * 1024,
-  },
-);
-
-if (result.error) {
-  console.error('ERROR: failed to run tests:', result.error.message);
-  process.exit(2);
+    // Explicit exclude overrides Node's default test-path filter, which
+    // otherwise drops every file when any parent directory is named "test".
+    '--test-coverage-exclude=tests/**',
+    ...tests,
+  ];
 }
 
-const output = Buffer.concat([
-  result.stdout || Buffer.alloc(0),
-  result.stderr || Buffer.alloc(0),
-]).toString();
-if (result.status !== 0) {
-  console.error('Coverage test slice failed:');
-  console.error(output.slice(-6000));
-  process.exit(1);
-}
-if (!output.includes('end of coverage report')) {
-  console.error('Node did not produce a coverage report.');
-  process.exit(2);
-}
+export function parseCoverageReport(output) {
+  const lines = String(output || '').split(/\r?\n/);
+  const coverageData = new Map();
+  const pathStack = [];
 
-// Node prints an indented hierarchy:
-// ℹ src | ... ; ℹ  js | ... ; ℹ   utils | ... ; ℹ    escape.js | 100.00 ...
-// Each leading space after the marker denotes one level.
+  for (const line of lines) {
+    // Coverage lines start with ℹ (U+2139, "Information Source")
+    if (!line.startsWith('ℹ ')) continue;
+    if (line.startsWith('ℹ all files')) continue;
+    if (line.startsWith('ℹ file ')) continue;
 
-const lines = output.split('\n');
-const coverageData = new Map();
-const pathStack = [];
+    // Drop the Unicode marker and the following space (two JS characters).
+    const content = line.slice(2);
 
-for (const line of lines) {
-  // Coverage lines start with ℹ (U+2139, "Information Source")
-  if (!line.startsWith('ℹ ')) continue;
-  if (line.startsWith('ℹ all files')) continue;
-  if (line.startsWith('ℹ file ')) continue;
+    // Count leading spaces to determine depth
+    const trimmed = content.replace(/^ +/, '');
+    const depth = content.length - trimmed.length;
 
-  // Drop the Unicode marker and the following space (two JS characters).
-  const content = line.slice(2);
+    // Parse pipe-delimited fields
+    if (trimmed.includes('|')) {
+      const parts = trimmed.split('|').map((p) => p.trim());
+      const name = parts[0];
 
-  // Count leading spaces to determine depth
-  const trimmed = content.replace(/^ +/, '');
-  const depth = content.length - trimmed.length;
+      if (!name || parts.length < 4) continue;
 
-  // Parse pipe-delimited fields
-  if (trimmed.includes('|')) {
-    const parts = trimmed.split('|').map((p) => p.trim());
-    const name = parts[0];
+      // Empty coverage columns = directory node
+      if (!parts[1]) {
+        pathStack.length = depth;
+        pathStack[depth] = name;
+      } else {
+        // File: reconstruct full path from stack
+        pathStack.length = depth;
+        const fullPath = [...pathStack.slice(0, depth), name].join('/');
+        const linesPct = parseFloat(parts[1]);
+        const branchesPct = parseFloat(parts[2]) || 0;
+        const functionsPct = parseFloat(parts[3]) || 0;
 
-    if (!name || parts.length < 4) continue;
-
-    // Empty coverage columns = directory node
-    if (!parts[1]) {
-      pathStack.length = depth;
-      pathStack[depth] = name;
-    } else {
-      // File: reconstruct full path from stack
-      pathStack.length = depth;
-      const fullPath = [...pathStack.slice(0, depth), name].join('/');
-      const linesPct = parseFloat(parts[1]);
-      const branchesPct = parseFloat(parts[2]) || 0;
-      const functionsPct = parseFloat(parts[3]) || 0;
-
-      coverageData.set(fullPath, {
-        lines: linesPct,
-        branches: branchesPct,
-        functions: functionsPct,
-      });
+        coverageData.set(fullPath, {
+          lines: linesPct,
+          branches: branchesPct,
+          functions: functionsPct,
+        });
+      }
     }
   }
+  return coverageData;
 }
 
-// ── Check thresholds ───────────────────────────────────────────────
+function main() {
+  for (const file of TESTS) {
+    if (!existsSync(join(ROOT, file))) {
+      console.error(`Missing coverage test: ${file}`);
+      process.exit(2);
+    }
+  }
+  console.log(`Measuring ${TESTS.length} focused test files…`);
 
-const failures = [];
-const results = [];
+  const childEnv = { ...process.env };
+  delete childEnv.NODE_TEST_CONTEXT;
 
-for (const [module, thresholds] of Object.entries(MODULES)) {
-  const data = coverageData.get(`src/js/${module}`);
+  const result = spawnSync(process.execPath, buildCoverageArgs(TESTS), {
+    cwd: ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: childEnv,
+    maxBuffer: 16 * 1024 * 1024,
+  });
 
-  if (!data) {
-    failures.push(`${module}: no coverage data (not exercised by any test)`);
-    results.push({ module, status: 'missing', data: null, thresholds });
-    continue;
+  if (result.error) {
+    console.error('ERROR: failed to run tests:', result.error.message);
+    process.exit(2);
   }
 
-  const moduleFailures = [];
-
-  if (thresholds.lines != null && data.lines < thresholds.lines) {
-    moduleFailures.push(
-      `lines ${data.lines.toFixed(1)}% < ${thresholds.lines}%`,
-    );
+  const output = Buffer.concat([
+    result.stdout || Buffer.alloc(0),
+    result.stderr || Buffer.alloc(0),
+  ]).toString();
+  if (result.status !== 0) {
+    console.error('Coverage test slice failed:');
+    console.error(output.slice(-6000));
+    process.exit(1);
   }
-  if (thresholds.branches != null && data.branches < thresholds.branches) {
-    moduleFailures.push(
-      `branches ${data.branches.toFixed(1)}% < ${thresholds.branches}%`,
-    );
-  }
-  if (thresholds.functions != null && data.functions < thresholds.functions) {
-    moduleFailures.push(
-      `functions ${data.functions.toFixed(1)}% < ${thresholds.functions}%`,
-    );
+  if (!output.includes('end of coverage report')) {
+    console.error('Node did not produce a coverage report.');
+    process.exit(2);
   }
 
-  const status = moduleFailures.length === 0 ? 'ok' : 'fail';
-  if (moduleFailures.length > 0) {
-    failures.push(`${module}: ${moduleFailures.join(', ')}`);
+  // Node prints an indented hierarchy:
+  // ℹ src | ... ; ℹ  js | ... ; ℹ   utils | ... ; ℹ    escape.js | 100.00 ...
+  // Each leading space after the marker denotes one level.
+  const coverageData = parseCoverageReport(output);
+
+  // ── Check thresholds ───────────────────────────────────────────────
+
+  const failures = [];
+  const results = [];
+
+  for (const [module, thresholds] of Object.entries(MODULES)) {
+    const data = coverageData.get(`src/js/${module}`);
+
+    if (!data) {
+      failures.push(`${module}: no coverage data (not exercised by any test)`);
+      results.push({ module, status: 'missing', data: null, thresholds });
+      continue;
+    }
+
+    const moduleFailures = [];
+
+    if (thresholds.lines != null && data.lines < thresholds.lines) {
+      moduleFailures.push(
+        `lines ${data.lines.toFixed(1)}% < ${thresholds.lines}%`,
+      );
+    }
+    if (thresholds.branches != null && data.branches < thresholds.branches) {
+      moduleFailures.push(
+        `branches ${data.branches.toFixed(1)}% < ${thresholds.branches}%`,
+      );
+    }
+    if (thresholds.functions != null && data.functions < thresholds.functions) {
+      moduleFailures.push(
+        `functions ${data.functions.toFixed(1)}% < ${thresholds.functions}%`,
+      );
+    }
+
+    const status = moduleFailures.length === 0 ? 'ok' : 'fail';
+    if (moduleFailures.length > 0) {
+      failures.push(`${module}: ${moduleFailures.join(', ')}`);
+    }
+    results.push({ module, status, data, thresholds });
   }
-  results.push({ module, status, data, thresholds });
-}
 
-// ── Report ─────────────────────────────────────────────────────────
+  // ── Report ─────────────────────────────────────────────────────────
 
-console.log('=== Coverage Threshold Report ===\n');
-console.log(
-  'Module'.padEnd(42) +
-    'Lines'.padStart(8) +
-    'Brch'.padStart(8) +
-    'Func'.padStart(8) +
-    '  Status',
-);
-console.log('─'.repeat(76));
-
-for (const r of results) {
-  const d = r.data;
-  const lines = d ? `${d.lines.toFixed(1)}%` : '—';
-  const brch = d ? `${d.branches.toFixed(1)}%` : '—';
-  const func = d ? `${d.functions.toFixed(1)}%` : '—';
-  const icon =
-    r.status === 'ok' ? '✓'
-    : r.status === 'missing' ? '⚠'
-    : '✗';
+  console.log('=== Coverage Threshold Report ===\n');
   console.log(
-    `${r.module.padEnd(42)}` +
-      `${lines.padStart(8)}` +
-      `${brch.padStart(8)}` +
-      `${func.padStart(8)}` +
-      `  ${icon} ${r.status}`,
+    'Module'.padEnd(42) +
+      'Lines'.padStart(8) +
+      'Brch'.padStart(8) +
+      'Func'.padStart(8) +
+      '  Status',
   );
+  console.log('─'.repeat(76));
+
+  for (const r of results) {
+    const d = r.data;
+    const lines = d ? `${d.lines.toFixed(1)}%` : '—';
+    const brch = d ? `${d.branches.toFixed(1)}%` : '—';
+    const func = d ? `${d.functions.toFixed(1)}%` : '—';
+    const icon =
+      r.status === 'ok' ? '✓'
+      : r.status === 'missing' ? '⚠'
+      : '✗';
+    console.log(
+      `${r.module.padEnd(42)}` +
+        `${lines.padStart(8)}` +
+        `${brch.padStart(8)}` +
+        `${func.padStart(8)}` +
+        `  ${icon} ${r.status}`,
+    );
+  }
+
+  // ── Exit ───────────────────────────────────────────────────────────
+
+  if (failures.length > 0) {
+    console.error('\n✗ Coverage threshold violations:\n');
+    for (const f of failures) {
+      console.error(`  • ${f}`);
+    }
+    console.error(
+      '\nAdd tests for the failing modules or review any intentional threshold change.',
+    );
+    process.exit(1);
+  } else {
+    console.log('\n✓ All representative modules within coverage thresholds.');
+  }
 }
 
-// ── Exit ───────────────────────────────────────────────────────────
-
-if (failures.length > 0) {
-  console.error('\n✗ Coverage threshold violations:\n');
-  for (const f of failures) {
-    console.error(`  • ${f}`);
-  }
-  console.error(
-    '\nAdd tests for the failing modules or review any intentional threshold change.',
-  );
-  process.exit(1);
-} else {
-  console.log('\n✓ All representative modules within coverage thresholds.');
+const isCli =
+  process.argv[1] &&
+  realpathSync(resolve(process.argv[1])) ===
+    realpathSync(fileURLToPath(import.meta.url));
+if (isCli) {
+  main();
 }
