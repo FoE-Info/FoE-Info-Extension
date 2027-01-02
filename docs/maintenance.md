@@ -20,7 +20,9 @@ labels resource capabilities directly on `abilities` (with no `.type` field):
   `guild_expedition_point`, all `era: "NoAge"`) do not. Gated `Other` rows on
   `abilities.guildTreasuryAvailable` (with regex fallback for GE trophies and
   expedition points when `abilities` is absent), removing GE trophies and
-  expedition points from Treasury Stock.
+  expedition points from Treasury Stock. Added an `AA` (`AllAge`) era section
+  header above `Medals` so Medals no longer render (or copy via `TreasuryCopy`)
+  under `IA`.
 - **`NoAge` era recognition (`src/js/calc/eraMapping.js`,
   `src/js/calc/utils/eraUtils.js`):** Registered `NoAge` (alongside `AllAge`
   and `StoneAge`) as a valid non-progression era in `eraMapping.js` (suppressing

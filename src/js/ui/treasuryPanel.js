@@ -185,6 +185,14 @@ function buildTreasuryTableHtml({ resources, rssDefs = [], helper = {} }) {
 
   const medals = getResourceAmount(resources, 'medals');
   if (medals > 0) {
+    const medalsEra = rssDefById.get('medals')?.era || 'AllAge';
+    const medalsEraLabel =
+      medalsEra === 'AllAge' ? 'AA' : (
+        (typeof helper.fGVGagesname === 'function' ?
+          helper.fGVGagesname(medalsEra)
+        : '') || medalsEra
+      );
+    tableRows += `<tr><td colspan="2" class="goods-era-header">${canonicalEscapeHTML(medalsEraLabel)}</td></tr>`;
     tableRows += `<tr><td class="text-start"><span data-i18n="medals">Medals</span></td><td class="text-end">${medals.toLocaleString()}</td></tr>`;
   }
 

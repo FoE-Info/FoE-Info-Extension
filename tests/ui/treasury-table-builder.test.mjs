@@ -120,7 +120,12 @@ test('treasuryTableBuilder: excludes GE trophies and expedition points using met
 
   const html = buildTreasuryTableHtml({ resources, rssDefs, helper });
   assert.ok(html.includes('Iron'));
-  assert.ok(html.includes('Medals'));
+  assert.ok(
+    html.includes(
+      '<tr><td colspan="2" class="goods-era-header">AA</td></tr><tr><td class="text-start"><span data-i18n="medals">Medals</span></td>',
+    ),
+    'Medals must render under its own AA (AllAge) section header, not under the last era',
+  );
   assert.equal(html.includes('Trophy'), false);
   assert.equal(html.includes('Expedition Point'), false);
   assert.equal(html.includes('>Other<'), false);
