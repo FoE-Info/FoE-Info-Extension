@@ -362,7 +362,34 @@ test('Domain Services Protocol & Registration Suite', async (t) => {
       });
       assert.equal(unfinished.applied, false);
 
-      // Quantum Incursions (guild_raids) battle is ignored
+      // Quantum Incursions (guild_raids) getArmyInfo must NOT clobber main-city army state
+      const qiArmyByContext = armyUnitManagementService(
+        {
+          requestData: [
+            { __class__: 'ArmyContext', battleType: 'guild_raids' },
+          ],
+          responseData: {
+            counts: [
+              { unitTypeId: 'guild_raids_spearman', unattached: 8 },
+              { unitTypeId: 'guild_raids_catapult', unattached: 8 },
+            ],
+          },
+        },
+        { MilitaryDefs: defs },
+      );
+      assert.equal(qiArmyByContext.ignored, true);
+
+      const qiArmyByUnits = armyUnitManagementService(
+        {
+          responseData: {
+            counts: [{ unitTypeId: 'guild_raids_cataphract', unattached: 8 }],
+          },
+        },
+        { MilitaryDefs: defs },
+      );
+      assert.equal(qiArmyByUnits.ignored, true);
+
+      // Quantum Incursions (guild_raids) battle is ignored (both by battleType and guild_raids_ unit prefix)
       const qiBattle = applyBattlefieldLosses({
         responseData: {
           battleId: 3,
@@ -370,13 +397,26 @@ test('Domain Services Protocol & Registration Suite', async (t) => {
           state: {
             winnerBit: 1,
             unitsOrder: [
-              { unitId: 30, unitTypeId: 'quantum_ballista', teamFlag: 1 },
+              { unitId: 30, unitTypeId: 'guild_raids_catapult', teamFlag: 1 },
               { unitId: 31, unitTypeId: 'hover_tank', teamFlag: 1 },
             ],
           },
         },
       });
       assert.equal(qiBattle.applied, false);
+
+      const qiPrefixBattle = applyBattlefieldLosses({
+        responseData: {
+          battleId: 301,
+          state: {
+            winnerBit: 1,
+            unitsOrder: [
+              { unitId: 32, unitTypeId: 'guild_raids_spearman', teamFlag: 1 },
+            ],
+          },
+        },
+      });
+      assert.equal(qiPrefixBattle.applied, false);
 
       // Finished PvP battle: 1 dead hover_tank, 1 dead rail_gun (depleted -> 0), 1 dead rogue
       // Duplicate unitId in retiredUnits and dead enemy (teamFlag 2) must not be counted

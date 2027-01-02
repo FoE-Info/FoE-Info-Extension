@@ -1,5 +1,54 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Live QI sweep: fix QI change diffs, ranking view leak, and QI army isolation
+
+Passive live CDP inspection of an active Quantum Incursions session on `en7`
+(`GuildRaidsService`, `GuildRaidsMapService`, `GuildRaidsOutpostService`,
+`RankingService.searchRanking`, and 7 live QI battles; wire shapes recorded in
+[game-data.md](game-data.md#live-quantum-incursions-qi-rpc-shapes--2027-01-02))
+reproduced the reported **Show QI Changes** failure and exposed three
+additional bugs:
+
+- **QI diffs always `0` and `Last Saved` overwritten with `Date.now()`
+  (`src/js/msg/GuildRaidsService.js`):** `handleMemberActivityOverview` called
+  async `storage.get(key)` synchronously (`savedList = storage.get(key) || []`),
+  receiving a `Promise` instead of the persisted snapshot array so
+  `Array.isArray(savedList)` was always `false` and every member's
+  `progressDiff` and `actionPointsDiff` evaluated to `0` (even immediately
+  after live QI fights raising guild totals by `+40` progress and `+24,700`
+  AP). It also wrote `Date.now()` as `this.lastSaved` instead of displaying the
+  previous `_qiTime` timestamp. Fixed to read both `<GameOrigin>_qiPerformance`
+  and `<GameOrigin>_qiTime` asynchronously from `browser.storage.local` when
+  available (falling back to synchronous `storage.getSync` in non-browser unit
+  tests), index saved rows by both `playerId` and `name`, display the previous
+  snapshot timestamp as `Last Saved` (matching GBG `BGtime` semantics), and
+  persist the fresh snapshot + timestamp for the next comparison.
+- **QI "show changes only" collapse height (`src/js/ui/quantumPanel.js`):**
+  Added `.gbg-changes-full` to `#qiContributionsCollapse` when `showQIChanges`
+  is checked (matching `gbgPanel.js`) so `panelResizeRegistry`'s
+  `foe-resizable-body` wrapper collapses cleanly to content height without a
+  stray scrollbar, and switched `getWorldLabel()` to read `stateVars.GameOrigin`
+  dynamically instead of a load-time primitive copy.
+- **Non-QI `RankingService.searchRanking` view leak
+  (`src/js/msg/GuildRaidsService.js`):** Removed the outer `withQiContext`
+  wrapper from `RankingService.searchRanking` and moved `setCurrentView('QI')`
+  inside `handleSearchRanking` after the `isQiRanking` check so non-QI global
+  ranking queries leave the active city view intact.
+- **QI `getArmyInfo` / `guild_raids_*` isolation
+  (`src/js/msg/ArmyUnitManagementService.js`):** Live QI battles send
+  `ArmyUnitManagementService.getArmyInfo` with
+  `ArmyContext { battleType: "guild_raids" }` and `guild_raids_*` units
+  (not `quantum_*`). Without a guard, QI fights overwrote `currentArmyCounts`
+  with QI units, breaking an active main-city army baseline.
+  `armyUnitManagementService` now ignores non-main-city `ArmyContext` and
+  all-raid-unit `counts` payloads, and `applyBattlefieldLosses` now excludes
+  both `guild_raids_*` and `quantum_*` unit IDs.
+- **Regression tests:** Added coverage in
+  `tests/msg/guild-raids-service.test.mjs`,
+  `tests/msg/guild-raids-service-registration.test.mjs`,
+  `tests/ui/render-quantum-panels.test.mjs`, and
+  `tests/protocol/domain-services.test.mjs`.
+
 ## 2027-01-02 · Fix coverage-threshold path exclusion inside `test/` directories
 
 Investigated the Phase 1 failure where `npm run test:coverage` reported all 9

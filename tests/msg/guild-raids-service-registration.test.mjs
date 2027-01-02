@@ -74,10 +74,20 @@ test('GuildRaidsService Registration & Context Switching', async (t) => {
       assert.equal(getCurrentView(), 'QI');
       assert.equal(stateRes.success, true);
 
-      // Test RankingService.searchRanking switches to QI and handles payload
-      setCurrentView('GE');
       const rankingHandler = handlers.get('RankingService.searchRanking');
       assert.ok(rankingHandler);
+
+      // Test non-QI RankingService.searchRanking does NOT switch view to QI
+      setCurrentView('OWN_CITY');
+      const nonQiRankingRes = rankingHandler({
+        requestData: [{ value: 'great_buildings' }],
+        responseData: { rankings: [] },
+      });
+      assert.equal(nonQiRankingRes.ignored, true);
+      assert.equal(getCurrentView(), 'OWN_CITY');
+
+      // Test RankingService.searchRanking switches to QI and handles payload
+      setCurrentView('GE');
       const rankingRes = rankingHandler({
         requestData: [{ value: 'guild_raids' }],
         responseData: {

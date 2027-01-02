@@ -119,10 +119,15 @@ describe('renderQuantumPanels UI Suite', () => {
       const html = contributionsContainer.innerHTML;
       assert.match(html, /Arthur/);
       assert.doesNotMatch(html, /Lancelot/);
+      assert.match(html, /id="qiContributionsCollapse"[^>]*gbg-changes-full/);
 
       // Revert checkbox
       checkbox.checked = false;
       checkbox.dispatchEvent({ type: 'change' });
+      assert.doesNotMatch(
+        contributionsContainer.innerHTML,
+        /id="qiContributionsCollapse"[^>]*gbg-changes-full/,
+      );
     });
 
     it('shows empty state message when changes-only is active and no members have diffs', () => {

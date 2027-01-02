@@ -17,7 +17,7 @@ let copyUtils = null;
 let dateUtils = null;
 let i18n = null;
 let showOptions = { showQIChanges: false };
-let GameOrigin = 'default';
+let stateVars = {};
 
 try {
   collapse = require('../fn/collapse.mjs');
@@ -38,7 +38,7 @@ try {
   showOptions = require('../vars/showOptions.mjs').showOptions || showOptions;
 } catch {}
 try {
-  GameOrigin = require('../vars/state.mjs').GameOrigin || GameOrigin;
+  stateVars = require('../vars/state.mjs') || stateVars;
 } catch {}
 
 let logger = null;
@@ -63,6 +63,7 @@ const QI_LEADERBOARD_BOUNDED_HEIGHT = 260;
 
 function applyContributionsSizing(collapseEl, isChangesOnly) {
   if (!collapseEl || !collapseEl.style) return;
+  collapseEl.classList?.toggle?.('gbg-changes-full', Boolean(isChangesOnly));
   if (isChangesOnly) {
     collapseEl.style.height = 'auto';
     collapseEl.style.maxHeight = 'none';
@@ -87,7 +88,7 @@ function getWorldLabel() {
       typeof worldStorage?.getCurrentWorld === 'function' ?
         worldStorage.getCurrentWorld()
       : null;
-    const origin = currentW || GameOrigin;
+    const origin = currentW || stateVars?.GameOrigin || 'default';
     const match =
       origin ?
         origin.match(/^https?:\/\/([a-z0-9]+)\.forgeofempires\.com/i)
@@ -149,7 +150,7 @@ function renderQuantumContributionsCard(members, lastSavedTimestamp) {
       <strong><span data-i18n="qi_contributions">QI Contributions</span>: [${escapeHTML(worldLabel)}]</strong>
     </p>
     ${copyBtn}
-    <div id="qiContributionsCollapse" class="alert-info overflow resize collapse ${isCollapsed ? '' : 'show'}">
+    <div id="qiContributionsCollapse" class="alert-info ${isChangesOnly ? 'gbg-changes-full ' : ''}overflow resize collapse ${isCollapsed ? '' : 'show'}">
       <div class="mt-2 mb-1 px-1 d-flex flex-row justify-content-between align-items-center">
         <div class="form-check form-check-inline mb-0">
           <input class="form-check-input" type="checkbox" id="showQIchanges" ${isChangesOnly ? 'checked' : ''}>

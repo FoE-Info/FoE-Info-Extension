@@ -58,7 +58,8 @@ test('GuildRaidsService Suite', async (t) => {
       assert.equal(top.progressDiff, 0);
       assert.equal(top.actionPointsDiff, 0);
 
-      // Verify stored in adapter
+      // Verify stored in adapter; first save has no previous timestamp
+      assert.equal(service.getLastSaved(), null);
       assert.ok(mockStorage.has('qiPerformance'));
       assert.ok(mockStorage.has('qiTime'));
     },
@@ -69,6 +70,8 @@ test('GuildRaidsService Suite', async (t) => {
     () => {
       const service = new GuildRaidsService();
       const mockStorage = new Map();
+      const prevTimestamp = 1798853799585;
+      mockStorage.set('qiTime', prevTimestamp);
       mockStorage.set('qiPerformance', [
         {
           playerId: 1000269,
@@ -78,7 +81,7 @@ test('GuildRaidsService Suite', async (t) => {
         },
         {
           playerId: 1000122,
-          name: 'SyntheticPlayer0122',
+          name: 'OldNameBeforeRename',
           progressContribution: 11840,
           actionPoints: 4149900,
         },
@@ -92,6 +95,11 @@ test('GuildRaidsService Suite', async (t) => {
       const msg = memberContributionsFixture.captures[0];
       const result = service.handleMemberActivityOverview(msg, storageAdapter);
 
+      // Displays the previous save timestamp while writing a fresh one to storage
+      assert.equal(service.getLastSaved(), prevTimestamp);
+      assert.equal(quantumState.getLastSaved(), prevTimestamp);
+      assert.ok(mockStorage.get('qiTime') > prevTimestamp);
+
       const topMember = result.members.find(
         (m) => m.name === 'SyntheticPlayer0269',
       );
@@ -99,8 +107,9 @@ test('GuildRaidsService Suite', async (t) => {
       assert.equal(topMember.progressDiff, 120); // 13120 - 13000
       assert.equal(topMember.actionPointsDiff, 2900); // 4602900 - 4600000
 
+      // Matches by playerId even after a player rename
       const unchangedMember = result.members.find(
-        (m) => m.name === 'SyntheticPlayer0122',
+        (m) => m.playerId === 1000122,
       );
       assert.ok(unchangedMember);
       assert.equal(unchangedMember.progressDiff, 0);
@@ -110,7 +119,68 @@ test('GuildRaidsService Suite', async (t) => {
       const changed = service.filterChangesOnly(result.members);
       assert.ok(changed.length >= 1);
       assert.ok(changed.some((m) => m.name === 'SyntheticPlayer0269'));
-      assert.ok(!changed.some((m) => m.name === 'SyntheticPlayer0122'));
+      assert.ok(!changed.some((m) => m.playerId === 1000122));
+    },
+  );
+
+  await t.test(
+    'reads saved QI snapshot asynchronously from browser.storage.local when no adapter is passed',
+    async () => {
+      const storageMod = await import('../../src/js/utils/storage.js');
+      const stateMod = await import('../../src/js/vars/state.mjs');
+      const storage = storageMod.default || storageMod;
+      const origin = stateMod.GameOrigin || 'default';
+      const perfKey = `${origin}_qiPerformance`;
+      const timeKey = `${origin}_qiTime`;
+      const prevTimestamp = 1798853799585;
+
+      const backing = {
+        [perfKey]: [
+          {
+            playerId: 1000269,
+            name: 'SyntheticPlayer0269',
+            progressContribution: 13080,
+            actionPoints: 4578200,
+          },
+        ],
+        [timeKey]: prevTimestamp,
+      };
+      const origBrowser = globalThis.browser;
+      globalThis.browser = {
+        storage: {
+          local: {
+            async get(keys) {
+              if (typeof keys === 'string') return { [keys]: backing[keys] };
+              const out = {};
+              for (const k of keys) out[k] = backing[k];
+              return out;
+            },
+            async set(obj) {
+              Object.assign(backing, obj);
+            },
+          },
+        },
+      };
+
+      try {
+        storage._clearMemoryCacheForTesting();
+        const service = new GuildRaidsService();
+        const msg = memberContributionsFixture.captures[0];
+        const result = await service.handleMemberActivityOverview(msg);
+
+        assert.equal(result.success, true);
+        assert.equal(service.getLastSaved(), prevTimestamp);
+        assert.equal(quantumState.getLastSaved(), prevTimestamp);
+        const top = result.members.find(
+          (m) => m.name === 'SyntheticPlayer0269',
+        );
+        assert.equal(top.progressDiff, 40);
+        assert.equal(top.actionPointsDiff, 24700);
+        assert.ok(backing[timeKey] > prevTimestamp);
+      } finally {
+        globalThis.browser = origBrowser;
+        storage._clearMemoryCacheForTesting();
+      }
     },
   );
 

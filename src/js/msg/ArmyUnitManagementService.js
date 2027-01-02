@@ -276,6 +276,28 @@ function buildAndPublishSnapshot(countsEntries, deps = {}, isInitial = false) {
   };
 }
 
+function isRaidUnitId(unitTypeId) {
+  return (
+    typeof unitTypeId === 'string' &&
+    (unitTypeId.startsWith('guild_raids_') || unitTypeId.startsWith('quantum_'))
+  );
+}
+
+function isNonMainCityArmyRequest(msg, army) {
+  const reqBattleType = msg?.requestData?.[0]?.battleType;
+  if (reqBattleType && !isMainCityBattleType(reqBattleType)) {
+    return true;
+  }
+  if (
+    Array.isArray(army) &&
+    army.length > 0 &&
+    army.every((item) => item && isRaidUnitId(item.unitTypeId || item.id))
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function armyUnitManagementService(msg, deps = {}) {
   let army = null;
   if (Array.isArray(msg?.responseData?.counts)) {
@@ -291,6 +313,22 @@ function armyUnitManagementService(msg, deps = {}) {
   if (!army || !army.length) {
     return {
       success: false,
+      rogues: 0,
+      allUnits: 0,
+      totalUnits: 0,
+      diff: 0,
+      unitsDiff: 0,
+      unitsPerEra: [],
+      unitChanges: [],
+      armyUnits: ArmyUnits,
+    };
+  }
+
+  if (isNonMainCityArmyRequest(msg, army)) {
+    return {
+      success: false,
+      ignored: true,
+      reason: 'non_main_city_army',
       rogues: 0,
       allUnits: 0,
       totalUnits: 0,
@@ -380,11 +418,7 @@ function applyBattlefieldLosses(msg, deps = {}) {
       seenUnitIds.add(unit.unitId);
     }
     const unitTypeId = unit.unitTypeId;
-    if (
-      !unitTypeId ||
-      typeof unitTypeId !== 'string' ||
-      unitTypeId.startsWith('quantum_')
-    ) {
+    if (!unitTypeId || isRaidUnitId(unitTypeId)) {
       continue;
     }
     lossesByType.set(unitTypeId, (lossesByType.get(unitTypeId) || 0) + 1);
