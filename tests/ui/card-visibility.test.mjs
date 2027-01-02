@@ -415,3 +415,36 @@ test('GB payout Rewards remain visible while viewing another player city', async
   applyCardVisibility({ showGBRewards: false }, null, 'OTHER_PLAYER');
   assert.equal(document.getElementById('rewards').style.display, 'none');
 });
+
+test('Lists container (#friends) remains visible if any of Friends, Guild, or Hood is enabled', async () => {
+  createMockDOM();
+  const { applyCardVisibility } =
+    await import('../../src/js/ui/cardVisibility.js');
+  const friendsEl = document.getElementById('friends');
+
+  // Unconstrained view
+  applyCardVisibility({ showFriends: false, showGuild: true, showHood: false });
+  assert.equal(friendsEl.style.display, '');
+  applyCardVisibility({ showFriends: false, showGuild: false, showHood: true });
+  assert.equal(friendsEl.style.display, '');
+  applyCardVisibility({
+    showFriends: false,
+    showGuild: false,
+    showHood: false,
+  });
+  assert.equal(friendsEl.style.display, 'none');
+
+  // OWN_CITY context view
+  applyCardVisibility(
+    { showFriends: false, showGuild: true, showHood: false },
+    null,
+    'OWN_CITY',
+  );
+  assert.equal(friendsEl.style.display, '');
+  applyCardVisibility(
+    { showFriends: false, showGuild: false, showHood: false },
+    null,
+    'OWN_CITY',
+  );
+  assert.equal(friendsEl.style.display, 'none');
+});

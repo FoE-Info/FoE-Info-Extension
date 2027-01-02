@@ -41,4 +41,48 @@ test('socialRenderBinding Suite', async (t) => {
     assert.equal(typeof off, 'function');
     assert.doesNotThrow(() => off());
   });
+
+  await t.test(
+    're-renders populated lists on foe_options_updated and unregisters on unbind',
+    () => {
+      const listeners = new Map();
+      const prevWindow = globalThis.window;
+      globalThis.window = {
+        addEventListener: (evt, fn) => listeners.set(evt, fn),
+        removeEventListener: (evt, fn) => {
+          if (listeners.get(evt) === fn) listeners.delete(evt);
+        },
+      };
+
+      try {
+        const state = new SocialState();
+        const calls = [];
+        const unbind = bindSocialLists(state, {
+          renderer: (params) => calls.push(params),
+          showOptions: () => ({ showFriends: false, showGuild: true }),
+        });
+
+        // Empty lists should not render on options update alone
+        listeners.get('foe_options_updated')?.();
+        assert.equal(calls.length, 0);
+
+        state.setLists({
+          guildMembers: [{ name: 'GuildMember1', is_guild_member: true }],
+        });
+        assert.equal(calls.length, 1);
+
+        listeners.get('foe_options_updated')?.();
+        assert.equal(calls.length, 2);
+        assert.deepEqual(calls[1].showOptions, {
+          showFriends: false,
+          showGuild: true,
+        });
+
+        unbind();
+        assert.equal(listeners.has('foe_options_updated'), false);
+      } finally {
+        globalThis.window = prevWindow;
+      }
+    },
+  );
 });

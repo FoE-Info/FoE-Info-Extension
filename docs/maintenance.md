@@ -1,5 +1,36 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Restore Lists panel (Friends / Guild / Hood)
+
+Passive live CDP inspection of `panel.html` on `en7` confirmed `#friends` was
+mounted and visible (`hasFriendsEl: true`, `display: block`) with `0` bytes of
+`innerHTML`, while `#friendsDiv` did not exist (`hasFriendsDivEl: false`).
+Root causes and fixes:
+
+- **Wrong container lookup (`src/js/ui/socialPanel.js`):** Commit `973ecc7`
+  extracted `renderSocialListsPanel` and changed `getElementById('friends')`
+  (matching `createPanel('friends')` in `panelContainerFactory.js`) to
+  `getElementById('friendsDiv')`, causing every render without an explicit
+  container override to bail out. Restored `#friends` lookup (with `#friendsDiv`
+  as fallback), added `translateContainer(currentContainer)`, bound click
+  handlers on the section `<p>` headers alongside the collapse icons, used
+  `setCollapse(...)` for `autoExpandGuild` instead of mutating read-only ESM
+  exports, disconnected prior `ResizeObserver` instances on re-render, and
+  subscribed `bindSocialLists` to `foe_options_updated`.
+- **GB overview array clobbering `guildMembers`
+  (`src/js/msg/OtherPlayerService.js`):** `otherPlayerServiceUpdateActions`
+  accepted any top-level array as `guildList`, so
+  `GreatBuildingsService.getOtherPlayerOverview` (`GreatBuildingContributionRow[]`)
+  overwrote `guildMembers`. Added `classifySocialArray` to classify member
+  arrays by entry class/flags and forwarded the `options` parameter into
+  `socialState.setLists`.
+- **Shared Lists visibility (`src/js/ui/cardVisibility.js`):** Gated `#friends`
+  on `showFriends || showGuild || showHood` in both context-constrained and
+  unconstrained modes so unchecking Friends alone no longer hides Guild or Hood.
+- **Regression tests:** Updated `tests/ui/render-social-lists-panel.test.mjs`,
+  `tests/ui/social-render-binding.test.mjs`, `tests/msg/other-player-service.test.mjs`,
+  and `tests/ui/card-visibility.test.mjs`.
+
 ## 2027-01-02 · Downgrade normal pre-`onShown` DevTools READY race to debug
 
 In Chromium DevTools, `panel.html` (`installPanelBridge`) sends a proactive

@@ -69,7 +69,7 @@ function getFriendsHTML(
       // Self non-guild-member, skip
     } else if (entry.is_friend === false && entry.accepted === false) {
       // Pending friend request
-    } else if (Object.hasOwn(entry, 'canSabotage')) {
+    } else if (entry.canSabotage === true) {
       html += `<tr><td>${escapeHTML(entry.name)}</td><td>Plunder</td></tr>`;
     } else if (Object.hasOwn(entry, 'is_neighbor')) {
       if (Array.isArray(CityProtections) && CityProtections.length) {
@@ -85,7 +85,10 @@ function getFriendsHTML(
       } else {
         html += `<tr><td>${escapeHTML(entry.name)}</td></tr>`;
       }
-    } else if (!Object.hasOwn(entry, 'is_active')) {
+    } else if (
+      !Object.hasOwn(entry, 'is_active') ||
+      entry.is_active === false
+    ) {
       html += `<tr><td>${escapeHTML(entry.name)}</td><td>INACTIVE</td></tr>`;
     } else if (
       Object.hasOwn(entry, 'is_friend') ||
@@ -101,6 +104,30 @@ function getFriendsHTML(
 // ============================================================================
 // 2. SOCIAL LISTS PANEL DOM RENDERING
 // ============================================================================
+
+let activeSocialResizeObserver = null;
+
+function setCollapseFlag(depCollapse, key, value) {
+  if (!depCollapse) return;
+  if (typeof depCollapse.setCollapse === 'function') {
+    depCollapse.setCollapse(key, value);
+    return;
+  }
+  try {
+    depCollapse[key] = value;
+  } catch {
+    // Ignore read-only ESM namespace objects without setCollapse
+  }
+}
+
+function bindHeaderToggle(doc, labelId, iconId, handler) {
+  if (typeof handler !== 'function') return;
+  doc.getElementById?.(iconId)?.addEventListener('click', handler);
+  doc.getElementById?.(labelId)?.addEventListener('click', (e) => {
+    if (e?.target?.closest?.(`#${iconId}`)) return;
+    handler(e);
+  });
+}
 
 function renderSocialListsPanel({
   friends = [],
@@ -118,6 +145,7 @@ function renderSocialListsPanel({
   const currentContainer =
     container ||
     (currentDoc.getElementById ?
+      currentDoc.getElementById('friends') ||
       currentDoc.getElementById('friendsDiv')
     : null);
 
@@ -128,6 +156,10 @@ function renderSocialListsPanel({
   const depElement = deps.element !== undefined ? deps.element : element;
   const depCollapse = deps.collapse !== undefined ? deps.collapse : collapse;
   const depCopy = deps.copy !== undefined ? deps.copy : copy;
+  const depTranslate =
+    deps.translateContainer !== undefined ?
+      deps.translateContainer
+    : translateContainer;
 
   if (!currentDoc || !depElement || !depCollapse || !depCopy) {
     logger.debug('Skipping social panel render: missing DOM or dependencies');
@@ -139,13 +171,15 @@ function renderSocialListsPanel({
     !showOptions.showHood &&
     !showOptions.showFriends
   ) {
+    if (currentContainer) {
+      currentContainer.innerHTML = '';
+    }
     return;
   }
 
-  if (options.autoExpandGuild && depCollapse) {
-    showOptions.showGuild = true;
-    depCollapse.collapseLists = false;
-    depCollapse.collapseGuild = false;
+  if (options.autoExpandGuild && showOptions.showGuild && depCollapse) {
+    setCollapseFlag(depCollapse, 'collapseLists', false);
+    setCollapseFlag(depCollapse, 'collapseGuild', false);
   }
 
   let friendsHTML = `<div class="alert alert-success alert-dismissible show collapsed" role="alert"><p id="listTextLabel" role="button" tabindex="0" data-bs-toggle="collapse" data-bs-target="#listsText" aria-expanded="${!depCollapse.collapseLists}" aria-controls="listsText" class="cursor-pointer user-select-none mb-0" style="cursor: pointer; user-select: none;">
@@ -210,13 +244,19 @@ function renderSocialListsPanel({
   friendsHTML += `</div></div>`;
 
   if (currentContainer) {
-    if (options.autoExpandGuild) {
+    if (options.autoExpandGuild && showOptions.showGuild) {
       currentContainer.style.display = '';
       if (currentContainer.classList?.contains('d-none')) {
         currentContainer.classList.remove('d-none');
       }
     }
     currentContainer.innerHTML = friendsHTML;
+
+    if (typeof depTranslate === 'function') {
+      try {
+        depTranslate(currentContainer);
+      } catch {}
+    }
 
     const friendsDiv =
       currentDoc.getElementById ?
@@ -234,38 +274,56 @@ function renderSocialListsPanel({
       currentDoc
         .getElementById?.('friendsCopyID')
         ?.addEventListener('click', depCopy?.fFriendsCopy);
-      currentDoc
-        .getElementById?.('friendsicon')
-        ?.addEventListener('click', depCollapse?.fCollapseFriends);
+      bindHeaderToggle(
+        currentDoc,
+        'friendsTextLabel',
+        'friendsicon',
+        depCollapse?.fCollapseFriends,
+      );
     }
     if (showOptions.showGuild) {
       currentDoc
         .getElementById?.('guildCopyID')
         ?.addEventListener('click', depCopy?.fGuildCopy);
-      currentDoc
-        .getElementById?.('guildicon')
-        ?.addEventListener('click', depCollapse?.fCollapseGuild);
+      bindHeaderToggle(
+        currentDoc,
+        'guildTextLabel',
+        'guildicon',
+        depCollapse?.fCollapseGuild,
+      );
     }
     if (showOptions.showHood) {
       currentDoc
         .getElementById?.('hoodCopyID')
         ?.addEventListener('click', depCopy?.fHoodCopy);
-      currentDoc
-        .getElementById?.('hoodicon')
-        ?.addEventListener('click', depCollapse?.fCollapseHood);
+      bindHeaderToggle(
+        currentDoc,
+        'hoodTextLabel',
+        'hoodicon',
+        depCollapse?.fCollapseHood,
+      );
     }
-    currentDoc
-      .getElementById?.('listsicon')
-      ?.addEventListener('click', depCollapse?.fCollapseLists);
+    bindHeaderToggle(
+      currentDoc,
+      'listTextLabel',
+      'listsicon',
+      depCollapse?.fCollapseLists,
+    );
+    if (activeSocialResizeObserver) {
+      try {
+        activeSocialResizeObserver.disconnect();
+      } catch {}
+      activeSocialResizeObserver = null;
+    }
     if (friendsDiv && typeof ResizeObserver !== 'undefined') {
-      const resizeObserver = new ResizeObserver((entries) => {
+      activeSocialResizeObserver = new ResizeObserver((entries) => {
         for (const entry of entries) {
           if (entry.contentRect && entry.contentRect.height) {
             setFriendsSize(entry.contentRect.height);
           }
         }
       });
-      resizeObserver.observe(friendsDiv);
+      activeSocialResizeObserver.observe(friendsDiv);
     }
   }
 }
@@ -285,11 +343,19 @@ function bindSocialLists(
   } = {},
 ) {
   if (!state || typeof state.subscribe !== 'function') return () => {};
-  return state.subscribe((snapshot, channel) => {
-    if (channel !== 'lists' && channel !== 'all') return;
+
+  const renderFromSnapshot = (snapshot, { skipWhenEmpty = false } = {}) => {
     const friends = snapshot.getFriends?.() || [];
     const guildMembers = snapshot.getGuildMembers?.() || [];
     const hoodlist = snapshot.getHoodlist?.() || [];
+    if (
+      skipWhenEmpty &&
+      friends.length === 0 &&
+      guildMembers.length === 0 &&
+      hoodlist.length === 0
+    ) {
+      return;
+    }
     const options = snapshot.getOptions?.() || {};
     renderer({
       friends,
@@ -302,7 +368,23 @@ function bindSocialLists(
       toolOptions,
       deps: { setFriendsSize },
     });
+  };
+
+  const unsubscribeState = state.subscribe((snapshot, channel) => {
+    if (channel !== 'lists' && channel !== 'all') return;
+    renderFromSnapshot(snapshot);
   });
+
+  const onOptionsUpdated = () => {
+    renderFromSnapshot(state, { skipWhenEmpty: true });
+  };
+  const win = typeof window !== 'undefined' ? window : null;
+  win?.addEventListener?.('foe_options_updated', onOptionsUpdated);
+
+  return () => {
+    unsubscribeState();
+    win?.removeEventListener?.('foe_options_updated', onOptionsUpdated);
+  };
 }
 
 function bindVisitedCityRender(

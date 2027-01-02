@@ -158,6 +158,88 @@ test('renderSocialListsPanel Suite', async (t) => {
       assert.equal(getEl('guildCopyID').listenerCount('click'), 1);
       assert.equal(getEl('hoodCopyID').listenerCount('click'), 1);
       assert.equal(getEl('listsicon').listenerCount('click'), 1);
+      assert.equal(getEl('listTextLabel').listenerCount('click'), 1);
+      assert.equal(getEl('friendsTextLabel').listenerCount('click'), 1);
+      assert.equal(getEl('guildTextLabel').listenerCount('click'), 1);
+      assert.equal(getEl('hoodTextLabel').listenerCount('click'), 1);
+    },
+  );
+
+  await t.test(
+    'renderSocialListsPanel resolves #friends by default, translates, and handles read-only collapse modules',
+    () => {
+      const elements = new Map();
+      const getEl = (id) => {
+        if (!elements.has(id)) elements.set(id, createMockElement(id));
+        return elements.get(id);
+      };
+      // Only create #friends (never #friendsDiv), matching panelContainerFactory.js
+      const friendsContainer = getEl('friends');
+      const mockDoc = {
+        getElementById: (id) => (id === 'friendsDiv' ? null : getEl(id)),
+      };
+
+      const collapseCalls = [];
+      // Frozen ESM-like namespace object where direct property writes throw
+      const readOnlyCollapse = Object.freeze({
+        collapseLists: true,
+        collapseFriends: true,
+        collapseGuild: true,
+        collapseHood: true,
+        setCollapse: (key, val) => collapseCalls.push([key, val]),
+        fCollapseLists: () => {},
+        fCollapseFriends: () => {},
+        fCollapseGuild: () => {},
+        fCollapseHood: () => {},
+      });
+
+      let translatedEl = null;
+
+      renderSocialListsPanel({
+        friends: [{ name: 'Alice', is_friend: true, is_active: true }],
+        guildMembers: [{ name: 'Bob', is_guild_member: true, is_active: true }],
+        hoodlist: [{ name: 'Charlie', is_neighbor: true, is_active: true }],
+        options: { autoExpandGuild: true },
+        showOptions: { showFriends: true, showGuild: true, showHood: true },
+        doc: mockDoc,
+        deps: {
+          element: {
+            icon: (iconId) => `<span id="${iconId}"></span>`,
+            close: () => '<button id="closeBtn"></button>',
+          },
+          collapse: readOnlyCollapse,
+          copy: {
+            fFriendsCopy: () => {},
+            fGuildCopy: () => {},
+            fHoodCopy: () => {},
+          },
+          translateContainer: (el) => {
+            translatedEl = el;
+          },
+        },
+      });
+
+      assert.ok(friendsContainer.innerHTML.includes('Alice'));
+      assert.ok(friendsContainer.innerHTML.includes('Bob'));
+      assert.ok(friendsContainer.innerHTML.includes('Charlie'));
+      assert.equal(translatedEl, friendsContainer);
+      assert.deepEqual(collapseCalls, [
+        ['collapseLists', false],
+        ['collapseGuild', false],
+      ]);
+
+      // Turning all three options off clears the rendered container
+      renderSocialListsPanel({
+        friends: [{ name: 'Alice', is_friend: true, is_active: true }],
+        showOptions: { showFriends: false, showGuild: false, showHood: false },
+        doc: mockDoc,
+        deps: {
+          element: { icon: () => '', close: () => '' },
+          collapse: readOnlyCollapse,
+          copy: {},
+        },
+      });
+      assert.equal(friendsContainer.innerHTML, '');
     },
   );
 });

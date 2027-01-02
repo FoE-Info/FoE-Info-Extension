@@ -107,6 +107,48 @@ test('OtherPlayerService Protocol & Lifecycle Suite', async (t) => {
   );
 
   await t.test(
+    'otherPlayerServiceUpdateActions: ignores non-member arrays like GreatBuildingContributionRow[] without overwriting guildMembers',
+    async () => {
+      const { socialState } =
+        await import('../../src/js/state/SocialDomainState.js');
+
+      otherPlayerServiceUpdateActions({
+        responseData: {
+          friends: [{ player_id: 1, name: 'FriendOne', is_friend: true }],
+          guildMembers: [
+            {
+              player_id: 2,
+              name: 'GuildOne',
+              is_guild_member: true,
+              __class__: 'ClanMember',
+            },
+          ],
+          neighbours: [{ player_id: 3, name: 'HoodOne', is_neighbor: true }],
+        },
+      });
+
+      assert.equal(socialState.getGuildMembers().length, 1);
+      assert.equal(socialState.getGuildMembers()[0].name, 'GuildOne');
+
+      // GreatBuildingsService.getOtherPlayerOverview passes an array of GB rows
+      otherPlayerServiceUpdateActions([
+        {
+          __class__: 'GreatBuildingContributionRow',
+          city_entity_id: 'X_FutureEra_Landmark1',
+          player: { player_id: 99, name: 'SomeGbOwner' },
+        },
+      ]);
+
+      assert.equal(
+        socialState.getGuildMembers().length,
+        1,
+        'GB overview arrays must not overwrite guildMembers',
+      );
+      assert.equal(socialState.getGuildMembers()[0].name, 'GuildOne');
+    },
+  );
+
+  await t.test(
     'own-city score repaint routes through StartupRenderState, not ui',
     () => {
       const { startupRenderState } = startupPkg;

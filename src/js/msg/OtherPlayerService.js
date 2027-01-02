@@ -176,22 +176,51 @@ function otherPlayerService(msg, clearVisitDisplay = () => {}) {
   }
 }
 
-function otherPlayerServiceUpdateActions(msg) {
+function classifySocialArray(list, options = {}) {
+  if (!Array.isArray(list) || list.length === 0) {
+    return { friendsList: [], guildList: [], hoodList: [] };
+  }
+  const sample = list.find((item) => item && typeof item === 'object');
+  if (!sample) return { friendsList: [], guildList: [], hoodList: [] };
+
+  if (sample.__class__ === 'Friend' || Object.hasOwn(sample, 'is_friend')) {
+    return { friendsList: list, guildList: [], hoodList: [] };
+  }
+  if (Object.hasOwn(sample, 'is_neighbor')) {
+    return { friendsList: [], guildList: [], hoodList: list };
+  }
+  if (
+    options.autoExpandGuild ||
+    sample.__class__ === 'ClanMember' ||
+    Object.hasOwn(sample, 'is_guild_member')
+  ) {
+    return { friendsList: [], guildList: list, hoodList: [] };
+  }
+  return { friendsList: [], guildList: [], hoodList: [] };
+}
+
+function otherPlayerServiceUpdateActions(msg, options = {}) {
   const payload = msg?.responseData || msg || {};
-  const friendsList = payload.friends || [];
+  const arrayLists =
+    Array.isArray(payload) ?
+      classifySocialArray(payload, options)
+    : { friendsList: [], guildList: [], hoodList: [] };
+  const friendsList = payload.friends || arrayLists.friendsList;
   const guildList =
     payload.guildMembers ||
     payload.clanMembers ||
     payload.clan_members ||
     payload.members ||
     payload.clan?.members ||
-    (Array.isArray(payload) ? payload : []);
-  const hoodList = payload.neighbours || payload.neighbors || [];
+    arrayLists.guildList;
+  const hoodList =
+    payload.neighbours || payload.neighbors || arrayLists.hoodList;
+
+  const hasSocialLists =
+    friendsList.length > 0 || guildList.length > 0 || hoodList.length > 0;
 
   if (
-    friendsList.length ||
-    guildList.length ||
-    hoodList.length ||
+    hasSocialLists ||
     payload.socialbar_list?.length ||
     payload.clan_members?.length ||
     payload.members?.length ||
@@ -201,7 +230,9 @@ function otherPlayerServiceUpdateActions(msg) {
     if (guildList.length) guildMembers = guildList;
     if (hoodList.length) hoodlist = hoodList;
 
-    socialState?.setLists({ friends, guildMembers, hoodlist });
+    if (hasSocialLists) {
+      socialState?.setLists({ friends, guildMembers, hoodlist, options });
+    }
 
     const allSocial = [
       ...(Array.isArray(payload) ? payload : []),

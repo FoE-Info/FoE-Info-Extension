@@ -116,6 +116,14 @@ function getAllowedPanelsForView(view) {
   return allowed;
 }
 
+function isSocialListsEnabled(opts = {}) {
+  return (
+    opts.showFriends !== false ||
+    opts.showGuild !== false ||
+    opts.showHood !== false
+  );
+}
+
 /** Hide every non-permitted panel and reveal permitted panels obeying options. */
 function applyContextVisibility(opts, activeView) {
   const allowed = getAllowedPanelsForView(activeView);
@@ -124,6 +132,10 @@ function applyContextVisibility(opts, activeView) {
   for (const id of ALL_KNOWN_PANEL_IDS) {
     if (!allowed.has(id)) {
       setElementDisplay(id, 'none');
+      continue;
+    }
+    if (id === 'friends') {
+      setElementDisplay('friends', isSocialListsEnabled(opts) ? '' : 'none');
       continue;
     }
     const optionKey =
@@ -199,6 +211,11 @@ function applyUnconstrainedVisibility(opts) {
       const isVisible = opts[optKey] !== false;
       el.style.display = isVisible ? '' : 'none';
     }
+  }
+
+  const friendsEl = document.getElementById('friends');
+  if (friendsEl) {
+    friendsEl.style.display = isSocialListsEnabled(opts) ? '' : 'none';
   }
 
   const goodsEl = document.getElementById('goods');
