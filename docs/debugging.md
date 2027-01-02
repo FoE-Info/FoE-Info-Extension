@@ -47,32 +47,31 @@ The debug mode is controlled by clicking the logo icon in the top-left of the De
 
 To isolate logs from specific subsystems, type any of these tags into the DevTools panel console filter box:
 
-| Tag Filter                                              | Monitored Subsystem         | Diagnostic Information Emitted                                                                                 |
-| :------------------------------------------------------ | :-------------------------- | :------------------------------------------------------------------------------------------------------------- |
-| `[FoE-Info]`                                            | **All Logs**                | Captures all logs across the extension.                                                                        |
-| `[FoE-Info:RPC]`                                        | **Network JSON-RPC**        | Handled & unhandled RPCs (`[HANDLED]`, `[UNHANDLED]`), class/method, request IDs, decoded response payloads.   |
-| `[FoE-Info:RpcRouter]`                                  | **RPC Routing**             | Packet routing to registered services, class fallbacks, and unhandled detections.                              |
-| `[FoE-Info:CityStatsCalc]`                              | **City Value Computations** | Entity counts, player era, raw boost tallies, FP/coin/supply totals, and daily goods calculations.             |
-| `[FoE-Info:GBCalc]`                                     | **Great Buildings Math**    | Spot lock calculations, owner safe add requirements, and 1.9x Arc reward half-up rounding.                     |
-| `[FoE-Info:InvestedCalc]`                               | **Investments & Sniping**   | Contribution counts, Arc multipliers, locked safe spots, hidden GB filtering, and net profit/loss math.        |
-| `[FoE-Info:GBG]`                                        | **Guild Battlegrounds**     | Province building attrition reductions, camp counts ready/in-construction, and final attrition chances.        |
-| `[FoE-Info:BlueGalaxy]`                                 | **Blue Galaxy Helper**      | Candidate building extractions, charges remaining, and production readiness ranking.                           |
-| `[FoE-Info:Boost]`                                      | **Military Boost Matrix**   | Red attacking & Blue defending boost aggregations across Base, GBG, GE, and QI.                                |
-| `[FoE-Info:MetadataStore]`                              | **Game Entity Cache**       | Batch entity ingestion counts, cache misses (missing metadata), and store resets (routine cache hits omitted). |
-| `[FoE-Info:MetadataResolver]`                           | **Metadata Downloads**      | Missing entity downloads, completion, and retry failures.                                                      |
-| `[FoE-Info:StartupService]` with `TIMING:P5`/`P6`/`P6s` | **Startup Rendering**       | The orchestrator uses its caller's logger for metadata completion, fallback timing, and recomputation.         |
-| `[FoE-Info:CityStatsRender]`                            | **City Statistics UI**      | Runtime rendering of city statistics.                                                                          |
-| `[FoE-Info:PanelDispatcher]`                            | **UI Re-renders & Races**   | Monotonically increasing render cycle sequences (`seq`) and timestamps for detecting race conditions.          |
-
-| `[FoE-Info:DevTools]` | **DevTools Network Bridge** | Request interception, streaming buffer queue, and panel forwarding. |
-| `[FoE-Info:ContentBridge]` | **Isolated Content Bridge** | Forwarding XHR/fetch events from page DOM to extension background/panel. |
-| `[FoE-Info:XHRInterceptor]` | **Page XHR/Fetch Monkeypatch** | Intercepted URLs and payload byte lengths directly from the page context. |
+| Tag Filter                                              | Monitored Subsystem            | Diagnostic Information Emitted                                                                                 |
+| :------------------------------------------------------ | :----------------------------- | :------------------------------------------------------------------------------------------------------------- |
+| `[FoE-Info]`                                            | **All Logs**                   | Captures all logs across the extension.                                                                        |
+| `[FoE-Info:RPC]`                                        | **Network JSON-RPC**           | Handled & unhandled RPCs (`[HANDLED]`, `[UNHANDLED]`), class/method, request IDs, decoded response payloads.   |
+| `[FoE-Info:RpcRouter]`                                  | **RPC Routing**                | Packet routing to registered services, class fallbacks, and unhandled detections.                              |
+| `[FoE-Info:CityStatsCalc]`                              | **City Value Computations**    | Entity counts, player era, raw boost tallies, FP/coin/supply totals, and daily goods calculations.             |
+| `[FoE-Info:GBCalc]`                                     | **Great Buildings Math**       | Spot lock calculations, owner safe add requirements, and 1.9x Arc reward half-up rounding.                     |
+| `[FoE-Info:InvestedCalc]`                               | **Investments & Sniping**      | Contribution counts, Arc multipliers, locked safe spots, hidden GB filtering, and net profit/loss math.        |
+| `[FoE-Info:GBG]`                                        | **Guild Battlegrounds**        | Province building attrition reductions, camp counts ready/in-construction, and final attrition chances.        |
+| `[FoE-Info:BlueGalaxy]`                                 | **Blue Galaxy Helper**         | Candidate building extractions, charges remaining, and production readiness ranking.                           |
+| `[FoE-Info:Boost]`                                      | **Military Boost Matrix**      | Red attacking & Blue defending boost aggregations across Base, GBG, GE, and QI.                                |
+| `[FoE-Info:MetadataStore]`                              | **Game Entity Cache**          | Batch entity ingestion counts, cache misses (missing metadata), and store resets (routine cache hits omitted). |
+| `[FoE-Info:MetadataResolver]`                           | **Metadata Downloads**         | Missing entity downloads, completion, and retry failures.                                                      |
+| `[FoE-Info:StartupService]` with `TIMING:P5`/`P6`/`P6s` | **Startup Rendering**          | The orchestrator uses its caller's logger for metadata completion, fallback timing, and recomputation.         |
+| `[FoE-Info:CityStatsRender]`                            | **City Statistics UI**         | Runtime rendering of city statistics.                                                                          |
+| `[FoE-Info:PanelDispatcher]`                            | **UI Re-renders & Races**      | Monotonically increasing render cycle sequences (`seq`) and timestamps for detecting race conditions.          |
+| `[FoE-Info:DevTools]`                                   | **DevTools Network Bridge**    | Request interception, sibling-frame handshake, and bounded panel forwarding.                                   |
+| `[FoE-Info:ContentBridge]`                              | **Isolated Content Bridge**    | Forwarding XHR/fetch events from page DOM to extension panel.                                                  |
+| `[FoE-Info:XHRInterceptor]`                             | **Page XHR/Fetch Monkeypatch** | Intercepted URLs and payload byte lengths directly from the page context.                                      |
 
 ## 4. Out-of-Scope RPC Log Filtering
 
-Unhandled responses from 21 out-of-scope service classes (storefront, telemetry,
-tutorial, research, recruitment, etc.; see `IGNORED_RPC_CLASSES` in
-`src/js/protocol/rpcRouter.js`) are **hidden by default** from both the
+Unhandled responses from 25 out-of-scope service classes (storefront, telemetry,
+tutorial, research, recruitment, PvP Arena, Resource Shop, etc.; see
+`IGNORED_RPC_CLASSES` in `src/js/protocol/rpcRouter.js`) are **hidden by default** from both the
 `[FoE-Info:RPC]` console groups and the `window.foeRpcLog` buffer, so the debug
 console stays focused on in-domain traffic. In-domain unhandled RPCs (the
 `neverHandle` and `deferred` keys in `scripts/rpc-contract.config.json`) remain visible as
@@ -149,24 +148,30 @@ limited-use or passive-reward cases; the other buildings provide continuous
 boosts, population, happiness, or scheduled production rather than charge counters.
 Runtime values must always come from streamed metadata and server entities.
 
-| Great Building           | Passive bonus       | Counter treatment                                        |
-| ------------------------ | ------------------- | -------------------------------------------------------- |
-| Himeji Castle            | Spoils of War       | Remaining uses                                           |
-| The Kraken               | First Strike        | Remaining uses                                           |
-| The Virgo Project        | Missile Launch      | Remaining uses                                           |
-| The Blue Galaxy          | Double Collection   | Remaining uses in its dedicated panel                    |
-| Space Carrier            | Diplomatic Gifts    | Remaining uses                                           |
-| Truce Tower              | Aid Goods           | Remaining uses                                           |
-| Voyager V1               | Plunder Goods       | Remaining uses                                           |
-| Galata Tower             | Plunder Repel       | Remaining uses                                           |
-| A.I. Core                | Algorithmic Core    | Remaining uses                                           |
-| St. Mark's Basilica      | Coin Boost          | Remaining collections                                    |
-| Lighthouse of Alexandria | Supply Boost        | Remaining collections                                    |
-| Royal Albert Hall        | Supply Boost        | Remaining collections                                    |
-| Atlantis Museum          | Plunder and Pillage | Passive plunder multiplier, no manufactured charge count |
-| Seed Vault               | Helping Hands       | Passive aid reward chance, no daily charge count         |
-| Flying Island            | Mysterious Shards   | Shard spawn chance, not battle charges                   |
-| Temple of Relics         | Relic Hunt          | GE encounter reward chance, not a daily charge counter   |
+| Great Building           | Passive bonus       | Counter treatment                                           |
+| ------------------------ | ------------------- | ----------------------------------------------------------- |
+| Himeji Castle            | Spoils of War       | Remaining uses                                              |
+| The Kraken               | First Strike        | Remaining uses                                              |
+| The Virgo Project        | Missile Launch      | Remaining uses                                              |
+| The Blue Galaxy          | Double Collection   | Remaining uses in its dedicated panel                       |
+| Space Carrier            | Diplomatic Gifts    | Remaining uses                                              |
+| Truce Tower              | Aid Goods           | Remaining uses                                              |
+| Voyager V1               | Plunder Goods       | Remaining uses                                              |
+| Galata Tower             | Plunder Repel       | Remaining uses                                              |
+| A.I. Core                | Algorithmic Core    | Remaining uses                                              |
+| St. Mark's Basilica      | Coin Boost          | Remaining collections                                       |
+| Lighthouse of Alexandria | Supply Boost        | Remaining collections                                       |
+| Royal Albert Hall        | Supply Boost        | Remaining collections                                       |
+| Atlantis Museum          | Plunder and Pillage | Passive plunder multiplier (City Overview, no charge count) |
+| Seed Vault               | Helping Hands       | Passive aid reward chance (City Overview, no charge count)  |
+| Flying Island            | Mysterious Shards   | Shard spawn chance (City Overview, not battle charges)      |
+| Temple of Relics         | Relic Hunt          | GE encounter reward chance (City Overview, no charge count) |
+
+Permanent passive GB percentage bonuses (`helping_hands`,
+`helping_hands_boosted`, `plunder_and_pillage`, `mysterious_shards`,
+`totem_drop`) are rendered in **City Overview** under Critical Strike, while
+the **Bonus** panel displays limited-use (`Remaining`) charges only and
+Blue Galaxy retains its dedicated panel.
 
 The loaded InnoGames client confirms `LimitedBonusVO.amount` is decremented on
 use; `value` is summed as bonus strength and often divided by 100. Never substitute

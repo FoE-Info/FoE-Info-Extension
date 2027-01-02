@@ -5,12 +5,13 @@ FoE-Info is a Chrome Manifest V3 (MV3) extension for Forge of Empires. It observ
 Two read-only intake paths target the same dispatcher. The
 [DevTools sibling bridge fix](maintenance.md#2027-01-01--phase-3-devtools-sibling-handshake-and-no-backlog-delivery)
 repaired host/panel authentication when Chromium DevTools hosts `devtools.html`
-and `panel.html` as siblings (observed in Brave), updated `request.getContent()`
-handling for `webextension-polyfill`'s zero-argument Promise API, and removed
-the DevTools host backlog in favor of a shared one-second delivery deadline.
+and `panel.html` as siblings, updated `request.getContent()` handling for both
+`webextension-polyfill`'s zero-argument Promise API and native Chromium's
+`{ content, encoding }` result object, and removed the DevTools host backlog in
+favor of a shared one-second delivery deadline.
 
 1. The DevTools network listener (`src/js/devtools.mjs`) is the documented primary path. It consumes the inspected tab's network events while the panel is shown and ready, dropping pre-readiness, post-navigation, hidden-panel, and expired reads rather than buffering a replay backlog.
-2. The MAIN-world content-script observer (`src/js/protocol/xhrInterceptor.js` + `src/js/protocol/contentBridge.mjs`) is injected at `document_start` into `https://*.forgeofempires.com/game/*` in every build target. It wraps the page's `XMLHttpRequest`/`fetch`/`WebSocket` interfaces to observe traffic the DevTools listener may miss, and forwards envelopes through the ISOLATED-world bridge.
+2. The MAIN-world content-script observer (`src/js/protocol/xhrInterceptor.js` + `src/js/protocol/contentBridge.mjs`) is injected at `document_start` into `https://*.forgeofempires.com/game/*` in every build target. It wraps the page's `XMLHttpRequest`/`fetch`/`WebSocket` interfaces to observe `/game/json` and metadata traffic the DevTools listener may miss, and forwards envelopes through the ISOLATED-world bridge. Live `/socket/` WebSocket endpoints are rejected by both `xhrInterceptor.js` and `utils/intakePolicy.js` and are not dispatched.
 
 Neither path issues a game request or injects a DOM node. The [security architecture](security-architecture.md) describes what each path observes and authenticates.
 
@@ -107,11 +108,25 @@ fallbacks; other worlds' scoped storage events are ignored, and world
 switches clear prior-world lookup state, deferred buffers, pending lookup
 patches and in-flight downloads. The resolver rereads disk instead of
 retaining a private snapshot. Lookup debounce collects only locally ingested
-keys. Storage hydration cannot echo the entire lookup back. Unavailable locks
-or failed reads skip persistence and leave memory usable. An incompatible
-city cache version is left intact. Loaded in-memory revision provenance lets
-startup, resolver, and post-startup `metadataUpdated` handlers refresh stale
-definitions without removing fallback entities on CDN failure.
+keys and persists one canonical key per entry while pruning legacy
+`building_entity_<id>` duplicates. Storage hydration cannot echo the entire
+lookup back. Unavailable locks or failed reads skip persistence and leave
+memory usable. An incompatible city cache version is left intact. Loaded
+in-memory revision provenance lets startup, resolver, and post-startup
+`metadataUpdated` handlers refresh stale definitions without removing fallback
+entities on CDN failure.
+
+To keep panel memory and `chrome.storage.local` footprint bounded,
+`state/cityEntityCompactor.js` idempotently compacts `CityEntity` /
+`GenericCityEntity` payloads on ingestion (`MetadataResolver.processCityEntity`)
+and persistence (transparently compacting legacy version-1 disk entries on
+write) to the fields consumed by calculators, registries, and UI across all
+eras. `MetadataService` restricts its `(id && name)` fallback to classless
+payloads so non-city metadata classes do not leak into `metadataStore.entities`,
+and projects Castle System and Historical Ally metadata on ingestion.
+`utils/storage.js` excludes bulky metadata keys (`CityEntityDefs`,
+`metadata:cityEntities*`, `BuildingEntityLookup*`) from the in-memory
+`storageCache` mirror.
 
 `msg/StartupService.js` retains the latest startup payload and derived city
 context. After processing city entities, `scheduleStartupRender` checks the
@@ -205,3 +220,22 @@ suggested donations. Explicit response progress overrides cached city metadata.
 A ranked viewer’s self row alone does not establish complete owner progress.
 Donation evaluation skips an occupied position when its investment is at least
 the remaining level cost: a new donor cannot surpass it before the level closes.
+
+`msg/BonusService.mjs` publishes only limited-use (`remaining`) Great Building
+charges to the Bonus panel, skipping unchanged publishes on incremental or
+per-fight `CityMapService` updates. Permanent passive Great Building percentage
+bonuses (`helping_hands`, `helping_hands_boosted`, `plunder_and_pillage`,
+`mysterious_shards`, `totem_drop`) are aggregated into city stats and rendered
+in City Overview under Critical Strike.
+
+`msg/ArmyUnitManagementService.js` captures an explicit session baseline on the
+initial `getArmyInfo` snapshot, tracks net unit gains and losses (including
+newly acquired and depleted unit types) in a top-level `Changes` summary, and
+applies optimistic main-city battle losses from finished `BattlefieldService`
+responses (excluding Quantum Incursions) that reconcile on the next
+authoritative `getArmyInfo`.
+
+`calc/prod/entityMetadataProductionParser.js` skips buildings in `IdleState` or
+`UnconnectedState` and requires an active production option on multi-option
+buildings so idle manual-production buildings are excluded from Daily
+Production totals and Unaided warnings.

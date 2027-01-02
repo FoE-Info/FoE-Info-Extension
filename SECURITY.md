@@ -34,8 +34,15 @@ read-only observation channels; neither writes to the game.
 `devtools.html` / `devtools.js` create the FoE-Info panel inside the browser's
 DevTools dock. `src/js/protocol/networkListener.js` subscribes to DevTools
 network events for the inspected tab and consumes the game's own JSON-RPC
-request/response traffic. This is the primary, documented path and the one the
-product is designed around.
+request/response traffic. The panel (`src/js/protocol/devtoolsBridge.js`)
+authenticates the host by verifying the exact extension origin, exact
+`/devtools.html` URL, matching `devtools.inspectedWindow.tabId`, and either a
+parent or same-parent sibling frame relationship (handling both embedded and
+Chromium sibling DevTools layouts), then binds that verified window. The host
+accepts `READY` only from the window provided by `devtools.panels.onShown` on
+the exact extension origin, retains no replay backlog, and bounds delivered
+envelopes to a one-second expiry timestamp. The channel string alone cannot
+authenticate a sender.
 
 The DevTools listener and MAIN-world XHR bridge also observe the URL of the trusted InnoGames CDN
 `shop_inventory` UI atlas as a first-opening hint for Goods Inventory. They
@@ -45,24 +52,27 @@ no network signal; this hint does not establish the current window's visibility.
 ### 2. MAIN-world content-script bridge
 
 In every build target (development, beta, production), the manifest
-(`src/chrome/manifest.json:12-24`) and `webpack.common.js:11-12` inject two
+(`src/chrome/manifest.json:12-25`) and `webpack.common.js:87-94` inject two
 content scripts into `https://*.forgeofempires.com/game/*` pages:
 
 - `xhrInterceptor.js` runs in the **MAIN** world at `document_start` and wraps
-  the page's `XMLHttpRequest`/`fetch`/`WebSocket` interfaces to observe traffic
-  the DevTools listener may miss.
+  the page's `XMLHttpRequest`/`fetch`/`WebSocket` interfaces to observe
+  `/game/json` and metadata traffic the DevTools listener may miss. Live
+  `/socket/` WebSocket endpoints are rejected by both `xhrInterceptor.js` and
+  `src/js/utils/intakePolicy.js` and are not forwarded.
 - `contentBridge.js` runs in the **ISOLATED** world at `document_start` and
   forwards the intercepted envelopes to the extension.
 
-Both channels feed the same dispatcher, so a loaded game tab with the
-extension enabled updates state whether or not DevTools is open. `README.md`
-and `docs/architecture.md` describe the same two read-only paths; this document is
-the authoritative description of what each path observes and authenticates,
-and of the privilege scope below.
+Both channels target the panel dispatcher. Capture in the page does not
+establish delivery to an open panel or state updates with DevTools closed.
+`README.md` and `docs/architecture.md` describe the same two read-only paths;
+this document and `docs/security-architecture.md` are the authoritative
+descriptions of what each path observes and authenticates, and of the privilege
+scope below.
 
 ## Page-Spoofable Messages
 
-`src/js/protocol/contentBridge.mjs:45-54` validates that `postMessage` events
+`src/js/protocol/contentBridge.mjs:44-53` validates that `postMessage` events
 arrive from the **same window** and the **exact same origin**
 (`event.source !== window || event.origin !== window.location.origin` →
 reject). The `FOE_INFO_XHR` channel is therefore not reachable from other
@@ -127,9 +137,11 @@ reporting, and no update pings beyond normal extension update mechanics.
 - **Settings** (world selection, donation defaults, webhook/Sheets URLs,
   metric toggles): persisted in `chrome.storage.local`, scoped per game world.
 - **Game-derived caches**: player-name caches, Great Building registry
-  entries, ScoreDB lookup results, and metadata responses are persisted in
-  `chrome.storage.local` to survive restarts. Some of these caches are
-  currently unbounded or weakly bounded and carry no retention policy.
+  entries, ScoreDB lookup results, and compacted city entity / lookup metadata
+  are persisted in `chrome.storage.local` to survive restarts. City entity
+  caches carry a seven-day freshness window and are compacted before
+  persistence; several other caches (such as player-name and ScoreDB entries)
+  remain weakly bounded and carry no retention policy.
 - The extension does not sync data to any server run by the project. The only
   outbound writes are the user-configured external destinations above.
 

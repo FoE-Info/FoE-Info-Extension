@@ -28,12 +28,14 @@ no network signal; this hint does not establish the current window's visibility.
 ### 2. MAIN-world content-script bridge
 
 In every build target (development, beta, production), the manifest
-(`src/chrome/manifest.json:12-24`) and `webpack.common.js:11-12` inject two
+(`src/chrome/manifest.json:12-25`) and `webpack.common.js:87-94` inject two
 content scripts into `https://*.forgeofempires.com/game/*` pages:
 
 - `xhrInterceptor.js` runs in the **MAIN** world at `document_start` and wraps
-  the page's `XMLHttpRequest`/`fetch`/`WebSocket` interfaces to observe traffic
-  the DevTools listener may miss.
+  the page's `XMLHttpRequest`/`fetch`/`WebSocket` interfaces to observe
+  `/game/json` and metadata traffic the DevTools listener may miss. Live
+  `/socket/` WebSocket endpoints are rejected by both `xhrInterceptor.js` and
+  `src/js/utils/intakePolicy.js` and are not forwarded.
 - `contentBridge.js` runs in the **ISOLATED** world at `document_start` and
   forwards the intercepted envelopes to the extension.
 
@@ -45,7 +47,7 @@ and of the privilege scope below.
 
 ## Page-Spoofable Messages
 
-`src/js/protocol/contentBridge.mjs:45-54` validates that `postMessage` events
+`src/js/protocol/contentBridge.mjs:44-53` validates that `postMessage` events
 arrive from the **same window** and the **exact same origin**
 (`event.source !== window || event.origin !== window.location.origin` →
 reject). The `FOE_INFO_XHR` channel is therefore not reachable from other
@@ -110,9 +112,11 @@ reporting, and no update pings beyond normal extension update mechanics.
 - **Settings** (world selection, donation defaults, webhook/Sheets URLs,
   metric toggles): persisted in `chrome.storage.local`, scoped per game world.
 - **Game-derived caches**: player-name caches, Great Building registry
-  entries, ScoreDB lookup results, and metadata responses are persisted in
-  `chrome.storage.local` to survive restarts. Some of these caches are
-  currently unbounded or weakly bounded and carry no retention policy.
+  entries, ScoreDB lookup results, and compacted city entity / lookup metadata
+  are persisted in `chrome.storage.local` to survive restarts. City entity
+  caches carry a seven-day freshness window and are compacted before
+  persistence; several other caches (such as player-name and ScoreDB entries)
+  remain weakly bounded and carry no retention policy.
 - The extension does not sync data to any server run by the project. The only
   outbound writes are the user-configured external destinations above.
 

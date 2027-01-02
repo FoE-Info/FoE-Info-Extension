@@ -1,18 +1,17 @@
 # FoE-Info Application Guide
 
-# FoE-Info
-
 FoE-Info is a passive Chrome Manifest V3 extension for [Forge of Empires](https://en.forgeofempires.com) players. It reads live network traffic to show information the base game does not provide, without game mutation, botting, or automation. Traffic reaches the extension over two read-only intake paths. The [security architecture](security-architecture.md) describes their trust boundaries.
 
 - Great Building investment, tier-aware suggested donations, and snipe math
-- City production, collection times, and harvest yields
+- City production, collection times, harvest yields, and active-building unaided warnings
 - Blue Galaxy harvest assistant and high-value production ranking
-- Military, attack, and city boost totals across all combat arenas (GBG, GE, QI, PvP)
-- Guild Battlegrounds (attrition, province lock timers, target generator token copy)
+- Military, attack, and city boost totals across all combat arenas (GBG, GE, QI, PvP), including dynamic Castle and Historical Ally boosts and passive Great Building bonuses
+- Limited-use Great Building charge counters (Bonus panel)
+- Guild Battlegrounds (attrition, province lock timers, target generator copy/post workflow)
 - Guild Expedition progress, encounters, and guild contribution rankings
-- Treasury log and resource flows
+- Goods Inventory, Treasury stock, and resource flows
 - Incidents, cultural settlement outposts, and historical allies
-- Resizable army inventory and player social rosters (Friends, Neighbors, Guild)
+- Resizable army inventory with session unit-change tracking and player social rosters (Friends, Neighbors, Guild)
 
 - Source code: <https://github.com/FoE-Info/FoE-Info-Extension>
 - Issues and support: <https://github.com/FoE-Info/FoE-Info-Extension/issues>
@@ -49,6 +48,25 @@ The City Overview displays this combined Gold bonus.
 Gold donation suggestions default to 1.2x; a rate specified in a conversation
 still takes precedence. Copper suggestions continue to use the configured rate.
 Titles such as `1.92 / 1.2` specify the Copper rate first and Gold rate second.
+
+### Panel Notes
+
+- **City Overview & Bonus:** Permanent passive Great Building percentage bonuses
+  (such as Helping Hands, Plunder and Pillage, Mysterious Shards, and Relic Hunt)
+  appear in City Overview under Critical Strike; the Bonus panel shows
+  limited-use charges (`Remaining`) only. Idle or unconnected manual-production
+  buildings are excluded from Daily Production totals and Unaided warnings.
+- **Army:** Tracks net session unit changes in a compact `Changes` summary under
+  the `Total` header (with Rogues delta on the `Rogues` line), keeping the era
+  inventory table and Copy output focused on current counts. Main-city battle
+  losses update optimistically from `BattlefieldService` and reconcile on the
+  next `ArmyUnitManagementService.getArmyInfo`.
+- **GBG Target Generator:** Clicking **Copy** copies the callout and stays in
+  copy mode; the action switches to **Post** only when the in-game Message
+  Center target thread is opened.
+- **Goods Inventory & Treasury Stock:** Goods Inventory filters out Special
+  Goods; Treasury Stock filters out Guild Expedition trophies and expedition
+  points, recognizes `NoAge`, and groups Medals under `AA`.
 
 ## Debugging
 
