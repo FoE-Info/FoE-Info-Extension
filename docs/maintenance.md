@@ -1,5 +1,19 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Downgrade normal pre-`onShown` DevTools READY race to debug
+
+In Chromium DevTools, `panel.html` (`installPanelBridge`) sends a proactive
+`READY` handshake as soon as the panel bundle executes, which frequently
+arrives in `devtools.html` before `panel.onShown` populates `panelWindow` (or
+while hidden). `createHostMessageHandler` in
+`src/js/protocol/devtoolsBridge.js` logged this expected fail-closed race with
+`logger.warn('ignoring READY from an unknown window', { known, matches })`,
+producing a noisy `[object Object]` error entry in `chrome://extensions`.
+Split the check so `!panelWindow` still fails closed while logging at `debug`
+level (and `panel.onShown` immediately recovers via `HOST_PING`), whereas a
+mismatched sender when `panelWindow` IS known continues to emit `logger.warn`
+with a plain message. Updated `tests/protocol/devtools-bridge.test.mjs`.
+
 ## 2027-01-02 · Silence premature `ResearchService` missing-metadata warning
 
 `ResearchService.onMetadata` (`src/js/msg/ResearchService.js`) checked

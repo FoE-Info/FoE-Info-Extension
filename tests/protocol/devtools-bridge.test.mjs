@@ -202,41 +202,55 @@ test('devtoolsBridge - structured panel channel', async (t) => {
     assert.equal(handled, 0);
   });
 
-  await t.test('host handler fires only for the current panel window', () => {
-    const panel = createMockWindow();
-    let ready = 0;
-    const handler = createHostMessageHandler({
-      getPanelWindow: () => panel,
-      onReady: () => {
-        ready += 1;
-      },
-    });
+  await t.test(
+    'host handler fires only for the current panel window',
+    (subtest) => {
+      const warnings = [];
+      subtest.mock.method(console, 'warn', (...args) =>
+        warnings.push(args.join(' ')),
+      );
+      const panel = createMockWindow();
+      let ready = 0;
+      const handler = createHostMessageHandler({
+        getPanelWindow: () => panel,
+        onReady: () => {
+          ready += 1;
+        },
+      });
 
-    handler({
-      origin: EXTENSION_ORIGIN,
-      data: { source: CHANNEL, type: MESSAGE_TYPES.READY },
-      source: {},
-    });
-    assert.equal(ready, 0);
-    handler({
-      origin: 'https://example.invalid',
-      data: { source: CHANNEL, type: MESSAGE_TYPES.READY },
-      source: panel,
-    });
-    assert.equal(ready, 0);
-    handler({
-      origin: EXTENSION_ORIGIN,
-      data: { source: CHANNEL, type: MESSAGE_TYPES.READY },
-      source: panel,
-    });
-    assert.equal(ready, 1);
-  });
+      handler({
+        origin: EXTENSION_ORIGIN,
+        data: { source: CHANNEL, type: MESSAGE_TYPES.READY },
+        source: {},
+      });
+      assert.equal(ready, 0);
+      assert.equal(warnings.length, 1);
+      assert.match(warnings[0], /unexpected window/);
+      handler({
+        origin: 'https://example.invalid',
+        data: { source: CHANNEL, type: MESSAGE_TYPES.READY },
+        source: panel,
+      });
+      assert.equal(ready, 0);
+      handler({
+        origin: EXTENSION_ORIGIN,
+        data: { source: CHANNEL, type: MESSAGE_TYPES.READY },
+        source: panel,
+      });
+      assert.equal(ready, 1);
+    },
+  );
 
   await t.test(
-    'host handler ignores READY when no panel window is known',
-    () => {
+    'host handler ignores early READY before onShown without warning',
+    (subtest) => {
       // The panel window is only learned from devtools.panels.onShown. Before
-      // that, an unknown window must not be adopted as the traffic sink.
+      // that, an unknown window must not be adopted as the traffic sink, but
+      // normal proactive READY startup races must not trigger extension warnings.
+      const warnings = [];
+      subtest.mock.method(console, 'warn', (...args) =>
+        warnings.push(args.join(' ')),
+      );
       let readySource = null;
       const handler = createHostMessageHandler({
         getPanelWindow: () => null,
@@ -253,6 +267,7 @@ test('devtoolsBridge - structured panel channel', async (t) => {
       });
 
       assert.equal(readySource, null);
+      assert.equal(warnings.length, 0);
     },
   );
 

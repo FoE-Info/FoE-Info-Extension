@@ -107,11 +107,12 @@ function createHostMessageHandler({ getPanelWindow, onReady } = {}) {
     if (!origin || event.origin !== origin) return;
     const panelWindow =
       typeof getPanelWindow === 'function' ? getPanelWindow() : null;
-    if (!panelWindow || event.source !== panelWindow) {
-      logger.warn('ignoring READY from an unknown window', {
-        known: Boolean(panelWindow),
-        matches: Boolean(panelWindow) && event.source === panelWindow,
-      });
+    if (!panelWindow) {
+      logger.debug('ignoring early READY before panel.onShown');
+      return;
+    }
+    if (event.source !== panelWindow) {
+      logger.warn('ignoring READY from an unexpected window');
       return;
     }
     logger.debug('panel bridge ready');
