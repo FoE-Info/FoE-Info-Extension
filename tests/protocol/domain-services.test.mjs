@@ -288,6 +288,11 @@ test('Domain Services Protocol & Registration Suite', async (t) => {
       const drone = updated.unitsPerEra.find((u) => u.name === 'Drone Swarm');
       assert.equal(hover?.change, -2);
       assert.equal(drone?.change, 5);
+      assert.deepEqual(updated.unitChanges, [
+        { era: 'FutureEra', name: 'Drone Swarm', change: 5 },
+        { era: 'FutureEra', name: 'Hover Tank', change: -2 },
+        { era: 'FutureEra', name: 'Rail Gun', change: -3 },
+      ]);
 
       // Lose 1 more hover_tank -> net total unitsDiff is -1
       const afterLoss = armyUnitManagementService(

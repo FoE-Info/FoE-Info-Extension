@@ -54,6 +54,7 @@ function renderArmyPanel(params = {}) {
     diff = 0,
     unitsDiff = 0,
     unitsPerEra = [],
+    unitChanges = null,
     armySize = 185,
     showArmy = true,
     fallbackDiv = null,
@@ -100,10 +101,45 @@ function renderArmyPanel(params = {}) {
   armyHTML += `<div class="mb-2"><strong data-i18n="total">Total</strong><br><span id="armyUnits3"><span data-i18n="army_units">Units</span>: ${allUnits.toLocaleString()}</span>${unitsDiffHtml}<br><span id="armyUnits2"><span data-i18n="rogues">Rogues</span>: ${rogues.toLocaleString()}</span>${diffHtml}</div>`;
 
   const resolveAgeLevel = getAgeLevel || helper?.fLevelfromAge || (() => 0);
+
+  const rawChanges =
+    Array.isArray(unitChanges) ? unitChanges : (
+      unitsPerEra
+        .filter(
+          (item) => item && item.name != null && Number(item.change) !== 0,
+        )
+        .map((item) => ({
+          era: item.era,
+          name: item.name,
+          change: Number(item.change),
+        }))
+    );
+  const sortedChanges = rawChanges
+    .filter((item) => item && item.name != null && Number(item.change) !== 0)
+    .sort(
+      (a, b) =>
+        resolveAgeLevel(b.era) - resolveAgeLevel(a.era) ||
+        String(a.name).localeCompare(String(b.name)),
+    );
+  if (sortedChanges.length) {
+    armyHTML += `<div id="armyChanges" class="mb-2"><strong data-i18n="army_changes">Changes</strong><table class="goods-table w-100"><tbody>`;
+    for (const item of sortedChanges) {
+      const change = Number(item.change) || 0;
+      const eraAbbr = item.era ? fEraAbbreviation(item.era) : '';
+      const label =
+        eraAbbr && eraAbbr !== 'NoAge' ?
+          `${escapeHTML(item.name)} (${escapeHTML(eraAbbr)})`
+        : escapeHTML(item.name);
+      const changeSpan = `<span class="${change > 0 ? 'green' : 'red'}">${change > 0 ? '+' : ''}${change.toLocaleString()}</span>`;
+      armyHTML += `<tr><td class="text-start">${label}</td><td class="text-end">${changeSpan}</td></tr>`;
+    }
+    armyHTML += `</tbody></table></div>`;
+  }
+
   const sortedUnits = [...unitsPerEra].sort(
     (a, b) => resolveAgeLevel(b.era) - resolveAgeLevel(a.era),
   );
-  armyHTML += `<table class="goods-table w-100"><thead><tr><th scope="col" class="text-start"><span data-i18n="type">Type</span></th><th scope="col" class="text-end"><span data-i18n="amount">Amount</span></th></tr></thead><tbody>`;
+  armyHTML += `<table id="armyInventoryTable" class="goods-table w-100"><thead><tr><th scope="col" class="text-start"><span data-i18n="type">Type</span></th><th scope="col" class="text-end"><span data-i18n="amount">Amount</span></th></tr></thead><tbody>`;
   let previousEra = null;
   for (const item of sortedUnits) {
     if (item.era !== previousEra) {
@@ -114,12 +150,7 @@ function renderArmyPanel(params = {}) {
       armyHTML += `<tr><td colspan="2">${item.text || ''}</td></tr>`;
       continue;
     }
-    const change = Number(item.change) || 0;
-    const changeHtml =
-      change ?
-        ` <span class="${change > 0 ? 'green' : 'red'}">${change > 0 ? '+' : ''}${change.toLocaleString()}</span>`
-      : '';
-    armyHTML += `<tr><td class="text-start">${escapeHTML(item.name)}</td><td class="text-end">${Number(item.amount).toLocaleString()}${changeHtml}</td></tr>`;
+    armyHTML += `<tr><td class="text-start">${escapeHTML(item.name)}</td><td class="text-end">${Number(item.amount).toLocaleString()}</td></tr>`;
   }
   targetDiv.innerHTML = armyHTML + `</tbody></table></div></div></div>`;
 

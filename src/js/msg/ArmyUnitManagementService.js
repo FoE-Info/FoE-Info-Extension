@@ -35,6 +35,7 @@ try {
 } catch {}
 
 let ArmyUnits = {};
+let ArmyUnitMeta = {};
 let hasArmyBaseline = false;
 let baselineAllUnits = 0;
 
@@ -140,21 +141,20 @@ function armyUnitManagementService(msg, deps = {}) {
       diff: 0,
       unitsDiff: 0,
       unitsPerEra: [],
+      unitChanges: [],
       armyUnits: ArmyUnits,
     };
   }
 
   const MilitaryDefs = deps.MilitaryDefs || defaultState?.MilitaryDefs || {};
   const unitsPerEra = [];
+  const unitChanges = [];
+  const seenNonRogueIds = new Set();
   let allUnits = 0;
   let rogues = 0;
   const isInitialSnapshot = !hasArmyBaseline;
 
-  for (let j = army.length - 1; j >= 0; j--) {
-    const item = army[j];
-    if (!item) continue;
-
-    const unitTypeId = item.unitTypeId || item.id || 'unknown';
+  const resolveUnitDisplay = (unitTypeId) => {
     const def =
       (MilitaryDefs && MilitaryDefs[unitTypeId]) ||
       (metadataStore &&
@@ -176,6 +176,15 @@ function armyUnitManagementService(msg, deps = {}) {
       }
     }
     unitName = unitName.replace(/^FGX-\d+\s*/i, '');
+    return { def, eraId, unitName };
+  };
+
+  for (let j = army.length - 1; j >= 0; j--) {
+    const item = army[j];
+    if (!item) continue;
+
+    const unitTypeId = item.unitTypeId || item.id || 'unknown';
+    const { def, eraId, unitName } = resolveUnitDisplay(unitTypeId);
     const getAgeName = helper?.fGVGagesname || fallbackGVGagesname;
     const eraText = getAgeName(eraId);
 
@@ -193,8 +202,10 @@ function armyUnitManagementService(msg, deps = {}) {
       if (isRogue) {
         rogues += units;
       } else {
+        seenNonRogueIds.add(unitTypeId);
         if (isInitialSnapshot) {
           ArmyUnits[unitTypeId] = (ArmyUnits[unitTypeId] ?? 0) + units;
+          ArmyUnitMeta[unitTypeId] = { era: eraId, name: unitName };
           unitsPerEra.push({
             era: eraId,
             name: unitName,
@@ -216,9 +227,32 @@ function armyUnitManagementService(msg, deps = {}) {
             change,
             text: `${eraText}: ${unitName} ${units} ${diffHtml}`.trimEnd(),
           });
+          if (change !== 0) {
+            unitChanges.push({ era: eraId, name: unitName, change });
+          }
         }
         allUnits += units;
       }
+    }
+  }
+
+  if (!isInitialSnapshot) {
+    for (const [unitTypeId, baseCount] of Object.entries(ArmyUnits)) {
+      if (unitTypeId === 'rogue' || seenNonRogueIds.has(unitTypeId)) continue;
+      const numericBase = Number(baseCount) || 0;
+      if (numericBase <= 0) continue;
+      const storedMeta = ArmyUnitMeta[unitTypeId];
+      const meta =
+        storedMeta ||
+        (() => {
+          const { eraId, unitName } = resolveUnitDisplay(unitTypeId);
+          return { era: eraId, name: unitName };
+        })();
+      unitChanges.push({
+        era: meta.era,
+        name: meta.name,
+        change: -numericBase,
+      });
     }
   }
 
@@ -247,6 +281,7 @@ function armyUnitManagementService(msg, deps = {}) {
       diff,
       unitsDiff,
       unitsPerEra,
+      unitChanges,
       armySize,
       showArmy: isArmyVisible,
       fallbackDiv: defaultState?.armyDIV,
@@ -265,12 +300,14 @@ function armyUnitManagementService(msg, deps = {}) {
     diff,
     unitsDiff,
     unitsPerEra,
+    unitChanges,
     armyUnits: ArmyUnits,
   };
 }
 
 function clearArmyUnits() {
   ArmyUnits = {};
+  ArmyUnitMeta = {};
   hasArmyBaseline = false;
   baselineAllUnits = 0;
 }
@@ -313,6 +350,7 @@ Object.defineProperty(exportsObj, 'ArmyUnits', {
   get: () => ArmyUnits,
   set: (val) => {
     ArmyUnits = val || {};
+    ArmyUnitMeta = {};
     hasArmyBaseline = Object.keys(ArmyUnits).length > 0;
     baselineAllUnits = Object.entries(ArmyUnits).reduce(
       (sum, [id, count]) => (id === 'rogue' ? sum : sum + (Number(count) || 0)),

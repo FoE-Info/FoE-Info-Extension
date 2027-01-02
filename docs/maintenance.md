@@ -1,26 +1,30 @@
 # FoE-Info maintenance record
 
-## 2027-01-02 · Show total `Units` diff and fix Army session baseline tracking
+## 2027-01-02 · Redesign Army panel changes summary and fix session baseline tracking
 
-Investigated the Army panel during live GBG fighting and identified three
-tracking/display defects in `ArmyUnitManagementService` and `armyPanel`:
+Investigated the Army panel during live GBG fighting and redesigned how unit
+gains and losses are tracked and displayed:
 
-- **Missing total `Units:` diff (`src/js/msg/ArmyUnitManagementService.js`,
-  `src/js/ui/armyPanel.js`, `src/js/ui/armyCopy.js`):** Previously only
-  `Rogues` computed and rendered a signed `diff` in the `Total` summary;
-  non-rogue losses/gains only appeared on individual unit rows (which can be
-  scrolled below the fold when fighting with older-era units). Added
-  `unitsDiff` (`allUnits - baselineAllUnits`), rendered it next to `Units:`
-  with `.toLocaleString()` formatting alongside `Rogues`, and updated
-  `formatArmyCopy` to retain signed changes on both summary lines.
+- **Top-level `Changes` summary and clean era inventory
+  (`src/js/msg/ArmyUnitManagementService.js`, `src/js/ui/armyPanel.js`,
+  `src/js/ui/armyCopy.js`, `src/i18n/*.json`):** Added `unitsDiff`
+  (`allUnits - baselineAllUnits`) next to `Units:` alongside `Rogues:` in the
+  `Total` header. Moved per-unit signed changes out of the era inventory rows
+  into a compact `Changes` table (`#armyChanges`, localized via `army_changes`
+  across all 7 locales) directly under `Rogues:`, hidden when no non-rogue
+  units have changed. Each row shows `<Unit Name> (<ERA>)` and its net session
+  delta (including units depleted to `0`), keeping `Rogues` on the `Total`
+  line without a duplicate row. The era inventory table (`#armyInventoryTable`)
+  now displays clean current counts only, and `formatArmyCopy` copies `Total`
+  plus `#armyInventoryTable` without `#armyChanges`.
 - **Session baseline bug for newly acquired and depleted unit types
   (`src/js/msg/ArmyUnitManagementService.js`):** Previously `ArmyUnits[id]`
   initialized lazily whenever `ArmyUnits[id] == null`, so any unit type
   (including Rogues) acquired after the initial snapshot showed `0` change
   instead of `+N`, and depleted unit types omitted from `counts` disappeared
-  without affecting a total diff. Added explicit `hasArmyBaseline` and
-  `baselineAllUnits` tracking (reset by `clearArmyUnits()` and synced when
-  `ArmyUnits` is assigned).
+  without affecting a total diff. Added explicit `hasArmyBaseline`,
+  `baselineAllUnits`, and `ArmyUnitMeta` tracking (reset by `clearArmyUnits()`
+  and synced when `ArmyUnits` is assigned).
 - **Protocol note:** Server unit count updates arrive via
   `ArmyUnitManagementService.getArmyInfo` whenever Army Management is opened
   or units are replaced; `BattlefieldService.startByBattleType` does not push a

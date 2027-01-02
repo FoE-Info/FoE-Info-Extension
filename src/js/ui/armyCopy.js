@@ -11,7 +11,8 @@ function formatArmyCopy(body) {
     `${units?.textContent.trim() || ''}${unitsChange ? ` ${unitsChange}` : ''}`,
     `${rogues?.textContent.trim() || ''}${change ? ` ${change}` : ''}`,
   ];
-  for (const row of body.querySelectorAll('tbody tr')) {
+  const inventoryTable = body.querySelector('#armyInventoryTable');
+  for (const row of (inventoryTable || body).querySelectorAll('tbody tr')) {
     if (row.classList.contains('goods-era-header')) {
       lines.push('', row.textContent.trim());
     } else {
