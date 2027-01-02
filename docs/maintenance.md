@@ -1,5 +1,12 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · CodeQL alert 42 in storage logging test
+
+The flagged URL substring check searched serialized debug output. The test
+now requires a world log and checks every entry for a synthetic webhook
+token. All 18 storage listener tests passed. In a temporary copy, logging
+the raw world object made the new assertion fail. Runtime code is unchanged.
+
 ## 2027-01-02 · Bootstrap with Sass 2
 
 The Sass upgrade failed in Bootstrap 5 luminance calculations. Both style

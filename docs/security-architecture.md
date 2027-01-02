@@ -111,6 +111,8 @@ reporting, and no update pings beyond normal extension update mechanics.
   game tab closes.
 - **Settings** (world selection, donation defaults, webhook/Sheets URLs,
   metric toggles): persisted in `chrome.storage.local`, scoped per game world.
+  Debug logs must redact webhook credentials. The storage listener test
+  checks for a synthetic path token so it also catches partial URL leaks.
 - **Game-derived caches**: player-name caches, Great Building registry
   entries, ScoreDB lookup results, and compacted city entity / lookup metadata
   are persisted in `chrome.storage.local` to survive restarts. City entity

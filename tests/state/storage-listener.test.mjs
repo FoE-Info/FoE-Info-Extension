@@ -572,22 +572,29 @@ test('handleReceiveStorage debug log summarizes snapshot instead of retaining bu
       version: 1,
       entries: { b1: { data: { id: 'b1' } } },
     };
+    const webhookToken = 'private-webhook-token-42';
     const bulkyLookup = { b1: 'https://example.invalid/b1' };
     handleReceiveStorage(
       {
-        'world:en7': { webhooks: { discord: 'https://secret.test/hook' } },
+        'world:en7': {
+          webhooks: { discord: `https://secret.test/hook/${webhookToken}` },
+        },
         'metadata:cityEntities:en7': bulkyEntities,
         'BuildingEntityLookup:en7': bulkyLookup,
       },
       { storage: { updateCache() {}, getCurrentWorld: () => 'en7' } },
     );
 
+    assert.ok(
+      logged.some((args) => args.includes('world:en7')),
+      'expected a debug log for the redacted world',
+    );
     for (const args of logged) {
       const serialized = JSON.stringify(args);
       assert.equal(
-        serialized.includes('https://secret.test/hook'),
+        serialized.includes(webhookToken),
         false,
-        'webhook URL must never appear in debug logs',
+        'webhook token must never appear in debug logs',
       );
       for (const arg of args) {
         if (arg && typeof arg === 'object') {
