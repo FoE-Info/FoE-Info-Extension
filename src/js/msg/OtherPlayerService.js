@@ -390,9 +390,6 @@ function register(dispatcher, options = {}) {
     'GreatBuildingsService',
     'getOtherPlayerOverview',
     (msg) => {
-      if (typeof targetSetConversationRates === 'function') {
-        targetSetConversationRates(null);
-      }
       if (
         Array.isArray(msg?.responseData) &&
         targetGbRegistry?.registerGreatBuilding

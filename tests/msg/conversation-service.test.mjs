@@ -68,6 +68,18 @@ describe('ConversationService Suite', () => {
       gold: 120,
     });
     assert.equal(extractRatesFromTitle('GB 1.92 / 90%'), null);
+    assert.deepEqual(extractRatesFromTitle('1.2 / 2.0'), {
+      copper: 200,
+      gold: 120,
+    });
+    assert.deepEqual(extractRatesFromTitle('Gold 1.2 & Copper 2.0'), {
+      copper: 200,
+      gold: 120,
+    });
+    assert.deepEqual(extractRatesFromTitle('1.9 - 1.2 GBs'), {
+      copper: 190,
+      gold: 120,
+    });
     assert.deepEqual(extractRatesFromTitle('GB 1.95'), {
       copper: 195,
     });

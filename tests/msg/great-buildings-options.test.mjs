@@ -460,6 +460,26 @@ test('Great Buildings Options & Donation Helper Suite', async (t) => {
         selected.currentTier = { value: 'copper' };
         showGreatBuldingDonation();
         assert.equal(greatBuildingsState.getDonation().currentPercent, 195);
+        // Non-slash multi-rate titles (including Gold-first order) set both tiers
+        getConversation({ responseData: { title: 'Gold 1.2 & Copper 2.0' } });
+        selected.currentTier = { value: 'gold' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 120);
+        selected.currentTier = { value: 'copper' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 200);
+
+        // Closing a thread (markMessageRead) clears conversation rates back to configured values
+        const { markMessageRead } =
+          await import('../../src/js/msg/ConversationService.js');
+        markMessageRead();
+        selected.currentTier = { value: 'gold' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 110);
+        selected.currentTier = { value: 'copper' };
+        showGreatBuldingDonation();
+        assert.equal(greatBuildingsState.getDonation().currentPercent, 195);
+
         getConversation({ responseData: { title: 'No rate here' } });
         selected.currentTier = { value: 'gold' };
         showGreatBuldingDonation();

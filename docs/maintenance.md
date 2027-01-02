@@ -21,6 +21,26 @@ correctly used the Gold Arc bonus (`11574FP`). Root causes:
   into visited cities and social-bar GB overviews. Both handlers now call
   `setConversationRates(null)` so non-chat GB views always use the configured
   Copper and Gold rates.
+- **Live multi-view GB sweep (2027-01-02):** Passive CDP observation across
+  25+ Copper and Gold GBs (own city, social-bar overviews, multiple guild
+  threads, and visited cities) verified zero console errors and accurate Copper
+  vs. Gold tiering (including level 101–152 Space-Age Copper GBs) and exposed
+  two live protocol behaviors:
+  1. Clicking a GB attachment inside Message Center fires
+     `GreatBuildingsService.getOtherPlayerOverview` before
+     `OtherPlayerService.getOtherPlayerCityMapEntity` + `getConstruction`, so
+     clearing `conversationRates` in `getOtherPlayerOverview` wiped out active
+     thread rates (`1.92 / 1.2`). Meanwhile, closing/leaving a thread always
+     fires `ConversationService.markMessageRead`. Moved the clear from
+     `getOtherPlayerOverview` to `ConversationService.markMessageRead` (keeping
+     `OtherPlayerService.visitPlayer` and Message Center overview resets as
+     well) and promoted `ConversationService.markMessageRead` out of `deferred`
+     in `scripts/rpc-contract.config.json`.
+  2. Real guild threads also list two rates without a `/` separator and in
+     either order (observed `["1.2", "2.0"]` and `["1.9", "1.2"]`). Updated
+     `extractRatesFromTitle` in `src/js/fn/rateParser.js` to extract all rate
+     tokens and map `>= 150%` to Copper and `< 150%` to Gold regardless of
+     separator or order.
 - **Regression tests:** Updated `tests/msg/conversation-service.test.mjs`,
   `tests/msg/great-buildings-options.test.mjs`, and
   `tests/msg/social-services-registration.test.mjs`.

@@ -84,6 +84,7 @@ test('OtherPlayerService & ConversationService Registration Suite', async (t) =>
       'ConversationService.getOverview',
       'ConversationService.getNewMessage',
       'ConversationService.getConversation',
+      'ConversationService.markMessageRead',
     ];
 
     for (const exp of expected) {
@@ -156,11 +157,12 @@ test('OtherPlayerService & ConversationService Registration Suite', async (t) =>
       assert.equal(visitCalled, true);
       assert.deepEqual(clearedConversationRates, [null]);
 
-      // GreatBuildingsService.getOtherPlayerOverview also clears stale chat rates
+      // GreatBuildingsService.getOtherPlayerOverview also runs when clicking GB
+      // attachments inside a chat thread, so it must NOT clear conversationRates
       handlers['GreatBuildingsService.getOtherPlayerOverview']({
         responseData: [],
       });
-      assert.deepEqual(clearedConversationRates, [null, null]);
+      assert.deepEqual(clearedConversationRates, [null]);
     },
   );
 

@@ -40,7 +40,6 @@
     "ArmyUnitManagementService.saveTemplate",
     "BonusService.getBonuses",
     "CityMapService.getNextId",
-    "ConversationService.markMessageRead",
     "FriendsTavernService.getOtherTavernStates",
     "FriendsTavernService.getSittingPlayersCount",
     "GuildRaidsMapService.getNodeExtendedInfo",

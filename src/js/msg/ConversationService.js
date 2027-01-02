@@ -166,6 +166,10 @@ function getNewMessage(msg) {
   }
 }
 
+function markMessageRead() {
+  setConversationRates(null);
+}
+
 function getPercent(title) {
   try {
     if (!title || title === '') return;
@@ -183,6 +187,7 @@ function register(dispatcher, options = {}) {
   const targetGetConversation = options.getConversation || getConversation;
   const targetGetNewMessage =
     options.getNewMessage || getNewMessage || targetConversationService;
+  const targetMarkMessageRead = options.markMessageRead || markMessageRead;
 
   dispatcher.register('ConversationService', 'getTeasers', (msg, req, ctx) =>
     targetConversationService(msg, req, ctx),
@@ -206,6 +211,11 @@ function register(dispatcher, options = {}) {
     'getConversation',
     (msg, req, ctx) => targetGetConversation(msg, req, ctx),
   );
+  dispatcher.register(
+    'ConversationService',
+    'markMessageRead',
+    (msg, req, ctx) => targetMarkMessageRead(msg, req, ctx),
+  );
 
   logger?.debug?.('ConversationService registered RPC handlers');
   return this;
@@ -219,6 +229,7 @@ module.exports = {
   ConversationService: conversationServiceExport,
   getConversation,
   getNewMessage,
+  markMessageRead,
   getLatestMessage,
   renderTargetMessage,
   extractRateFromTitle,

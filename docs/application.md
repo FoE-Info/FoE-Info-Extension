@@ -48,7 +48,10 @@ The City Overview displays this combined Gold bonus.
 Copper (default 190%) and Gold (default 120%) donation rates are both
 configurable per world in Options; a rate specified in a conversation title
 still takes precedence.
-Titles such as `1.92 / 1.2` specify the Copper rate first and Gold rate second.
+Titles with two rates (such as `1.92 / 1.2`, `1.9 - 1.2`, or `1.2 & 2.0`) set
+both Copper (`>= 150%`) and Gold (`< 150%`); single-rate titles override only
+their matching tier, and closing a thread or visiting another player's city
+restores the configured Options rates.
 
 ### Panel Notes
 

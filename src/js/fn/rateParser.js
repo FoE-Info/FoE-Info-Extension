@@ -28,6 +28,8 @@ function extractRateFromTitle(title) {
   return 0;
 }
 
+const RATE_TOKEN_RE = /(?:^|[^\d.,])([12][.,]\d{1,2}|\d{2,3}%)(?!\d|[.,]\d)/g;
+
 function extractRatesFromTitle(title) {
   if (!title || typeof title !== 'string') return null;
 
@@ -35,17 +37,29 @@ function extractRatesFromTitle(title) {
     /(?:^|[^\d.,])([12][.,]\d{1,2}|\d{2,3}%)\s*\/\s*([12][.,]\d{1,2}|\d{2,3}%)(?!\d|[.,]\d)/,
   );
   if (pair) {
-    const copper = extractRateFromTitle(pair[1]);
-    const gold = extractRateFromTitle(pair[2]);
-    return copper && gold ? { copper, gold } : null;
+    const first = extractRateFromTitle(pair[1]);
+    const second = extractRateFromTitle(pair[2]);
+    if (!first || !second) return null;
+    if (first < 150 && second >= 150) return { copper: second, gold: first };
+    return { copper: first, gold: second };
   }
 
-  const rate = extractRateFromTitle(title);
-  if (!rate) return null;
-  // Single-rate threads apply only to their matching tier (>=150% Copper,
-  // <150% Gold) so a 1.9 thread never overwrites the configured Gold rate
-  // (and a 1.2 Gold thread never overwrites the configured Copper rate).
-  return rate >= 150 ? { copper: rate } : { gold: rate };
+  const rates = [];
+  for (const match of title.matchAll(RATE_TOKEN_RE)) {
+    const val = extractRateFromTitle(match[1]);
+    if (val) rates.push(val);
+  }
+  if (rates.length === 0) return null;
+
+  // Map non-slash rates by tier (>=150% Copper, <150% Gold) so multi-rate
+  // titles like "1.2 Gold & 2.0 Copper" or "1.9 - 1.2" set both tiers in any
+  // order, and single-rate titles only override their matching tier.
+  const result = {};
+  for (const val of rates) {
+    if (val >= 150 && result.copper === undefined) result.copper = val;
+    else if (val < 150 && result.gold === undefined) result.gold = val;
+  }
+  return Object.keys(result).length > 0 ? result : null;
 }
 
 module.exports = { extractRateFromTitle, extractRatesFromTitle };
