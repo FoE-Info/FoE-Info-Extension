@@ -61,18 +61,46 @@ function parseEntityMetadataProduction({
   if (!meta) return;
 
   const stateClass = entity?.state?.__class__;
-  if (stateClass === 'IdleState' || stateClass === 'UnconnectedState') {
+  if (stateClass === 'IdleState') {
     return;
   }
 
-  const eraComp =
-    meta.components?.[bEra] ||
-    meta.components?.[targetEra] ||
-    meta.components?.AllAge ||
-    null;
+  const noAgeComp = meta.components?.NoAge || null;
   const allAgeComp = meta.components?.AllAge || null;
-  const prodComp = eraComp?.production || allAgeComp?.production || null;
-  const lookup = eraComp?.lookup?.rewards || allAgeComp?.lookup?.rewards || {};
+  let eraComp = null;
+  let selectedComponentKey = null;
+  const candidates = [
+    [bEra, meta.components?.[bEra]],
+    [targetEra, meta.components?.[targetEra]],
+    ['NoAge', noAgeComp],
+    ['AllAge', allAgeComp],
+  ];
+  for (const [key, comp] of candidates) {
+    if (comp) {
+      eraComp = comp;
+      selectedComponentKey = key;
+      break;
+    }
+  }
+  const prodComp =
+    eraComp?.production ||
+    noAgeComp?.production ||
+    allAgeComp?.production ||
+    null;
+  const lookup =
+    eraComp?.lookup?.rewards ||
+    noAgeComp?.lookup?.rewards ||
+    allAgeComp?.lookup?.rewards ||
+    {};
+
+  logger.debug('parseEntityMetadataProduction components resolved', {
+    entityId: entity?.cityentity_id,
+    bEra,
+    targetEra,
+    selectedComponentKey,
+    prevEra,
+    nextEra,
+  });
 
   // 1. Production component options
   if (
@@ -185,12 +213,13 @@ function parseEntityMetadataProduction({
         a.__class__ === 'AddResourcesToGuildTreasuryAbility' &&
         a.additionalResources
       ) {
-        const eraKey = bEra || targetEra;
-        const erasToScan = ['AllAge'];
-        if (eraKey && eraKey !== 'AllAge') {
-          erasToScan.push(eraKey);
-        } else if (targetEra && targetEra !== 'AllAge') {
-          erasToScan.push(targetEra);
+        const erasToScan = [];
+        const seen = new Set();
+        for (const k of ['AllAge', 'NoAge', bEra, targetEra]) {
+          if (k && !seen.has(k)) {
+            erasToScan.push(k);
+            seen.add(k);
+          }
         }
         for (const k of erasToScan) {
           if (a.additionalResources[k]?.resources) {
@@ -198,12 +227,13 @@ function parseEntityMetadataProduction({
           }
         }
       } else if (a.additionalResources) {
-        const eraKey = bEra || targetEra;
-        const erasToScan = ['AllAge'];
-        if (eraKey && eraKey !== 'AllAge') {
-          erasToScan.push(eraKey);
-        } else if (targetEra && targetEra !== 'AllAge') {
-          erasToScan.push(targetEra);
+        const erasToScan = [];
+        const seen = new Set();
+        for (const k of ['AllAge', 'NoAge', bEra, targetEra]) {
+          if (k && !seen.has(k)) {
+            erasToScan.push(k);
+            seen.add(k);
+          }
         }
         for (const k of erasToScan) {
           if (a.additionalResources[k]?.resources) {

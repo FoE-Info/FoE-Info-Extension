@@ -8,6 +8,29 @@ const { escapeHTMLAttribute } = require('../../utils/escape.js');
 
 const BigNumber = require('bignumber.js');
 const { getEraAcronym, ERA_ORDER } = require('../../calc/utils/eraUtils.js');
+const { createLogger } = require('../../utils/logger.js');
+
+const logger = createLogger('statFormatters');
+
+function toHalfUpGoodsBn(val) {
+  if (val === null || val === undefined) return new BigNumber(0);
+  const bn = BigNumber.isBigNumber(val) ? val : new BigNumber(val);
+  if (bn.isNaN() || !bn.isFinite()) return new BigNumber(0);
+  return bn.integerValue(BigNumber.ROUND_HALF_UP);
+}
+
+function formatHalfUpGoodsNumber(val, options = {}) {
+  const bn = BigNumber.isBigNumber(val) ? val : new BigNumber(val);
+  if (bn.isNaN() || !bn.isFinite()) return formatStatNumber(0, options);
+  const rounded = bn.integerValue(BigNumber.ROUND_HALF_UP);
+  if (!bn.isEqualTo(rounded)) {
+    logger.debug('goods format half-up', {
+      preRound: bn.toString(),
+      rounded: rounded.toString(),
+    });
+  }
+  return formatStatNumber(rounded, options);
+}
 
 function formatStatNumber(val, options = {}) {
   if (val === null || val === undefined) return '0';
@@ -122,14 +145,16 @@ function buildUnaidedIndicatorHTML({
   const titleText = `${tr('unaided_buildings', 'Unaided Buildings')} (${totalCount})`;
   const escapedTitle = escapeHtml(titleText);
 
+  const isGoodsResource = resource === 'goods';
+  const fmt = isGoodsResource ? formatHalfUpGoodsNumber : formatStatNumber;
   const itemsHTML = unaidedList
     .map(
       (item) =>
-        `<div style="color: #e9ecef; margin-bottom: 2px;">• <strong style="color: #ffffff;">${escapeHtml(item.name)}${item.count > 1 ? ` (x${item.count})` : ''}</strong>: <span style="color: #ffca2c;">-${formatStatNumber(item.diff, { exact, comma: true })}</span></div>`,
+        `<div style="color: #e9ecef; margin-bottom: 2px;">• <strong style="color: #ffffff;">${escapeHtml(item.name)}${item.count > 1 ? ` (x${item.count})` : ''}</strong>: <span style="color: #ffca2c;">-${fmt(item.diff, { exact, comma: true })}</span></div>`,
     )
     .join('');
 
-  const body = `<div class="pop unaided-popover"><div class="py-1 px-2 mb-2 d-flex align-items-center gap-1" style="font-size: 11px; background-color: rgba(255, 193, 7, 0.15); border: 1px solid rgba(255, 193, 7, 0.35); color: #ffca2c; border-radius: 4px;"><span class="material-icons-outlined" style="font-size: 15px; color: #ffca2c;">warning</span><strong style="color: #ffca2c;">${tr('mass_self_aid_recommended', 'Mass Self-Aid recommended before collection!')}</strong></div><div class="mb-2" style="font-size: 11px; line-height: 1.4;"><div style="color: #e9ecef;"><span style="color: #adb5bd;">${tr('actual_yield', 'Actual')}:</span> <strong style="color: #ffffff;">${formatStatNumber(currentVal, { exact, comma: true })}</strong></div><div style="color: #e9ecef;"><span style="color: #adb5bd;">${tr('max_yield', 'Max')}:</span> <strong style="color: #ffffff;">${formatStatNumber(maxVal, { exact, comma: true })}</strong></div><div style="color: #ffca2c;"><span style="color: #adb5bd;">${tr('missing_yield', 'Missing')}:</span> <strong style="color: #ffca2c;">-${formatStatNumber(diffVal, { exact, comma: true })}</strong></div></div><div class="unaided-building-list" style="font-size: 11px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px;"><div class="mb-1" style="color: #adb5bd; font-weight: 500;">${tr('unaided_buildings', 'Unaided Buildings')} (${totalCount}):</div>${itemsHTML}</div></div>`;
+  const body = `<div class="pop unaided-popover"><div class="py-1 px-2 mb-2 d-flex align-items-center gap-1" style="font-size: 11px; background-color: rgba(255, 193, 7, 0.15); border: 1px solid rgba(255, 193, 7, 0.35); color: #ffca2c; border-radius: 4px;"><span class="material-icons-outlined" style="font-size: 15px; color: #ffca2c;">warning</span><strong style="color: #ffca2c;">${tr('mass_self_aid_recommended', 'Mass Self-Aid recommended before collection!')}</strong></div><div class="mb-2" style="font-size: 11px; line-height: 1.4;"><div style="color: #e9ecef;"><span style="color: #adb5bd;">${tr('actual_yield', 'Actual')}:</span> <strong style="color: #ffffff;">${fmt(currentVal, { exact, comma: true })}</strong></div><div style="color: #e9ecef;"><span style="color: #adb5bd;">${tr('max_yield', 'Max')}:</span> <strong style="color: #ffffff;">${fmt(maxVal, { exact, comma: true })}</strong></div><div style="color: #ffca2c;"><span style="color: #adb5bd;">${tr('missing_yield', 'Missing')}:</span> <strong style="color: #ffca2c;">-${fmt(diffVal, { exact, comma: true })}</strong></div></div><div class="unaided-building-list" style="font-size: 11px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px;"><div class="mb-1" style="color: #adb5bd; font-weight: 500;">${tr('unaided_buildings', 'Unaided Buildings')} (${totalCount}):</div>${itemsHTML}</div></div>`;
 
   const escapedBody = body.replace(/'/g, '&#39;').replace(/"/g, '&quot;');
 
@@ -151,7 +176,10 @@ function formatGoodsDisplay(stats = {}, playerInfo = {}) {
           (ERA_ORDER.indexOf(getEraAcronym(b)) || 999),
       );
       return entries
-        .map(([era, amt]) => `${getEraAcronym(era)}:${formatStatNumber(amt)}`)
+        .map(
+          ([era, amt]) =>
+            `${getEraAcronym(era)}:${formatHalfUpGoodsNumber(amt)}`,
+        )
         .join(' ');
     }
   }
@@ -161,7 +189,7 @@ function formatGoodsDisplay(stats = {}, playerInfo = {}) {
     total !== null &&
     (BigNumber.isBigNumber(total) ? !total.isZero() : total !== 0)
   ) {
-    return formatStatNumber(total, { exact: true, comma: true });
+    return formatHalfUpGoodsNumber(total, { exact: true, comma: true });
   }
 
   return playerInfo.goodsHTML || stats.goodsHTML || '';
@@ -228,7 +256,7 @@ function formatGoodsHTML(
         .map(([era, amt]) => {
           const acronym = getEraAcronym(era);
           const age = era.toLowerCase();
-          const displayAmt = formatStatNumber(amt, { exact });
+          const displayAmt = formatHalfUpGoodsNumber(amt, { exact });
           const rawTip =
             tooltips[era] ||
             tooltips[acronym] ||
@@ -262,7 +290,9 @@ function formatGoodsHTML(
 
   if (total !== null || escapedTip) {
     const totalDisplay =
-      total !== null ? formatStatNumber(total, { exact, comma: true }) : '';
+      total !== null ?
+        formatHalfUpGoodsNumber(total, { exact, comma: true })
+      : '';
     const trimmedBoost = boostText ? boostText.trim() : '';
     const trailingHTML =
       trimmedBoost || unaidedHTML ?
@@ -431,6 +461,8 @@ function formatUnitsHTML(
 }
 
 module.exports = {
+  toHalfUpGoodsBn,
+  formatHalfUpGoodsNumber,
   formatStatNumber,
   formatPercent,
   formatEraName,

@@ -15,10 +15,17 @@
 
 const BigNumber = require('bignumber.js');
 const { toBigNumber } = require('../utils/bignumberUtils.js');
+const { createLogger } = require('../../utils/logger.js');
+const { getBuildingEra, getEraAcronym } = require('../utils/eraUtils.js');
+
+const logger = createLogger('DailyProductionAidCalculator');
+
 const {
   isEntityMotivatable,
   isEntityAided,
   extractEntityProductionData,
+  requiresRoad,
+  isStreetDisconnected,
 } = require('./entityProductionParser.js');
 const {
   recordUnaided,
@@ -104,6 +111,30 @@ function calculateDailyProductionAid({
     const bName =
       helper?.fEntityNameTrim ? helper.fEntityNameTrim(eid) : meta?.name || eid;
 
+    const isGBForDisconnect =
+      entity?.type === 'greatbuilding' ||
+      meta?.type === 'greatbuilding' ||
+      String(entity.cityentity_id || '').startsWith('X_');
+    if (
+      !isGBForDisconnect &&
+      isStreetDisconnected(entity) &&
+      requiresRoad(meta)
+    ) {
+      const bEraDisc = getBuildingEra(entity, playerEra);
+      logger.debug(
+        'per-building diff',
+        String(eid),
+        String(bEraDisc),
+        'disconnected',
+        'none',
+        '0',
+        'goods:1,clan:1,fp:1',
+        '0',
+        '0',
+      );
+      continue;
+    }
+
     const isMotivatable = isEntityMotivatable(entity, meta);
     const isAided = isEntityAided(entity, meta);
 
@@ -121,20 +152,33 @@ function calculateDailyProductionAid({
       resourceDefMap,
     });
 
-    if (maxProd.isBoostable) {
+    const isFpBoostableMax =
+      maxProd.boostSet ? maxProd.boostSet.fpBoostable : maxProd.isBoostable;
+    const isGoodsBoostableMax =
+      maxProd.boostSet ? maxProd.boostSet.goodsBoostable : true;
+    const isClanBoostableMax =
+      maxProd.boostSet ? maxProd.boostSet.clanBoostable : maxProd.isBoostable;
+
+    if (isFpBoostableMax) {
       maxBoostableFp = maxBoostableFp.plus(maxProd.fp);
       currentBoostableFp = currentBoostableFp.plus(curProd.fp);
+    } else {
+      maxUnboostableFp = maxUnboostableFp.plus(maxProd.fp);
+      currentUnboostableFp = currentUnboostableFp.plus(curProd.fp);
+    }
+    if (isGoodsBoostableMax) {
       maxBoostableGoods = maxBoostableGoods.plus(maxProd.goods);
       currentBoostableGoods = currentBoostableGoods.plus(curProd.goods);
+    } else {
+      maxUnboostableGoods = maxUnboostableGoods.plus(maxProd.goods);
+      currentUnboostableGoods = currentUnboostableGoods.plus(curProd.goods);
+    }
+    if (isClanBoostableMax) {
       maxBoostableClanGoods = maxBoostableClanGoods.plus(maxProd.clanGoods);
       currentBoostableClanGoods = currentBoostableClanGoods.plus(
         curProd.clanGoods,
       );
     } else {
-      maxUnboostableFp = maxUnboostableFp.plus(maxProd.fp);
-      currentUnboostableFp = currentUnboostableFp.plus(curProd.fp);
-      maxUnboostableGoods = maxUnboostableGoods.plus(maxProd.goods);
-      currentUnboostableGoods = currentUnboostableGoods.plus(curProd.goods);
       maxUnboostableClanGoods = maxUnboostableClanGoods.plus(maxProd.clanGoods);
       currentUnboostableClanGoods = currentUnboostableClanGoods.plus(
         curProd.clanGoods,
@@ -146,7 +190,7 @@ function calculateDailyProductionAid({
         maxBaseGoodsByEra[eraKey] = (
           maxBaseGoodsByEra[eraKey] || new BigNumber(0)
         ).plus(amtBn);
-        if (maxProd.isBoostable) {
+        if (isGoodsBoostableMax) {
           maxBaseBoostableGoodsByEra[eraKey] = (
             maxBaseBoostableGoodsByEra[eraKey] || new BigNumber(0)
           ).plus(amtBn);
@@ -161,6 +205,33 @@ function calculateDailyProductionAid({
         ).plus(amtBn);
       }
     }
+
+    const bEraLog = getBuildingEra(entity, playerEra);
+    const curSourceLog = String(curProd.source || maxProd.source || 'unknown');
+    const curGoodsStr = (() => {
+      const entries = Object.entries(curProd.goodsByEra || {});
+      if (entries.length === 0) return 'none';
+      return entries
+        .map(([era, bn]) => {
+          let acr = era;
+          try {
+            acr = getEraAcronym(era);
+          } catch {}
+          return `${acr}:${bn.toString()}`;
+        })
+        .join(', ');
+    })();
+    logger.debug(
+      'per-building diff',
+      String(eid),
+      String(bEraLog),
+      curSourceLog,
+      curGoodsStr,
+      curProd.clanGoods.toString(),
+      `goods:${maxProd.boostSet?.goodsBoostable ? 1 : 0},clan:${maxProd.boostSet?.clanBoostable ? 1 : 0},fp:${maxProd.boostSet?.fpBoostable ? 1 : 0}`,
+      maxProd.fp.toString(),
+      curProd.fp.toString(),
+    );
 
     if (maxProd.fp.gt(0)) {
       maxFpBuildings.push({

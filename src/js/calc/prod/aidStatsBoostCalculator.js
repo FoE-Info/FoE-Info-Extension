@@ -9,6 +9,9 @@
 
 const BigNumber = require('bignumber.js');
 const { toBigNumber } = require('../utils/bignumberUtils.js');
+const { createLogger } = require('../../utils/logger.js');
+
+const logger = createLogger('aidStatsBoostCalculator');
 
 /**
  * Applies a percentage boost to a BigNumber base amount.
@@ -152,10 +155,24 @@ function recalculateAidStatsBoosts(aidStats, boosts = {}) {
             .dividedBy(100)
             .integerValue(BigNumber.ROUND_HALF_UP)
         : new BigNumber(0);
-      aidStats.max.goodsByEra[eraKey] = unboostablePart
-        .plus(boostablePart)
-        .plus(boostAmt);
+      const rawTotal = unboostablePart.plus(boostablePart).plus(boostAmt);
+      const rounded = rawTotal.integerValue(BigNumber.ROUND_HALF_UP);
+      logger.debug('max goodsByEra half-up', {
+        era: eraKey,
+        preRound: rawTotal.toString(),
+        rounded: rounded.toString(),
+      });
+      aidStats.max.goodsByEra[eraKey] = rounded;
     }
+    const maxEraSum = Object.values(aidStats.max.goodsByEra).reduce(
+      (acc, v) => acc.plus(v),
+      new BigNumber(0),
+    );
+    aidStats.max.goods = maxEraSum;
+  } else if (aidStats.max.goods && !aidStats.max.goods.isInteger()) {
+    aidStats.max.goods = aidStats.max.goods.integerValue(
+      BigNumber.ROUND_HALF_UP,
+    );
   }
 
   if (aidStats.current.baseGoodsByEra) {
@@ -163,11 +180,24 @@ function recalculateAidStatsBoosts(aidStats, boosts = {}) {
     for (const [eraKey, baseAmt] of Object.entries(
       aidStats.current.baseGoodsByEra,
     )) {
-      aidStats.current.goodsByEra[eraKey] = applyBoost(
-        baseAmt,
-        goodsBoostPercent,
-      );
+      const raw = applyBoost(baseAmt, goodsBoostPercent);
+      const rounded = raw.integerValue(BigNumber.ROUND_HALF_UP);
+      logger.debug('current goodsByEra half-up', {
+        era: eraKey,
+        preRound: raw.toString(),
+        rounded: rounded.toString(),
+      });
+      aidStats.current.goodsByEra[eraKey] = rounded;
     }
+    const curEraSum = Object.values(aidStats.current.goodsByEra).reduce(
+      (acc, v) => acc.plus(v),
+      new BigNumber(0),
+    );
+    aidStats.current.goods = curEraSum;
+  } else if (aidStats.current.goods && !aidStats.current.goods.isInteger()) {
+    aidStats.current.goods = aidStats.current.goods.integerValue(
+      BigNumber.ROUND_HALF_UP,
+    );
   }
 
   // 3. Clan Goods Boost (grouped in units of 5)

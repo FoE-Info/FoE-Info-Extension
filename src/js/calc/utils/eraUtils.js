@@ -90,6 +90,9 @@ function getBuildingEra(entity, playerEra = 'StellarAgeDiscovery') {
   if (!entity || !entity.cityentity_id) return playerEra;
   const parts = String(entity.cityentity_id).split('_');
   const prefixEra = parts[1];
+  if (prefixEra === 'NoAge') {
+    return playerEra;
+  }
   if (prefixEra === 'MultiAge' && entity.level != null) {
     return getEraByIndex(entity.level) || playerEra;
   }
@@ -110,7 +113,7 @@ function cleanBaseEntityId(id) {
   return String(id)
     .replace(/^building_entity_/, '')
     .replace(/^(W_|R_|X_|L_|D_|B_|M_|S_|P_|G_|Q_)/, '')
-    .replace(/^(MultiAge_|AllAge_)/, '');
+    .replace(/^(MultiAge_|AllAge_|NoAge_)/, '');
 }
 
 /** @type {Record<string, string>} */

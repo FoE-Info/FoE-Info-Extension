@@ -17,6 +17,7 @@ const TOP_LEVEL_FIELDS = [
   'strategy_points_for_upgrade',
   'maxTier',
   'tier',
+  'street_connection_level',
 ];
 
 const KEPT_ABILITIES = new Set([
@@ -273,6 +274,15 @@ function compactComponents(components) {
         : {};
     }
 
+    const streetReq =
+      comp.streetConnectionRequirement || comp.street_connection_requirement;
+    if (streetReq && typeof streetReq === 'object') {
+      co.streetConnectionRequirement =
+        streetReq.requiredLevel !== undefined ?
+          { requiredLevel: streetReq.requiredLevel }
+        : {};
+    }
+
     if (Array.isArray(comp.boosts?.boosts) && comp.boosts.boosts.length) {
       const boosts = comp.boosts.boosts
         .map((b) => projectBoost(b))
@@ -332,6 +342,21 @@ function compactCityEntityMetadata(entity) {
 
   for (const key of TOP_LEVEL_FIELDS) {
     if (entity[key] !== undefined) out[key] = entity[key];
+  }
+
+  if (entity.requirements?.street_connection_level !== undefined) {
+    out.requirements = {
+      street_connection_level: entity.requirements.street_connection_level,
+    };
+  }
+  if (
+    entity.streetConnectionRequirement &&
+    typeof entity.streetConnectionRequirement === 'object'
+  ) {
+    out.streetConnectionRequirement =
+      entity.streetConnectionRequirement.requiredLevel !== undefined ?
+        { requiredLevel: entity.streetConnectionRequirement.requiredLevel }
+      : {};
   }
 
   if (entity.passive_bonus?.type !== undefined) {

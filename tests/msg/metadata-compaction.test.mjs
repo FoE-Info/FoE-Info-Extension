@@ -586,7 +586,8 @@ test('compactCityEntityMetadata strips unused metadata bloat, preserves all eras
   const compacted = compactCityEntityMetadata(genericEventBldg);
 
   assert.equal('description' in compacted, false);
-  assert.equal('requirements' in compacted, false);
+  assert.deepEqual(compacted.requirements, { street_connection_level: 1 });
+  assert.equal('resources' in compacted.requirements, false);
   assert.equal('construction_time' in compacted, false);
   assert.equal('placement' in compacted.components.AllAge, false);
   assert.equal('appearance' in compacted.components.AllAge, false);
