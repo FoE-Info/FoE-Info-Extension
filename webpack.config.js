@@ -76,11 +76,7 @@ module.exports = (env = {}, argv = {}) => {
                 sassOptions: {
                   style: isProdMode ? 'compressed' : 'expanded',
                   quietDeps: true,
-                  silenceDeprecations: [
-                    'color-functions',
-                    'global-builtin',
-                    'import',
-                  ],
+                  silenceDeprecations: ['global-builtin', 'import'],
                 },
               },
             },

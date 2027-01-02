@@ -1,5 +1,12 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Bootstrap with Sass 2
+
+The Sass upgrade failed in Bootstrap 5 luminance calculations. Both style
+entries now import a shared partial that restores rounded RGB channels.
+The production build passed locally. Remove the helpers when Bootstrap
+no longer calls the legacy channel functions.
+
 ## 2027-01-02 · Keep temporary verification clones out of the home directory
 
 Earlier clean-clone verification runs created throwaway `mktemp -d` clones
