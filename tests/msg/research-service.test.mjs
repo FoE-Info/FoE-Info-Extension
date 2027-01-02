@@ -292,3 +292,33 @@ test('research metadata download retries failures and identifies its payload', a
   assert.equal(await load(), true);
   assert.deepEqual(received, [[{ nodes: [] }, { metaId: 'research' }]]);
 });
+
+test('ResearchService does not warn before or during normal lazy metadata resolution', async (t) => {
+  const warnings = [];
+  t.mock.method(console, 'warn', (...args) => warnings.push(args.join(' ')));
+
+  let loaded = false;
+  const city = { ArcBonus: 90, ArcBonusGold: 18, ResearchGoldBonus: 0 };
+  const service = new ResearchService({
+    city,
+    metadata: {
+      getTechnology: (id) =>
+        loaded && id === 'future_era_tech' ?
+          { __class__: 'ResearchTechnology', id, rewards: [] }
+        : null,
+    },
+    onChange: () => {},
+    resolveMetadata: async () => {
+      loaded = true;
+      service.onMetadata();
+      return true;
+    },
+  });
+
+  service.getProgress({ unlockedNodes: ['future_era_tech'] });
+  await Promise.resolve();
+  await Promise.resolve();
+
+  assert.equal(city.ResearchGoldBonus, 0);
+  assert.equal(warnings.length, 0);
+});

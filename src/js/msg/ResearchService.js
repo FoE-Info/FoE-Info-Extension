@@ -91,27 +91,31 @@ class ResearchService {
         }
       }
     }
-    if (!foundTechnology && this.unlockedNodes.size > 0) {
-      if (!this.warnedMissingMetadata) {
-        logger.warn(
-          'Research metadata is unavailable; Gold rewards may be incomplete',
-        );
-        this.warnedMissingMetadata = true;
-      }
-    } else {
-      this.warnedMissingMetadata = false;
-    }
     this.setBonus(bonus);
-    if (!this.metadataPending) {
-      this.metadataPending = true;
-      Promise.resolve(this.resolveMetadata())
-        .catch((error) =>
-          logger.warn('Failed to resolve research metadata:', error),
-        )
-        .finally(() => {
-          this.metadataPending = false;
-        });
+    if (foundTechnology) {
+      this.warnedMissingMetadata = false;
+      return;
     }
+    if (this.unlockedNodes.size === 0 || this.metadataPending) return;
+    this.metadataPending = true;
+    Promise.resolve(this.resolveMetadata())
+      .then((loaded) => {
+        if (loaded) return;
+        // Actual HTTP/network failures warn inside MetadataResolver; a missing
+        // lookup URL or uncached session before startup is expected noise-free.
+        if (!this.warnedMissingMetadata) {
+          logger.debug(
+            'Research metadata not yet loaded; Gold research bonus defaults to 0',
+          );
+          this.warnedMissingMetadata = true;
+        }
+      })
+      .catch((error) =>
+        logger.warn('Failed to resolve research metadata:', error),
+      )
+      .finally(() => {
+        this.metadataPending = false;
+      });
   }
 
   setBonus(bonus) {

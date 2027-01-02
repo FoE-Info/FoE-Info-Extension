@@ -1,5 +1,18 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Silence premature `ResearchService` missing-metadata warning
+
+`ResearchService.onMetadata` (`src/js/msg/ResearchService.js`) checked
+`!foundTechnology` and emitted `logger.warn('Research metadata is unavailable;
+Gold rewards may be incomplete')` synchronously **before** invoking lazy
+`resolveResearchMetadata()`, causing a false-positive warning on every session
+(including pre-SAD players such as Future Era who have no Gold research boosts).
+Reordered `onMetadata()` to return early once technologies are resolved, run
+`resolveMetadata()` before reporting absence, and log deferred/uncached
+research lookup state at `debug` level while keeping real CDN fetch errors at
+`warn` level inside `MetadataResolver`. Added a regression test in
+`tests/msg/research-service.test.mjs`.
+
 ## 2027-01-02 · Fix Copper chat rate leaking into Gold GBs and visited players
 
 Live passive CDP inspection of `OtherPlayerService.visitPlayer` viewing a Gold
