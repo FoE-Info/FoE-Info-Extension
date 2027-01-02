@@ -83,9 +83,22 @@ describe('ConversationService Suite', () => {
     assert.deepEqual(extractRatesFromTitle('GB 1.95'), {
       copper: 195,
     });
+    assert.deepEqual(extractRatesFromTitle('GB 1.80'), {
+      copper: 180,
+    });
+    assert.deepEqual(extractRatesFromTitle('GB 200%'), {
+      copper: 200,
+    });
+    assert.deepEqual(extractRatesFromTitle('GB 1.10'), {
+      gold: 110,
+    });
     assert.deepEqual(extractRatesFromTitle('GB 1.23'), {
       gold: 123,
     });
+    assert.deepEqual(extractRatesFromTitle('GB 1.50'), {
+      gold: 150,
+    });
+    assert.equal(extractRatesFromTitle('100% Fair Trade'), null);
     assert.equal(extractRatesFromTitle('No rate here'), null);
   });
 

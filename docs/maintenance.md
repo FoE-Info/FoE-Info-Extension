@@ -39,8 +39,9 @@ correctly used the Gold Arc bonus (`11574FP`). Root causes:
   2. Real guild threads also list two rates without a `/` separator and in
      either order (observed `["1.2", "2.0"]` and `["1.9", "1.2"]`). Updated
      `extractRatesFromTitle` in `src/js/fn/rateParser.js` to extract all rate
-     tokens and map `>= 150%` to Copper and `< 150%` to Gold regardless of
-     separator or order.
+     tokens and map `180%–200%` (`1.80–2.00`) to Copper and `110%–179%`
+     (`1.10–1.79`) to Gold regardless of separator or order (ignoring `< 110%`
+     noise such as `"100% Fair Trade"` and `> 200%`).
 - **Regression tests:** Updated `tests/msg/conversation-service.test.mjs`,
   `tests/msg/great-buildings-options.test.mjs`, and
   `tests/msg/social-services-registration.test.mjs`.

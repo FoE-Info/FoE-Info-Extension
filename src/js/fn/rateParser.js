@@ -29,6 +29,15 @@ function extractRateFromTitle(title) {
 }
 
 const RATE_TOKEN_RE = /(?:^|[^\d.,])([12][.,]\d{1,2}|\d{2,3}%)(?!\d|[.,]\d)/g;
+const GOLD_MIN = 110;
+const COPPER_MIN = 180;
+const COPPER_MAX = 200;
+
+function classifyTierRate(rate) {
+  if (rate >= COPPER_MIN && rate <= COPPER_MAX) return 'copper';
+  if (rate >= GOLD_MIN && rate < COPPER_MIN) return 'gold';
+  return null;
+}
 
 function extractRatesFromTitle(title) {
   if (!title || typeof title !== 'string') return null;
@@ -39,8 +48,12 @@ function extractRatesFromTitle(title) {
   if (pair) {
     const first = extractRateFromTitle(pair[1]);
     const second = extractRateFromTitle(pair[2]);
-    if (!first || !second) return null;
-    if (first < 150 && second >= 150) return { copper: second, gold: first };
+    const firstTier = classifyTierRate(first);
+    const secondTier = classifyTierRate(second);
+    if (!firstTier || !secondTier) return null;
+    if (firstTier !== secondTier) {
+      return { [firstTier]: first, [secondTier]: second };
+    }
     return { copper: first, gold: second };
   }
 
@@ -51,13 +64,12 @@ function extractRatesFromTitle(title) {
   }
   if (rates.length === 0) return null;
 
-  // Map non-slash rates by tier (>=150% Copper, <150% Gold) so multi-rate
-  // titles like "1.2 Gold & 2.0 Copper" or "1.9 - 1.2" set both tiers in any
-  // order, and single-rate titles only override their matching tier.
+  // 180%–200% (1.80–2.00) -> Copper; 110%–179% (1.10–1.79) -> Gold.
+  // Values <110% (e.g. "100% Fair Trade") or >200% are ignored.
   const result = {};
   for (const val of rates) {
-    if (val >= 150 && result.copper === undefined) result.copper = val;
-    else if (val < 150 && result.gold === undefined) result.gold = val;
+    const tier = classifyTierRate(val);
+    if (tier && result[tier] === undefined) result[tier] = val;
   }
   return Object.keys(result).length > 0 ? result : null;
 }
