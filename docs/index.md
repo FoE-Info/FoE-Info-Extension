@@ -7,6 +7,7 @@ Start with the [maintenance record](maintenance.md) for evidence and next steps.
 | [Application](application.md)                     | Features and panel usage                                 |
 | [Architecture](architecture.md)                   | Runtime modules and data flow                            |
 | [Game data](game-data.md)                         | Startup envelopes, observed metadata and freshness tests |
+| [Historical research](historical-research.md)     | RPC evidence, debugging cases and open questions         |
 | [Security architecture](security-architecture.md) | Passive observation and privacy boundaries               |
 | [Debugging](debugging.md)                         | Logging and runtime diagnostics                          |
 | [Browser debugging](browser-debugging.md)         | Existing browser sessions and passive inspection         |

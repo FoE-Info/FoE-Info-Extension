@@ -1,5 +1,18 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Historical knowledge recovery
+
+[Historical research](historical-research.md) reconciles the older devbuild
+notes with development at `0b7c6c0`, current fixtures and January client
+observations. No new browser capture was taken. The Inventory preload case
+supersedes the old opening heuristic. Explicit zero probability still falls
+through to one in three production paths. Reproduce the effect with matched
+option shapes before changing calculations.
+
+All 47 tests passed across bonus-service, reward-service, guild-battleground-signals,
+har-treasury-pagination, metadata-freshness and production-resource-accumulator.
+These checks do not establish live zero-probability behavior. Documentation only.
+
 ## 2027-01-02 · CodeQL alert 42 in storage logging test
 
 The flagged URL substring check searched serialized debug output. The test
