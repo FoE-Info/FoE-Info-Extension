@@ -1,5 +1,14 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Startup render after a world reset
+
+Reproduced an old resolver's fallback render after a world switch and a
+same-world reload before the new map arrived. Both tests failed before the
+[render reset fix](game-data.md#pending-renders-during-world-changes).
+Expired and incompatible cache tests passed without changing hydration.
+All 33 targeted tests passed. Evidence is synthetic. Live transition
+behavior and alias eviction remain to be checked.
+
 ## 2027-01-02 · Random production probability
 
 Reproduced and fixed the [zero-chance discrepancy](historical-research.md)

@@ -1032,7 +1032,17 @@ function renderBuildingCollectionTimes(options = {}) {
 }
 
 const refreshedStaleTokens = new Set();
-onWorldChange(() => refreshedStaleTokens.clear());
+onWorldChange(() => {
+  // A discarded download still settles its promise before the next map arrives.
+  activeRenderRun++;
+  clearTimeout(activeRenderTimer);
+  activeRenderTimer = null;
+  renderPending = false;
+  lastStartupMsg = null;
+  lastStartupContext = null;
+  lastBoostsMsg = null;
+  refreshedStaleTokens.clear();
+});
 
 function refreshStaleStartupEntities() {
   if (renderPending || !lastStartupMsg) return;
@@ -1045,10 +1055,13 @@ function refreshStaleStartupEntities() {
     refreshedStaleTokens.add(token);
     return true;
   });
-  if (stale.length)
+  if (stale.length) {
+    const run = activeRenderRun;
     resolveMissingCityEntities(stale, () => {
-      if (lastStartupMsg) startupService(lastStartupMsg);
+      if (run === activeRenderRun && lastStartupMsg)
+        startupService(lastStartupMsg);
     });
+  }
 }
 
 subscribeMetadataRenders({

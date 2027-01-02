@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import orchestrator from '../../src/js/msg/StartupService.js';
+import { setWorld } from '../../src/js/state/cityMetadataCache.js';
 import { bindStartupMetadataLoading } from '../../src/js/ui/startupPanel.js';
 
 bindStartupMetadataLoading();
@@ -83,5 +84,29 @@ for (const rejects of [false, true]) {
     });
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(run.card.innerHTML, 'intermediate');
+  });
+}
+
+for (const reload of [false, true]) {
+  test(`${reload ? 'reload' : 'world switch'} retires pending startup before the next map arrives`, async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    setWorld('en1');
+    t.after(() => setWorld(null));
+    const pending = Promise.withResolvers();
+    const renders = [];
+    setup({
+      resolveMissingCityEntities: () => pending.promise,
+      renderLiveCityStats: () => renders.push('old fallback'),
+    });
+    setWorld(reload ? 'en1' : 'en2', reload);
+    pending.resolve();
+    await pending.promise;
+    assert.deepEqual(renders, []);
+    const current = setup({ onResolved: () => renders.push('new') });
+    current.render();
+    assert.match(current.card.innerHTML, /spinner-border/);
+    current.complete();
+    current.complete();
+    assert.deepEqual(renders, ['new']);
   });
 }

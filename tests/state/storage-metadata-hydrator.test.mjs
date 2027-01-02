@@ -262,3 +262,27 @@ test('an unusable cache releases pending startup without ingesting invalid data'
   );
   assert.deepEqual(calls, [msg, null]);
 });
+
+for (const [reason, version, age] of [
+  ['expired', 1, 7 * 86400000 + 1],
+  ['incompatible', 2, 0],
+]) {
+  test(`${reason} cache alone cannot signal readiness or replay startup`, () => {
+    const key = 'metadata:cityEntities';
+    const cache = {
+      version,
+      entries: {
+        sample: { fetchedAt: Date.now() - age, data: { id: 'sample' } },
+      },
+    };
+    const deps = {
+      getLastStartupMsg: () => ({ requestId: 1 }),
+      processMetadataData: assert.fail,
+      setMetadataLoaded: assert.fail,
+      startupService: assert.fail,
+      renderLiveCityStats: assert.fail,
+    };
+    hydrateCityEntitiesFromSnapshot({ [key]: cache }, deps);
+    assert.equal(hydrateCityEntitiesFromChange(key, cache, deps), true);
+  });
+}

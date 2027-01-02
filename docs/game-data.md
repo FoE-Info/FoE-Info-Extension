@@ -243,6 +243,22 @@ Reordered top-level descriptors, partial lookup lists, competing live
 revisions across two simultaneously open worlds and live verification after
 loading the updated build remain open.
 
+### Pending renders during world changes
+
+Discarding an old download still settles the resolver promise. Between a
+world switch or reload and the next startup, that settlement could render
+the old map through the fallback path. The session change now retires the
+render run and timer immediately, clears startup and boost references and
+prevents old refresh callbacks from recomputing a later map. Initial world
+detection keeps its existing behavior. [Render barrier tests](../tests/msg/startup-render-barrier.test.mjs)
+cover both transitions and a single completion of the next startup.
+
+[Hydration tests](../tests/state/storage-metadata-hydrator.test.mjs) also
+distinguish a handled storage key from usable data. With no pending startup,
+expired or incompatible entries alone neither signal readiness nor replay
+a previous startup. A pending startup can still proceed after the initial
+snapshot with no usable entries, allowing resolution from other sources.
+
 ### Reload reset, descriptor ordering and deduplication · 2027-01-01
 
 A passive HAR scan of the active Brave FoE-Info panel (2,168 total entries;

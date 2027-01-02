@@ -1,5 +1,6 @@
 /** Extension entry point wiring the DevTools network bridge and startup UI. */
 import browser from 'webextension-polyfill';
+import { onWorldChange } from './state/cityMetadataCache.js';
 import * as bootstrap from './ui/panelBootstrap.mjs';
 import '../css/main.scss';
 import { rewardObserve, showReward } from './fn/RewardRenderer.mjs';
@@ -157,6 +158,12 @@ export let language =
   (typeof window !== 'undefined' &&
     (window.navigator?.userLanguage || window.navigator?.language)) ||
   'en';
+
+onWorldChange(() => {
+  lastStartupMsg = null;
+  pendingStartupMsg = null;
+  setLastStartupMsg(null);
+});
 
 setupIndexBridge(messageDispatcher, {
   onStartupMsg: (msg) => {
