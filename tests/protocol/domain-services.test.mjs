@@ -242,6 +242,71 @@ test('Domain Services Protocol & Registration Suite', async (t) => {
     },
   );
 
+  await t.test(
+    'ArmyUnitManagementService: tracks total unitsDiff, newly gained unit types, and depleted types',
+    () => {
+      clearArmyUnits();
+      const defs = {
+        hover_tank: { name: 'Hover Tank', era: 'FutureEra' },
+        rail_gun: { name: 'Rail Gun', era: 'FutureEra' },
+        drone_swarm: { name: 'Drone Swarm', era: 'FutureEra' },
+      };
+
+      // Initial snapshot establishes session baseline (0 rogues, 100 hover_tank, 3 rail_gun)
+      const initial = armyUnitManagementService(
+        {
+          responseData: {
+            counts: [
+              { unitTypeId: 'hover_tank', unattached: 100 },
+              { unitTypeId: 'rail_gun', unattached: 3 },
+            ],
+          },
+        },
+        { MilitaryDefs: defs },
+      );
+      assert.equal(initial.unitsDiff, 0);
+      assert.equal(initial.diff, 0);
+      assert.equal(initial.allUnits, 103);
+
+      // Next snapshot: lose 2 hover_tank, deplete all 3 rail_gun (omitted), gain 5 new drone_swarm and 4 new rogues
+      const updated = armyUnitManagementService(
+        {
+          responseData: {
+            counts: [
+              { unitTypeId: 'hover_tank', unattached: 98 },
+              { unitTypeId: 'drone_swarm', unattached: 5 },
+              { unitTypeId: 'rogue', unattached: 4 },
+            ],
+          },
+        },
+        { MilitaryDefs: defs },
+      );
+      assert.equal(updated.allUnits, 103);
+      assert.equal(updated.unitsDiff, 0);
+      assert.equal(updated.diff, 4);
+      const hover = updated.unitsPerEra.find((u) => u.name === 'Hover Tank');
+      const drone = updated.unitsPerEra.find((u) => u.name === 'Drone Swarm');
+      assert.equal(hover?.change, -2);
+      assert.equal(drone?.change, 5);
+
+      // Lose 1 more hover_tank -> net total unitsDiff is -1
+      const afterLoss = armyUnitManagementService(
+        {
+          responseData: {
+            counts: [
+              { unitTypeId: 'hover_tank', unattached: 97 },
+              { unitTypeId: 'drone_swarm', unattached: 5 },
+              { unitTypeId: 'rogue', unattached: 4 },
+            ],
+          },
+        },
+        { MilitaryDefs: defs },
+      );
+      assert.equal(afterLoss.unitsDiff, -1);
+      assert.equal(afterLoss.diff, 4);
+    },
+  );
+
   // Test 4: Shared RPC keys are owned by modern services, not the bridge
   await t.test(
     'legacyBridge: defers BoostService.getAllBoosts to the modern service',

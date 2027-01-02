@@ -52,6 +52,7 @@ function renderArmyPanel(params = {}) {
     rogues = 0,
     allUnits = 0,
     diff = 0,
+    unitsDiff = 0,
     unitsPerEra = [],
     armySize = 185,
     showArmy = true,
@@ -90,11 +91,13 @@ function renderArmyPanel(params = {}) {
   armyHTML += `<div id="armyText" style="height: ${armySize}px" class="overflow-y resize collapse ${
     isCollapsed ? '' : 'show'
   }"><div class="overflow-y">`;
-  const diffHtml =
-    diff !== 0 ?
-      ` <span class="${diff > 0 ? 'green' : 'red'}">${diff > 0 ? '+' : ''}${diff}</span>`
+  const formatDiffHtml = (delta) =>
+    delta !== 0 ?
+      ` <span class="${delta > 0 ? 'green' : 'red'}">${delta > 0 ? '+' : ''}${delta.toLocaleString()}</span>`
     : '';
-  armyHTML += `<div class="mb-2"><strong data-i18n="total">Total</strong><br><span id="armyUnits3"><span data-i18n="army_units">Units</span>: ${allUnits.toLocaleString()}</span><br><span id="armyUnits2"><span data-i18n="rogues">Rogues</span>: ${rogues.toLocaleString()}</span>${diffHtml}</div>`;
+  const unitsDiffHtml = formatDiffHtml(unitsDiff);
+  const diffHtml = formatDiffHtml(diff);
+  armyHTML += `<div class="mb-2"><strong data-i18n="total">Total</strong><br><span id="armyUnits3"><span data-i18n="army_units">Units</span>: ${allUnits.toLocaleString()}</span>${unitsDiffHtml}<br><span id="armyUnits2"><span data-i18n="rogues">Rogues</span>: ${rogues.toLocaleString()}</span>${diffHtml}</div>`;
 
   const resolveAgeLevel = getAgeLevel || helper?.fLevelfromAge || (() => 0);
   const sortedUnits = [...unitsPerEra].sort(

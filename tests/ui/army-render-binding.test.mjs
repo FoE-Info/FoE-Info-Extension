@@ -64,10 +64,20 @@ test('Army groups structured units newest first without mutating the payload', (
     bindingPkg.renderArmyPanel({
       rogues: 55,
       allUnits: 5164,
+      diff: -1200,
+      unitsDiff: 1050,
       unitsPerEra,
       getAgeLevel: (era) => (era === 'IronAge' ? 2 : 23),
     });
     assert.match(target.innerHTML, /data-i18n="total">Total/);
+    assert.match(
+      target.innerHTML,
+      /id="armyUnits3">.*?5,164<\/span> <span class="green">\+1,050<\/span>/,
+    );
+    assert.match(
+      target.innerHTML,
+      /id="armyUnits2">.*?55<\/span> <span class="red">-1,200<\/span>/,
+    );
     assert.match(target.innerHTML, /collapse [^"]*"><div class="overflow-y">/);
     assert.match(target.innerHTML, /data-i18n="type">Type/);
     assert.match(target.innerHTML, /data-i18n="amount">Amount/);

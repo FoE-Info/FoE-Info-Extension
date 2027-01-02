@@ -1,5 +1,34 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Show total `Units` diff and fix Army session baseline tracking
+
+Investigated the Army panel during live GBG fighting and identified three
+tracking/display defects in `ArmyUnitManagementService` and `armyPanel`:
+
+- **Missing total `Units:` diff (`src/js/msg/ArmyUnitManagementService.js`,
+  `src/js/ui/armyPanel.js`, `src/js/ui/armyCopy.js`):** Previously only
+  `Rogues` computed and rendered a signed `diff` in the `Total` summary;
+  non-rogue losses/gains only appeared on individual unit rows (which can be
+  scrolled below the fold when fighting with older-era units). Added
+  `unitsDiff` (`allUnits - baselineAllUnits`), rendered it next to `Units:`
+  with `.toLocaleString()` formatting alongside `Rogues`, and updated
+  `formatArmyCopy` to retain signed changes on both summary lines.
+- **Session baseline bug for newly acquired and depleted unit types
+  (`src/js/msg/ArmyUnitManagementService.js`):** Previously `ArmyUnits[id]`
+  initialized lazily whenever `ArmyUnits[id] == null`, so any unit type
+  (including Rogues) acquired after the initial snapshot showed `0` change
+  instead of `+N`, and depleted unit types omitted from `counts` disappeared
+  without affecting a total diff. Added explicit `hasArmyBaseline` and
+  `baselineAllUnits` tracking (reset by `clearArmyUnits()` and synced when
+  `ArmyUnits` is assigned).
+- **Protocol note:** Server unit count updates arrive via
+  `ArmyUnitManagementService.getArmyInfo` whenever Army Management is opened
+  or units are replaced; `BattlefieldService.startByBattleType` does not push a
+  follow-up `getArmyInfo` on its own if the player does not reopen Army
+  Management after a fight.
+- **Regression tests:** Expanded `tests/protocol/domain-services.test.mjs`,
+  `tests/ui/army-render-binding.test.mjs`, and `tests/ui/army-copy.test.mjs`.
+
 ## 2027-01-02 · Move passive GB percentage bonuses to City Overview; keep Bonus panel for remaining-use charges
 
 Separated permanent passive GB percentage bonuses (`helping_hands`,

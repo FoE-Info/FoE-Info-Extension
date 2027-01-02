@@ -31,3 +31,43 @@ test('Army copy groups eras and retains translated totals and signed changes', (
     'Total:\nUnits: 758,898\nRogues: 55,268 -10\n\nSAD\nAnvil 1,760\n\nSASH\nGalactic Juggernaut 149,931 +8',
   );
 });
+
+test('Army copy includes signed total Units diff when present and ignores empty br sibling', () => {
+  const text = (textContent) => ({ textContent });
+  const withUnitsDiff = {
+    querySelector: (selector) =>
+      ({
+        '.mb-2': { querySelector: () => text('Total') },
+        '#armyUnits3': {
+          ...text('Units: 362,897'),
+          nextElementSibling: text('-2'),
+        },
+        '#armyUnits2': {
+          ...text('Rogues: 46,355'),
+          nextElementSibling: text(''),
+        },
+      })[selector],
+    querySelectorAll: () => [],
+  };
+  assert.equal(
+    copy.formatArmyCopy(withUnitsDiff),
+    'Total:\nUnits: 362,897 -2\nRogues: 46,355',
+  );
+
+  const withBrSibling = {
+    querySelector: (selector) =>
+      ({
+        '.mb-2': { querySelector: () => text('Total') },
+        '#armyUnits3': {
+          ...text('Units: 362,899'),
+          nextElementSibling: text(''),
+        },
+        '#armyUnits2': text('Rogues: 46,355'),
+      })[selector],
+    querySelectorAll: () => [],
+  };
+  assert.equal(
+    copy.formatArmyCopy(withBrSibling),
+    'Total:\nUnits: 362,899\nRogues: 46,355',
+  );
+});

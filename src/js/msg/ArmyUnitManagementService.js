@@ -35,6 +35,8 @@ try {
 } catch {}
 
 let ArmyUnits = {};
+let hasArmyBaseline = false;
+let baselineAllUnits = 0;
 
 const ERA_LEVELS = {
   BronzeAge: 1,
@@ -135,6 +137,8 @@ function armyUnitManagementService(msg, deps = {}) {
       rogues: 0,
       allUnits: 0,
       totalUnits: 0,
+      diff: 0,
+      unitsDiff: 0,
       unitsPerEra: [],
       armyUnits: ArmyUnits,
     };
@@ -144,6 +148,7 @@ function armyUnitManagementService(msg, deps = {}) {
   const unitsPerEra = [];
   let allUnits = 0;
   let rogues = 0;
+  const isInitialSnapshot = !hasArmyBaseline;
 
   for (let j = army.length - 1; j >= 0; j--) {
     const item = army[j];
@@ -187,30 +192,28 @@ function armyUnitManagementService(msg, deps = {}) {
 
       if (isRogue) {
         rogues += units;
-        if (ArmyUnits[unitTypeId] == null) {
-          ArmyUnits[unitTypeId] = units;
-        }
       } else {
-        let diffHtml = '';
-        if (ArmyUnits[unitTypeId] == null) {
-          ArmyUnits[unitTypeId] = units;
+        if (isInitialSnapshot) {
+          ArmyUnits[unitTypeId] = (ArmyUnits[unitTypeId] ?? 0) + units;
           unitsPerEra.push({
             era: eraId,
             name: unitName,
             amount: units,
-            change: units - ArmyUnits[unitTypeId],
+            change: 0,
             text: `${eraText}: ${unitName} ${units}`,
           });
         } else {
-          if (units !== ArmyUnits[unitTypeId]) {
-            const diff = units - ArmyUnits[unitTypeId];
-            diffHtml = `<span class=${diff > 0 ? '"green">+' : '"red">'}${diff}</span>`;
-          }
+          const baseline = ArmyUnits[unitTypeId] ?? 0;
+          const change = units - baseline;
+          const diffHtml =
+            change !== 0 ?
+              `<span class=${change > 0 ? '"green">+' : '"red">'}${change}</span>`
+            : '';
           unitsPerEra.push({
             era: eraId,
             name: unitName,
             amount: units,
-            change: units - ArmyUnits[unitTypeId],
+            change,
             text: `${eraText}: ${unitName} ${units} ${diffHtml}`.trimEnd(),
           });
         }
@@ -219,9 +222,17 @@ function armyUnitManagementService(msg, deps = {}) {
     }
   }
 
+  if (isInitialSnapshot && (rogues || allUnits)) {
+    if (rogues > 0) ArmyUnits['rogue'] = rogues;
+    baselineAllUnits = allUnits;
+    hasArmyBaseline = true;
+  }
+
+  const diff = rogues - (ArmyUnits['rogue'] ?? 0);
+  const unitsDiff = allUnits - baselineAllUnits;
+
   const isArmyVisible = showOptions ? showOptions.showArmy : true;
   if (isArmyVisible && (rogues || allUnits)) {
-    const diff = rogues - (ArmyUnits['rogue'] ?? 0);
     const depsGlobals = deps.globals || globals;
     const rawArmySize =
       deps.toolOptions?.armySize ??
@@ -234,6 +245,7 @@ function armyUnitManagementService(msg, deps = {}) {
       rogues,
       allUnits,
       diff,
+      unitsDiff,
       unitsPerEra,
       armySize,
       showArmy: isArmyVisible,
@@ -250,6 +262,8 @@ function armyUnitManagementService(msg, deps = {}) {
     rogues,
     allUnits,
     totalUnits: rogues + allUnits,
+    diff,
+    unitsDiff,
     unitsPerEra,
     armyUnits: ArmyUnits,
   };
@@ -257,6 +271,8 @@ function armyUnitManagementService(msg, deps = {}) {
 
 function clearArmyUnits() {
   ArmyUnits = {};
+  hasArmyBaseline = false;
+  baselineAllUnits = 0;
 }
 
 function register(dispatcher, options = {}) {
@@ -296,7 +312,12 @@ const exportsObj = {
 Object.defineProperty(exportsObj, 'ArmyUnits', {
   get: () => ArmyUnits,
   set: (val) => {
-    ArmyUnits = val;
+    ArmyUnits = val || {};
+    hasArmyBaseline = Object.keys(ArmyUnits).length > 0;
+    baselineAllUnits = Object.entries(ArmyUnits).reduce(
+      (sum, [id, count]) => (id === 'rogue' ? sum : sum + (Number(count) || 0)),
+      0,
+    );
   },
   enumerable: true,
   configurable: true,

@@ -2,12 +2,13 @@
 function formatArmyCopy(body) {
   const summary = body.querySelector('.mb-2');
   const total = summary?.querySelector('strong')?.textContent.trim() || '';
-  const units = body.querySelector('#armyUnits3')?.textContent.trim() || '';
+  const units = body.querySelector('#armyUnits3');
+  const unitsChange = units?.nextElementSibling?.textContent?.trim() || '';
   const rogues = body.querySelector('#armyUnits2');
-  const change = rogues?.nextElementSibling?.textContent.trim() || '';
+  const change = rogues?.nextElementSibling?.textContent?.trim() || '';
   const lines = [
     `${total}:`,
-    units,
+    `${units?.textContent.trim() || ''}${unitsChange ? ` ${unitsChange}` : ''}`,
     `${rogues?.textContent.trim() || ''}${change ? ` ${change}` : ''}`,
   ];
   for (const row of body.querySelectorAll('tbody tr')) {
