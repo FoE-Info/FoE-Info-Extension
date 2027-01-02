@@ -36,6 +36,10 @@ try {
 
 let ArmyUnits = {};
 let ArmyUnitMeta = {};
+let currentArmyCounts = new Map();
+let lastArmyDeps = {};
+const appliedBattleKeys = new Set();
+const MAX_APPLIED_BATTLE_KEYS = 200;
 let hasArmyBaseline = false;
 let baselineAllUnits = 0;
 
@@ -120,123 +124,87 @@ function fallbackGVGagesname(age) {
   return age || 'NoAge';
 }
 
-function armyUnitManagementService(msg, deps = {}) {
-  let army = null;
-  if (Array.isArray(msg?.responseData?.counts)) {
-    army = msg.responseData.counts;
-  } else if (Array.isArray(msg?.responseData)) {
-    army = msg.responseData;
-  } else if (Array.isArray(msg?.counts)) {
-    army = msg.counts;
-  } else if (Array.isArray(msg)) {
-    army = msg;
+function resolveUnitDisplay(unitTypeId, MilitaryDefs) {
+  const def =
+    (MilitaryDefs && MilitaryDefs[unitTypeId]) ||
+    (metadataStore &&
+      typeof metadataStore.getUnit === 'function' &&
+      metadataStore.getUnit(unitTypeId)) ||
+    null;
+  const eraId = def?.era || def?.minEra || inferEraFromUnitId(unitTypeId);
+  let unitName = def?.name || unitTypeId;
+  if (unitName === unitTypeId && unitTypeId.includes('_')) {
+    const parts = unitTypeId.split('_');
+    if (parts[0] === 'StellarAgeDiscovery' || parts[0].startsWith('SpaceAge')) {
+      unitName = parts
+        .slice(1)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+    }
   }
+  unitName = unitName.replace(/^FGX-\d+\s*/i, '');
+  return { def, eraId, unitName };
+}
 
-  if (!army || !army.length) {
-    return {
-      success: false,
-      rogues: 0,
-      allUnits: 0,
-      totalUnits: 0,
-      diff: 0,
-      unitsDiff: 0,
-      unitsPerEra: [],
-      unitChanges: [],
-      armyUnits: ArmyUnits,
-    };
-  }
-
+function buildAndPublishSnapshot(countsEntries, deps = {}, isInitial = false) {
   const MilitaryDefs = deps.MilitaryDefs || defaultState?.MilitaryDefs || {};
   const unitsPerEra = [];
   const unitChanges = [];
   const seenNonRogueIds = new Set();
+  const getAgeName = helper?.fGVGagesname || fallbackGVGagesname;
   let allUnits = 0;
   let rogues = 0;
-  const isInitialSnapshot = !hasArmyBaseline;
 
-  const resolveUnitDisplay = (unitTypeId) => {
-    const def =
-      (MilitaryDefs && MilitaryDefs[unitTypeId]) ||
-      (metadataStore &&
-        typeof metadataStore.getUnit === 'function' &&
-        metadataStore.getUnit(unitTypeId)) ||
-      null;
-    const eraId = def?.era || def?.minEra || inferEraFromUnitId(unitTypeId);
-    let unitName = def?.name || unitTypeId;
-    if (unitName === unitTypeId && unitTypeId.includes('_')) {
-      const parts = unitTypeId.split('_');
-      if (
-        parts[0] === 'StellarAgeDiscovery' ||
-        parts[0].startsWith('SpaceAge')
-      ) {
-        unitName = parts
-          .slice(1)
-          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-          .join(' ');
-      }
-    }
-    unitName = unitName.replace(/^FGX-\d+\s*/i, '');
-    return { def, eraId, unitName };
-  };
+  for (const [unitTypeId, rawUnits] of countsEntries) {
+    const units = Number(rawUnits) || 0;
+    if (units <= 0) continue;
 
-  for (let j = army.length - 1; j >= 0; j--) {
-    const item = army[j];
-    if (!item) continue;
-
-    const unitTypeId = item.unitTypeId || item.id || 'unknown';
-    const { def, eraId, unitName } = resolveUnitDisplay(unitTypeId);
-    const getAgeName = helper?.fGVGagesname || fallbackGVGagesname;
+    const { def, eraId, unitName } = resolveUnitDisplay(
+      unitTypeId,
+      MilitaryDefs,
+    );
     const eraText = getAgeName(eraId);
-
     const isRogue = unitTypeId === 'rogue';
     const shouldInclude = !def?.era || eraId !== 'NoAge' || isRogue;
+    if (!shouldInclude) continue;
 
-    if (shouldInclude) {
-      let units = 0;
-      if (item.unattached) units += Number(item.unattached) || 0;
-      if (item.attached) units += Number(item.attached) || 0;
-      if (!units && (item.count || item.units)) {
-        units = Number(item.count || item.units) || 0;
-      }
-
-      if (isRogue) {
-        rogues += units;
+    if (isRogue) {
+      rogues += units;
+    } else {
+      seenNonRogueIds.add(unitTypeId);
+      if (isInitial) {
+        ArmyUnits[unitTypeId] = (ArmyUnits[unitTypeId] ?? 0) + units;
+        ArmyUnitMeta[unitTypeId] = { era: eraId, name: unitName };
+        unitsPerEra.push({
+          era: eraId,
+          name: unitName,
+          amount: units,
+          change: 0,
+          text: `${eraText}: ${unitName} ${units}`,
+        });
       } else {
-        seenNonRogueIds.add(unitTypeId);
-        if (isInitialSnapshot) {
-          ArmyUnits[unitTypeId] = (ArmyUnits[unitTypeId] ?? 0) + units;
-          ArmyUnitMeta[unitTypeId] = { era: eraId, name: unitName };
-          unitsPerEra.push({
-            era: eraId,
-            name: unitName,
-            amount: units,
-            change: 0,
-            text: `${eraText}: ${unitName} ${units}`,
-          });
-        } else {
-          const baseline = ArmyUnits[unitTypeId] ?? 0;
-          const change = units - baseline;
-          const diffHtml =
-            change !== 0 ?
-              `<span class=${change > 0 ? '"green">+' : '"red">'}${change}</span>`
-            : '';
-          unitsPerEra.push({
-            era: eraId,
-            name: unitName,
-            amount: units,
-            change,
-            text: `${eraText}: ${unitName} ${units} ${diffHtml}`.trimEnd(),
-          });
-          if (change !== 0) {
-            unitChanges.push({ era: eraId, name: unitName, change });
-          }
+        const baseline = ArmyUnits[unitTypeId] ?? 0;
+        const change = units - baseline;
+        const diffHtml =
+          change !== 0 ?
+            `<span class=${change > 0 ? '"green">+' : '"red">'}${change}</span>`
+          : '';
+        unitsPerEra.push({
+          era: eraId,
+          name: unitName,
+          amount: units,
+          change,
+          text: `${eraText}: ${unitName} ${units} ${diffHtml}`.trimEnd(),
+        });
+        if (change !== 0) {
+          unitChanges.push({ era: eraId, name: unitName, change });
         }
-        allUnits += units;
       }
+      allUnits += units;
     }
   }
 
-  if (!isInitialSnapshot) {
+  if (!isInitial) {
     for (const [unitTypeId, baseCount] of Object.entries(ArmyUnits)) {
       if (unitTypeId === 'rogue' || seenNonRogueIds.has(unitTypeId)) continue;
       const numericBase = Number(baseCount) || 0;
@@ -245,7 +213,10 @@ function armyUnitManagementService(msg, deps = {}) {
       const meta =
         storedMeta ||
         (() => {
-          const { eraId, unitName } = resolveUnitDisplay(unitTypeId);
+          const { eraId, unitName } = resolveUnitDisplay(
+            unitTypeId,
+            MilitaryDefs,
+          );
           return { era: eraId, name: unitName };
         })();
       unitChanges.push({
@@ -256,7 +227,7 @@ function armyUnitManagementService(msg, deps = {}) {
     }
   }
 
-  if (isInitialSnapshot && (rogues || allUnits)) {
+  if (isInitial && (rogues || allUnits)) {
     if (rogues > 0) ArmyUnits['rogue'] = rogues;
     baselineAllUnits = allUnits;
     hasArmyBaseline = true;
@@ -305,9 +276,155 @@ function armyUnitManagementService(msg, deps = {}) {
   };
 }
 
+function armyUnitManagementService(msg, deps = {}) {
+  let army = null;
+  if (Array.isArray(msg?.responseData?.counts)) {
+    army = msg.responseData.counts;
+  } else if (Array.isArray(msg?.responseData)) {
+    army = msg.responseData;
+  } else if (Array.isArray(msg?.counts)) {
+    army = msg.counts;
+  } else if (Array.isArray(msg)) {
+    army = msg;
+  }
+
+  if (!army || !army.length) {
+    return {
+      success: false,
+      rogues: 0,
+      allUnits: 0,
+      totalUnits: 0,
+      diff: 0,
+      unitsDiff: 0,
+      unitsPerEra: [],
+      unitChanges: [],
+      armyUnits: ArmyUnits,
+    };
+  }
+
+  const isInitialSnapshot = !hasArmyBaseline;
+  const nextCounts = new Map();
+  for (let j = army.length - 1; j >= 0; j--) {
+    const item = army[j];
+    if (!item) continue;
+    const unitTypeId = item.unitTypeId || item.id || 'unknown';
+    let units = 0;
+    if (item.unattached) units += Number(item.unattached) || 0;
+    if (item.attached) units += Number(item.attached) || 0;
+    if (!units && (item.count || item.units)) {
+      units = Number(item.count || item.units) || 0;
+    }
+    if (units > 0) {
+      nextCounts.set(unitTypeId, (nextCounts.get(unitTypeId) || 0) + units);
+    }
+  }
+
+  currentArmyCounts = nextCounts;
+  lastArmyDeps = deps;
+  return buildAndPublishSnapshot(nextCounts.entries(), deps, isInitialSnapshot);
+}
+
+function isMainCityBattleType(battleType) {
+  const raw =
+    typeof battleType === 'string' ? battleType
+    : typeof battleType?.type === 'string' ? battleType.type
+    : '';
+  const lower = raw.toLowerCase();
+  if (lower.includes('guild_raid') || lower.includes('quantum')) return false;
+  return true;
+}
+
+function recordAppliedBattleKey(key) {
+  if (appliedBattleKeys.size >= MAX_APPLIED_BATTLE_KEYS) {
+    const oldest = appliedBattleKeys.values().next().value;
+    if (oldest !== undefined) appliedBattleKeys.delete(oldest);
+  }
+  appliedBattleKeys.add(key);
+}
+
+function applyBattlefieldLosses(msg, deps = {}) {
+  if (!hasArmyBaseline || currentArmyCounts.size === 0) {
+    return { applied: false, lost: 0 };
+  }
+  const rd = msg?.responseData || msg;
+  const state = rd?.state;
+  if (!state || (state.winnerBit !== 1 && state.winnerBit !== 2)) {
+    return { applied: false, lost: 0 };
+  }
+  if (!isMainCityBattleType(rd?.battleType)) {
+    return { applied: false, lost: 0 };
+  }
+
+  const battleId = rd?.battleId;
+  const battleKey =
+    battleId != null ?
+      `${battleId}:${rd?.currentWave ?? state?.round ?? 0}:${state.winnerBit}`
+    : null;
+  if (battleKey && appliedBattleKeys.has(battleKey)) {
+    return { applied: false, lost: 0 };
+  }
+
+  const allUnits = [
+    ...(Array.isArray(state.unitsOrder) ? state.unitsOrder : []),
+    ...(Array.isArray(state.retiredUnits) ? state.retiredUnits : []),
+  ];
+  const seenUnitIds = new Set();
+  const lossesByType = new Map();
+  let totalLost = 0;
+
+  for (const unit of allUnits) {
+    if (!unit || unit.teamFlag !== 1) continue;
+    if (Number(unit.currentHitpoints) > 0) continue;
+    if (unit.unitId != null) {
+      if (seenUnitIds.has(unit.unitId)) continue;
+      seenUnitIds.add(unit.unitId);
+    }
+    const unitTypeId = unit.unitTypeId;
+    if (
+      !unitTypeId ||
+      typeof unitTypeId !== 'string' ||
+      unitTypeId.startsWith('quantum_')
+    ) {
+      continue;
+    }
+    lossesByType.set(unitTypeId, (lossesByType.get(unitTypeId) || 0) + 1);
+    totalLost += 1;
+  }
+
+  if (battleKey) recordAppliedBattleKey(battleKey);
+  if (totalLost === 0) {
+    return { applied: false, lost: 0 };
+  }
+
+  let modified = false;
+  for (const [unitTypeId, lostCount] of lossesByType.entries()) {
+    const prev = currentArmyCounts.get(unitTypeId) || 0;
+    if (prev <= 0) continue;
+    const next = Math.max(0, prev - lostCount);
+    if (next > 0) currentArmyCounts.set(unitTypeId, next);
+    else currentArmyCounts.delete(unitTypeId);
+    modified = true;
+  }
+
+  if (!modified) {
+    return { applied: false, lost: 0 };
+  }
+
+  const mergedDeps = { ...lastArmyDeps, ...deps };
+  const snapshot = buildAndPublishSnapshot(
+    currentArmyCounts.entries(),
+    mergedDeps,
+    false,
+  );
+  return { applied: true, lost: totalLost, ...snapshot };
+}
+
 function clearArmyUnits() {
   ArmyUnits = {};
   ArmyUnitMeta = {};
+  currentArmyCounts = new Map();
+  lastArmyDeps = {};
+  appliedBattleKeys.clear();
   hasArmyBaseline = false;
   baselineAllUnits = 0;
 }
@@ -316,6 +433,8 @@ function register(dispatcher, options = {}) {
   if (!dispatcher || typeof dispatcher.register !== 'function') return this;
   const targetArmyService =
     options.armyUnitManagementService || armyUnitManagementService;
+  const targetBattleLossHandler =
+    options.applyBattlefieldLosses || applyBattlefieldLosses;
 
   dispatcher.register(
     'ArmyUnitManagementService',
@@ -332,6 +451,26 @@ function register(dispatcher, options = {}) {
     'getArmyArtillery',
     targetArmyService,
   );
+  dispatcher.register(
+    'BattlefieldService',
+    'startByBattleType',
+    targetBattleLossHandler,
+  );
+  dispatcher.register(
+    'BattlefieldService',
+    'submitMove',
+    targetBattleLossHandler,
+  );
+  dispatcher.register(
+    'BattlefieldService',
+    'surrender',
+    targetBattleLossHandler,
+  );
+  dispatcher.register(
+    'BattlefieldService',
+    'autoFinish',
+    targetBattleLossHandler,
+  );
 
   logger?.debug('ArmyUnitManagementService registered RPC handlers');
   return this;
@@ -342,6 +481,7 @@ armyUnitManagementService.register = register;
 const exportsObj = {
   armyUnitManagementService,
   ArmyUnitManagementService: armyUnitManagementService,
+  applyBattlefieldLosses,
   clearArmyUnits,
   register,
 };
@@ -351,6 +491,12 @@ Object.defineProperty(exportsObj, 'ArmyUnits', {
   set: (val) => {
     ArmyUnits = val || {};
     ArmyUnitMeta = {};
+    currentArmyCounts = new Map(
+      Object.entries(ArmyUnits)
+        .map(([id, count]) => [id, Number(count) || 0])
+        .filter(([, count]) => count > 0),
+    );
+    appliedBattleKeys.clear();
     hasArmyBaseline = Object.keys(ArmyUnits).length > 0;
     baselineAllUnits = Object.entries(ArmyUnits).reduce(
       (sum, [id, count]) => (id === 'rogue' ? sum : sum + (Number(count) || 0)),
@@ -365,5 +511,6 @@ module.exports = exportsObj;
 module.exports.default = exportsObj;
 module.exports.armyUnitManagementService = armyUnitManagementService;
 module.exports.ArmyUnitManagementService = armyUnitManagementService;
+module.exports.applyBattlefieldLosses = applyBattlefieldLosses;
 module.exports.clearArmyUnits = clearArmyUnits;
 module.exports.register = register;

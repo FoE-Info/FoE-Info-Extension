@@ -119,6 +119,10 @@ test('Combat Services Registration Suite', async (t) => {
         'ArmyUnitManagementService.getArmyInfo',
         'ArmyUnitManagementService.getArmyOverview',
         'ArmyUnitManagementService.getArmyArtillery',
+        'BattlefieldService.startByBattleType',
+        'BattlefieldService.submitMove',
+        'BattlefieldService.surrender',
+        'BattlefieldService.autoFinish',
       ];
 
       for (const exp of expected) {

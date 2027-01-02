@@ -1,5 +1,29 @@
 # FoE-Info maintenance record
 
+## 2027-01-02 · Optimistic `BattlefieldService` losses and PvP/shop RPC scope
+
+Applied two follow-ups from passive live PvP Arena observation (10 fights, 0
+console errors):
+
+- **Optimistic battle losses (`src/js/msg/ArmyUnitManagementService.js`):**
+  Registered `BattlefieldService.startByBattleType`, `submitMove`, `surrender`,
+  and `autoFinish` on `applyBattlefieldLosses` so dead friendly units
+  (`teamFlag === 1`, `currentHitpoints <= 0`) update the Army panel
+  immediately on finished battles (`winnerBit === 1 || 2`), including the final
+  fight when Army Management is not reopened. Guards exclude Quantum
+  Incursions / Guild Raids (`guild_raid`/`quantum` battle types and `quantum_*`
+  unit IDs), deduplicate by battle key and `unitId`, require an existing
+  `getArmyInfo` baseline, and reconcile cleanly to authoritative server counts
+  on the next `getArmyInfo` (e.g., after diamond revives or unit rewards).
+- **PvP Arena & Resource Shop ignore scope (`src/js/protocol/rpcRouter.js`,
+  `scripts/rpc-contract.config.json`, `docs/game-data.md`):** Recorded verified
+  PvP Arena / Battlefield / Resource Shop wire shapes in
+  [game-data.md](game-data.md#live-pvp-arena--battlefield-rpc-shapes--2027-01-02).
+  Added `PVPArenaService` and `ResourceShopService` to `IGNORED_RPC_CLASSES`
+  and `ignoredCaptures` (no UI consumers; PvP rewards arrive through
+  `RewardService.collectReward`), and `ArmyUnitManagementService.saveTemplate`
+  to `deferred`.
+
 ## 2027-01-02 · Redesign Army panel changes summary and fix session baseline tracking
 
 Investigated the Army panel during live GBG fighting and redesigned how unit

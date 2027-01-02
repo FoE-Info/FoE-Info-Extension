@@ -22,7 +22,8 @@ import storePkg from '../../src/js/state/MetadataStore.js';
 
 const { MessageDispatcher, messageDispatcher } = dispatcherPkg;
 const { metadataStore } = storePkg;
-const { armyUnitManagementService, clearArmyUnits } = armyPkg;
+const { armyUnitManagementService, applyBattlefieldLosses, clearArmyUnits } =
+  armyPkg;
 const { HiddenRewardService, hiddenRewardService } = hiddenPkg;
 const { CastleSystemService, castleSystemService } = castlePkg;
 const { BoostService, boostService } = boostPkg;
@@ -309,6 +310,138 @@ test('Domain Services Protocol & Registration Suite', async (t) => {
       );
       assert.equal(afterLoss.unitsDiff, -1);
       assert.equal(afterLoss.diff, 4);
+    },
+  );
+
+  await t.test(
+    'BattlefieldService optimistic losses update immediately, guard QI/duplicates, and reconcile on getArmyInfo',
+    () => {
+      clearArmyUnits();
+      const defs = {
+        hover_tank: { name: 'Hover Tank', era: 'FutureEra' },
+        rail_gun: { name: 'Rail Gun', era: 'FutureEra' },
+      };
+
+      // Before baseline exists, battle losses are ignored
+      const beforeBaseline = applyBattlefieldLosses({
+        responseData: {
+          battleId: 1,
+          battleType: 'pvp_arena',
+          state: {
+            winnerBit: 1,
+            unitsOrder: [{ unitId: 10, unitTypeId: 'rogue', teamFlag: 1 }],
+          },
+        },
+      });
+      assert.equal(beforeBaseline.applied, false);
+
+      // Establish baseline: 10 hover_tank, 1 rail_gun, 50 rogues
+      armyUnitManagementService(
+        {
+          responseData: {
+            counts: [
+              { unitTypeId: 'hover_tank', unattached: 10 },
+              { unitTypeId: 'rail_gun', unattached: 1 },
+              { unitTypeId: 'rogue', unattached: 50 },
+            ],
+          },
+        },
+        { MilitaryDefs: defs },
+      );
+
+      // Unfinished battle (winnerBit 0) is ignored
+      const unfinished = applyBattlefieldLosses({
+        responseData: {
+          battleId: 2,
+          battleType: 'pvp_arena',
+          state: {
+            winnerBit: 0,
+            unitsOrder: [{ unitId: 20, unitTypeId: 'rogue', teamFlag: 1 }],
+          },
+        },
+      });
+      assert.equal(unfinished.applied, false);
+
+      // Quantum Incursions (guild_raids) battle is ignored
+      const qiBattle = applyBattlefieldLosses({
+        responseData: {
+          battleId: 3,
+          battleType: { type: 'guild_raids' },
+          state: {
+            winnerBit: 1,
+            unitsOrder: [
+              { unitId: 30, unitTypeId: 'quantum_ballista', teamFlag: 1 },
+              { unitId: 31, unitTypeId: 'hover_tank', teamFlag: 1 },
+            ],
+          },
+        },
+      });
+      assert.equal(qiBattle.applied, false);
+
+      // Finished PvP battle: 1 dead hover_tank, 1 dead rail_gun (depleted -> 0), 1 dead rogue
+      // Duplicate unitId in retiredUnits and dead enemy (teamFlag 2) must not be counted
+      const pvpBattle = {
+        responseData: {
+          battleId: 4,
+          battleType: { type: 'pvp_arena' },
+          state: {
+            winnerBit: 1,
+            unitsOrder: [
+              {
+                unitId: 40,
+                unitTypeId: 'hover_tank',
+                teamFlag: 1,
+                currentHitpoints: 0,
+              },
+              {
+                unitId: 41,
+                unitTypeId: 'hover_tank',
+                teamFlag: 1,
+                currentHitpoints: 5,
+              },
+              { unitId: 42, unitTypeId: 'rail_gun', teamFlag: 1 },
+              { unitId: 43, unitTypeId: 'rogue', teamFlag: 1 },
+              { unitId: 44, unitTypeId: 'hover_tank', teamFlag: 2 },
+            ],
+            retiredUnits: [{ unitId: 42, unitTypeId: 'rail_gun', teamFlag: 1 }],
+          },
+        },
+      };
+      const applied = applyBattlefieldLosses(pvpBattle);
+      assert.equal(applied.applied, true);
+      assert.equal(applied.lost, 3);
+      assert.equal(applied.rogues, 49);
+      assert.equal(applied.diff, -1);
+      assert.equal(applied.allUnits, 9);
+      assert.equal(applied.unitsDiff, -2);
+      assert.deepEqual(applied.unitChanges, [
+        { era: 'FutureEra', name: 'Hover Tank', change: -1 },
+        { era: 'FutureEra', name: 'Rail Gun', change: -1 },
+      ]);
+
+      // Duplicate delivery of the same battleId must not double-subtract
+      const dup = applyBattlefieldLosses(pvpBattle);
+      assert.equal(dup.applied, false);
+
+      // Authoritative getArmyInfo reconciles cleanly (e.g. player diamond-revived rail_gun)
+      const reconciled = armyUnitManagementService(
+        {
+          responseData: {
+            counts: [
+              { unitTypeId: 'hover_tank', unattached: 9 },
+              { unitTypeId: 'rail_gun', unattached: 1 },
+              { unitTypeId: 'rogue', unattached: 49 },
+            ],
+          },
+        },
+        { MilitaryDefs: defs },
+      );
+      assert.equal(reconciled.allUnits, 10);
+      assert.equal(reconciled.unitsDiff, -1);
+      assert.equal(reconciled.diff, -1);
+      assert.deepEqual(reconciled.unitChanges, [
+        { era: 'FutureEra', name: 'Hover Tank', change: -1 },
+      ]);
     },
   );
 

@@ -415,3 +415,33 @@ Remaining open: measure live dual HTTP capture overlap (`devtools.mjs` vs
 MAIN-world `xhrInterceptor.js`), profile non-debug panel memory retention,
 verify whether `noChair` flips to visitable on `getSittingPlayersCount` alone,
 and check whether FoE ever sends partial `building_entity_lookup` payloads.
+
+## Live PvP Arena & Battlefield RPC shapes · 2027-01-02
+
+Passive CDP observation of 10 PvP Arena battles (HTTP `/game/json`, no raw
+identities saved) verified the following wire shapes:
+
+| RPC (`requestClass.requestMethod`)             | Observed `responseData` shape                                                                                   | Notes                                                                                                                                                             |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PVPArenaService.getOverview`                  | `PVPArenaOverview { currentPlayer, nextRefreshAt, opponents[3], actions[30] }`                                  | Opponents expose `opponentId`, `opposingPlayer`, `rewardPoints`, `difficulty`, `era`, `defenseArmyBoosts { attackBoost, defenseBoost }`.                          |
+| `PVPArenaService.getRankingOverview`           | `PVPArenaRankingOverview { leagueLastSeasonPoints, globalPosition, agePosition, guildPosition, guildMembers }`  | Sent on overview open and after each battle.                                                                                                                      |
+| `PVPArenaService.updatePlayer`                 | `PVPArenaPlayer { player, rankingPoints }`                                                                      | Sent after each battle.                                                                                                                                           |
+| `PVPArenaService.addLog`                       | `PVPArenaAction { time, otherPlayer, rankingPointsChange, type }`                                               | Sent after each battle.                                                                                                                                           |
+| `PVPArenaService.updateOpponents`              | `PVPArenaOpponent[3]`                                                                                           | Refreshed opponent choices after each battle.                                                                                                                     |
+| `BattlefieldService.startByBattleType`         | `BattleRealm { battleId, battleType, attackerPlayerId, startTime, ais, isAutoBattle, state: BattleRealmState }` | `state` includes `winnerBit` (`1` attacker / `2` defender), `unitsOrder`, `retiredUnits`, `round`, `ranking_data { winner, mood_factor, pvpArenaRankingPoints }`. |
+| `ArmyUnitManagementService.getArmyInfo`        | `ArmyInfo { units: ArmyUnitStack[], counts: UnitCount[], templates: ArmyPoolTemplate[] }`                       | Sent only when Army Management is opened or units are replaced — **not** pushed automatically after the final battle.                                             |
+| `ArmyUnitManagementService.saveTemplate`       | `{ __class__: "Success" }`                                                                                      | Army template updates; deferred.                                                                                                                                  |
+| `RewardService.collectReward`                  | `[GenericReward[], "pvp_arena"]`                                                                                | Observed `good` (`nanoparticles`), `resource` (`strategy_points`), and `unit` (`exo_soldier`).                                                                    |
+| `ResourceShopService.getContexts` / `buyOffer` | `ResourceShopOfferContext[]` / `ResourceShopOffer[]`                                                            | Buying extra `pvp_arena_attempt` refills (tracked in `ResourceService.getPlayerAutoRefills`).                                                                     |
+
+- **Dead transformed Rogues in `BattlefieldService`:** Across all 10 PvP Arena
+  battles (including full defeats where Rogues transformed before dying),
+  friendly units with `teamFlag === 1` and `currentHitpoints <= 0` in
+  `state.unitsOrder` / `state.retiredUnits` still reported their original
+  `unitTypeId` (`"rogue"`, `"hover_tank"`), matching the subsequent
+  `ArmyUnitManagementService.getArmyInfo` deltas 100% (`-10` rogues, `-6` hover
+  tanks across battles 1–9, plus `-1` rogue on battle 10 before Army Management
+  was reopened).
+- **Per-fight server broadcasts:** Each PvP Arena fight also triggered a full
+  `CityMapService.getEntities` (`259` entities) and `QuestService.getUpdates`
+  (`13` quests) response.

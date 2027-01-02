@@ -17,7 +17,9 @@
     "MessageService",
     "PlayerProfileService",
     "PremiumService",
+    "PVPArenaService",
     "ResearchService",
+    "ResourceShopService",
     "SaleInfoService",
     "SettingsService",
     "SocketAuthenticationService",
@@ -35,6 +37,7 @@
     "OtherPlayerService.updateActions"
   ],
   "deferred": [
+    "ArmyUnitManagementService.saveTemplate",
     "BonusService.getBonuses",
     "CityMapService.getNextId",
     "ConversationService.markMessageRead",
